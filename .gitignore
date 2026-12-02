@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+dist/
+*.local
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Generated data and model weights
+generated/
+outputs/
+*.safetensors
+*.ckpt
+*.pt
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code (project notes live in .claude/CLAUDE.md, kept local)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
