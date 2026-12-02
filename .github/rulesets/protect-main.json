@@ -29,6 +29,7 @@
         "strict_required_status_checks_policy": true,
         "do_not_enforce_on_create": false,
         "required_status_checks": [
+          { "context": "Detect changes", "integration_id": 15368 },
           { "context": "Frontend_Weather_Gen", "integration_id": 15368 },
           { "context": "Backend_Weather_Gen", "integration_id": 15368 }
         ]
