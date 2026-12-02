@@ -11,11 +11,37 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read # paths-filter lists the PR's changed files through the API
 
 jobs:
+  # Detect which parts changed. Jobs skipped via `if:` still count as passing for
+  # required checks, so a frontend-only PR is not blocked by the backend check.
+  # (Do NOT use `on: paths:` instead: a workflow that never starts leaves the
+  # required check pending forever and blocks the merge.)
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/**'
+            backend:
+              - 'backend/**'
+              - '.github/workflows/**'
+
   # Job names are the required status checks in the main branch ruleset.
   frontend:
     name: Frontend_Weather_Gen
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -35,6 +61,8 @@ jobs:
 
   backend:
     name: Backend_Weather_Gen
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:

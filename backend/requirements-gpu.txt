@@ -1,0 +1,6 @@
+# Full diffusion mode (GPU host). Install torch for your CUDA version first.
+-r requirements.txt
+torch
+diffusers>=0.27
+transformers>=4.40
+accelerate>=0.30
