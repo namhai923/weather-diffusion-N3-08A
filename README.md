@@ -73,8 +73,9 @@ not call CLIP, ControlNet, or the notebook backend.
 - Do not push directly to main. Push a feature branch and open a pull request; CI runs on
   pull requests and on pushes to main.
 - The protected-main ruleset requires the Detect changes, Frontend_Weather_Gen, and
-  Backend_Weather_Gen status checks. The tracked ruleset currently requires zero review
-  approvals.
+  Backend_Weather_Gen status checks, plus at least one approving review from another
+  member (the PR author cannot approve their own PR, and a new push dismisses earlier
+  approvals).
 - Frontend and backend jobs are path-filtered. For README, notebook, and examples-only
   changes, those two jobs are skipped; the workflow documents that skipped jobs count as
   passing required checks.
