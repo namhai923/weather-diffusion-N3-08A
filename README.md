@@ -17,6 +17,8 @@ CARLA `WeatherParameters` names.
 | `backend/tests/` | API and physics tests (CPU only, depth model stubbed) |
 | `frontend/` | React + Vite + TypeScript web app (sliders, upload, before/after) |
 | `notebooks/quickstart.ipynb` | Kaggle walkthrough (GPU T4) |
+| notebooks/bdd100k_weather_augmentation.ipynb | CLIP scene-locked BDD100K augmentation notebook |
+| examples/weather_augmentation_ui_test.html | Standalone upload and preview UI demo |
 | `.github/workflows/ci.yml` | CI: frontend lint/typecheck/test/build, backend ruff/pytest |
 
 ## Run locally
@@ -43,15 +45,41 @@ npm run dev                     # http://localhost:5173
 Set `ALLOWED_ORIGINS` on the backend (comma separated) to the frontend URL(s), e.g. the
 Vercel domain.
 
+
+## BDD100K notebook and UI test
+
+The full BDD100K workflow is in notebooks/bdd100k_weather_augmentation.ipynb. Run the
+notebook top to bottom in a GPU-enabled Kaggle or Colab runtime, and set INPUT_DIR,
+JSON_PATH, and OUTPUT_DIR in its configuration cell.
+
+The notebook uses CLIP to classify each source image as city street, highway, residential,
+or tunnel. Scene-aware positive and negative prompts preserve the selected road context
+during weather and day/night changes. In single-image mode, the dashboard previews the
+selected BDD100K image or an uploaded image, then shows the source and generated result
+side by side. For uploads, set the source time and weather when known. Uploaded images do
+not include BDD100K bounding-box labels, so their label output is empty. Prompt constraints
+reduce unwanted scene changes but cannot guarantee diffusion will obey every prompt.
+
+Generated images, control maps, labels, and the pilot report are written under OUTPUT_DIR.
+Uploaded source files are stored under OUTPUT_DIR/uploads for the current runtime.
+
+To test the layout without running models, open examples/weather_augmentation_ui_test.html
+in a browser. It supports image upload, preview, scene and weather settings, and a
+side-by-side result panel. Its preview button applies browser CSS filters only; it does
+not call CLIP, ControlNet, or the notebook backend.
+
 ## Workflow
 
-- `main` is protected: changes go through a pull request, CI (`frontend` and `backend`
-  checks) must pass, and one approval is required.
-- The frontend deploys on Vercel (project root directory `frontend`); every PR gets a
-  preview deployment.
-- The GPU backend is hosted separately (Vercel cannot run it). Options: a Kaggle/Colab
-  session behind a tunnel for demos, or a GPU host such as Modal, RunPod or a Hugging Face
-  Space.
+- Do not push directly to main. Push a feature branch and open a pull request; CI runs on
+  pull requests and on pushes to main.
+- The protected-main ruleset requires the Detect changes, Frontend_Weather_Gen, and
+  Backend_Weather_Gen status checks. The tracked ruleset currently requires zero review
+  approvals.
+- Frontend and backend jobs are path-filtered. For README, notebook, and examples-only
+  changes, those two jobs are skipped; the workflow documents that skipped jobs count as
+  passing required checks.
+- Do not commit model weights, generated datasets, private images, credentials, or local
+  environment files.
 
 ## Status
 
