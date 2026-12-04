@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bộ sinh thời tiết: so sánh ba bản triển khai</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+
+html, body { margin:0; height:100%; background:#0B1118; overflow:hidden; }
+#stage { position:absolute; left:50%; top:50%; width:1920px; height:1080px;
+  transform-origin:center center; }
+#stage > section { position:absolute; left:0; top:0; width:1920px; height:1080px;
+  box-sizing:border-box; display:none; overflow:hidden; }
+#stage > section.active { display:flex; }
+#stage aside { display:none; }
+:where(#stage) h1, :where(#stage) h2, :where(#stage) h3, :where(#stage) p { margin:0; }
+:where(#stage) ul, :where(#stage) ol { margin:0; }
+:where(#stage) table { border-collapse:collapse; }
+:where(#stage) th, :where(#stage) td { padding:0.35em 0.6em; text-align:left; vertical-align:top;
+  border-bottom:1px solid rgba(27,39,51,0.14); }
+:where(#stage) th { font-weight:600; }
+#hud { position:fixed; right:16px; bottom:12px; color:#8E9AA8;
+  font:14px 'Inter', Arial, sans-serif; user-select:none; }
+#notes { position:fixed; left:0; right:0; bottom:0; max-height:30vh; overflow:auto;
+  background:rgba(11,17,24,0.94); color:#E6EBF1; font:16px/1.5 'Inter', Arial, sans-serif;
+  padding:14px 20px 36px; display:none; box-sizing:border-box; }
+#notes.show { display:block; }
+@media print {
+  html, body { overflow:visible; background:none; }
+  #stage { position:static; transform:none !important; }
+  #stage > section { position:relative; display:flex !important; page-break-after:always; }
+  #hud, #notes { display:none !important; }
+  @page { size:1920px 1080px; margin:0; }
+}
+
+section { padding:128px; background:#F5F3EE; color:#1B2733; font-family:'Inter', Arial, sans-serif; display:flex; flex-direction:column; }
+section.dark { background:#14202B; color:#F2EFE8; }
+section.alt { background:#EAE6DD; }
+section.accent { background:#2558B8; color:#F5F3EE; }
+
+.eyebrow { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; font-weight:600; letter-spacing:2px; color:#2558B8; margin:0 0 20px 0; }
+.eyebrow-b { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; font-weight:600; letter-spacing:2px; color:#A8480E; margin:0 0 20px 0; }
+.eyebrow-n { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; font-weight:600; letter-spacing:2px; color:#5A6573; margin:0 0 20px 0; }
+.eyebrow-dk { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; font-weight:600; letter-spacing:2px; color:#F5A25D; margin:0 0 20px 0; }
+.eyebrow-ac { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; font-weight:600; letter-spacing:2px; color:#DCE7FB; margin:0 0 20px 0; }
+
+.title { font-family:'Space Grotesk', Arial, sans-serif; font-size:96px; font-weight:700; line-height:1.05; margin:0 0 36px 0; max-width:1500px; }
+.head { font-family:'Space Grotesk', Arial, sans-serif; font-size:56px; font-weight:600; line-height:1.1; margin:0 0 40px 0; }
+.lede { font-size:32px; line-height:1.4; color:#4A5563; max-width:1400px; margin:0 0 36px 0; }
+.lede-dk { font-size:32px; line-height:1.4; color:#BCC6D1; max-width:1400px; margin:0 0 40px 0; }
+.lede-ac { font-size:32px; line-height:1.4; color:#EEF3FC; max-width:1500px; margin:0 0 40px 0; }
+
+.pills { display:flex; flex-direction:column; align-items:flex-start; gap:18px; }
+.pill-a { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:28px; background:#2558B8; color:#F5F3EE; padding:14px 24px; border-radius:8px; }
+.pill-b { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:28px; background:#C8611F; color:#14202B; padding:14px 24px; border-radius:8px; }
+.date { font-size:24px; color:#8E9AA8; margin-top:56px; }
+
+.grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:28px; }
+.grid4 { display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:24px; }
+.card { background:#FBFAF7; border-top:6px solid #2558B8; border-radius:10px; padding:26px 28px 30px; display:flex; flex-direction:column; animation:rise 500ms ease-out both; animation-delay:calc(var(--i) * 80ms); }
+.card-b { background:#FBFAF7; border-top:6px solid #C8611F; border-radius:10px; padding:24px 24px 28px; display:flex; flex-direction:column; animation:rise 500ms ease-out both; animation-delay:calc(var(--i) * 80ms); }
+.num { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; font-weight:600; color:#2558B8; margin:0 0 8px 0; }
+.num-b { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; font-weight:600; color:#A8480E; margin:0 0 8px 0; }
+.card-title { font-family:'Space Grotesk', Arial, sans-serif; font-size:30px; font-weight:600; line-height:1.15; margin:0 0 12px 0; color:#1B2733; }
+.card-text { font-size:24px; line-height:1.4; color:#3D4856; }
+
+.tbl { width:100%; font-size:24px; color:#1B2733; font-family:'Inter', Arial, sans-serif; }
+.tbl-head { background:#DCD6CA; }
+
+.cols2 { display:grid; grid-template-columns:1fr 1fr; gap:56px; }
+.col-h { font-family:'Space Grotesk', Arial, sans-serif; font-size:34px; font-weight:600; margin:0 0 20px 0; padding-bottom:14px; border-bottom:3px solid #1B2733; }
+.lst { font-size:27px; line-height:1.4; color:#2B3644; padding-left:36px; margin:0; }
+.lst li { margin-bottom:16px; }
+
+.split { display:grid; grid-template-columns:1fr 1fr; gap:40px; }
+.panel { background:#1F2E3D; border-radius:12px; padding:40px 44px; display:flex; flex-direction:column; animation:rise 500ms ease-out both; animation-delay:calc(var(--i) * 120ms); }
+.panel-a { font-family:'Space Grotesk', Arial, sans-serif; font-size:36px; font-weight:600; color:#8DB4FF; margin:0 0 8px 0; }
+.panel-b { font-family:'Space Grotesk', Arial, sans-serif; font-size:36px; font-weight:600; color:#F5A25D; margin:0 0 8px 0; }
+.panel-order { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:26px; color:#F2EFE8; margin:0 0 24px 0; }
+.panel-text { font-size:26px; line-height:1.45; color:#BCC6D1; }
+.verdict { font-size:26px; line-height:1.4; color:#F2EFE8; margin-top:20px; padding-top:20px; border-top:2px solid #3A4B5D; }
+
+.night { display:grid; grid-template-columns:1.25fr 1fr; gap:48px; }
+.steps { font-size:26px; line-height:1.4; color:#2B3644; padding-left:40px; margin:0; }
+.steps li { margin-bottom:12px; }
+.callout { background:#14202B; border-radius:12px; padding:36px 40px; display:flex; flex-direction:column; }
+.callout-h { font-family:'Space Grotesk', Arial, sans-serif; font-size:32px; font-weight:600; color:#F5A25D; margin:0 0 16px 0; }
+.callout-t { font-size:25px; line-height:1.45; color:#D5DDE6; margin:0 0 14px 0; }
+
+.rec-grid { display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:24px; }
+.rec { background:#F5F3EE; border-radius:10px; padding:26px 26px 30px; display:flex; flex-direction:column; animation:rise 500ms ease-out both; animation-delay:calc(var(--i) * 100ms); }
+.rec-num { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; font-weight:600; color:#2558B8; margin:0 0 8px 0; }
+.rec-title { font-family:'Space Grotesk', Arial, sans-serif; font-size:29px; font-weight:600; line-height:1.15; color:#14202B; margin:0 0 10px 0; }
+.rec-text { font-size:24px; line-height:1.4; color:#3D4856; }
+.note-ac { font-size:26px; line-height:1.4; color:#EEF3FC; margin-top:36px; }
+
+.eyebrow-c { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; font-weight:600; letter-spacing:2px; color:#1D7550; margin:0 0 20px 0; }
+.pill-c { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:28px; background:#2E9A6B; color:#14202B; padding:14px 24px; border-radius:8px; }
+.card-c { background:#FBFAF7; border-top:6px solid #1D7550; border-radius:10px; padding:24px 24px 28px; display:flex; flex-direction:column; animation:rise 500ms ease-out both; animation-delay:calc(var(--i) * 80ms); }
+.num-c { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; font-weight:600; color:#1D7550; margin:0 0 8px 0; }
+.panel-c { font-family:'Space Grotesk', Arial, sans-serif; font-size:36px; font-weight:600; color:#6FD3A6; margin:0 0 8px 0; }
+.split3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:28px; }
+.panel-order3 { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:1.4; color:#F2EFE8; margin:0 0 20px 0; }
+.panel-text3 { font-size:24px; line-height:1.45; color:#BCC6D1; }
+.verdict3 { font-size:24px; line-height:1.4; color:#F2EFE8; margin-top:18px; padding-top:18px; border-top:2px solid #3A4B5D; }
+.lin { background:#FBFAF7; border-radius:10px; padding:28px 30px 30px; display:flex; flex-direction:column; animation:rise 500ms ease-out both; animation-delay:calc(var(--i) * 100ms); }
+.lin-a { border-top:6px solid #2558B8; }
+.lin-b { border-top:6px solid #C8611F; }
+.lin-c { border-top:6px solid #1D7550; }
+.lin-list { font-size:25px; line-height:1.4; color:#2B3644; padding-left:32px; margin:0; }
+.lin-list li { margin-bottom:12px; }
+.tbl4 { width:100%; font-size:24px; color:#1B2733; font-family:'Inter', Arial, sans-serif; }
+
+@keyframes rise { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0px); } }
+
+</style>
+</head>
+<body>
+<main id="stage">
+<section id="cover" class="dark" data-transition="fade">
+<p class="eyebrow-dk">N3-08A · ĐÁNH GIÁ BỘ SINH THỜI TIẾT</p>
+<h1 class="title">Ba bộ sinh thời tiết, đặt cạnh nhau</h1>
+<p class="lede-dk">Mỗi bản chạy thế nào, mạnh ở đâu, và bản nào nên cho ra ảnh có nhãn tốt nhất.</p>
+<div class="pills">
+<p class="pill-a">A · backend/weather_gen.py</p>
+<p class="pill-b">B · notebooks/bdd100k_weather_augmentation.ipynb</p>
+<p class="pill-c">C · weather_gen.py (gốc repo, PR #4)</p>
+</div>
+<p class="date">Mã nguồn ngày 2026-12-03 (main @ 5686bd7)</p>
+<aside>Cả ba đều nhận một ảnh BDD100K và đổi thời gian trong ngày, thời tiết bằng ControlNet img2img, dùng lại box gốc. A là module phía sau backend FastAPI và web React. B là notebook từ PR #2, có phân loại cảnh bằng CLIP và giao diện duyệt. C là module 2.052 dòng từ PR #4, kèm notebook quickstart riêng cho Colab/Kaggle.</aside>
+</section>
+<section id="glance">
+<p class="eyebrow-n">TỔNG QUAN</p>
+<h2 class="head">Cùng mô hình gốc, ba pipeline khác nhau</h2>
+<table class="tbl4">
+<tr class="tbl-head"><th style="width:16%">Hạng mục</th><th style="width:28%">A · module backend</th><th style="width:28%">B · notebook</th><th style="width:28%">C · module gốc repo</th></tr>
+<tr><td>Chạy dạng</td><td>Module, FastAPI, React</td><td>Notebook, ipywidgets</td><td>Module, dashboard Colab</td></tr>
+<tr><td>Điều khiển</td><td>Thanh trượt CARLA 0–100</td><td>18 preset, mức mật độ</td><td>Thanh trượt CARLA, tuyết, preset</td></tr>
+<tr><td>ControlNet</td><td>Canny + Depth</td><td>Depth + Canny</td><td>Canny + Depth + Tile</td></tr>
+<tr><td>Cỡ ảnh, bước</td><td>768×432, 20 UniPC</td><td>1024×576, 30 UniPC</td><td>1024×576, 30 DPM++ 2M</td></tr>
+<tr><td>Strength</td><td>0.30–0.65</td><td>≈0.62–0.70</td><td>0.34–0.62</td></tr>
+<tr><td>Trước diffusion</td><td>Không (nguồn ban ngày)</td><td>Toàn bộ lớp vật lý</td><td>Chiếu sáng, trời, phủ tuyết</td></tr>
+<tr><td>Sau diffusion</td><td>Nắng, mưa, sương (đủ)</td><td>Không</td><td>Phục hồi chi tiết, hiệu ứng nhẹ</td></tr>
+<tr><td>Nhận biết cảnh</td><td>SegFormer (chỉ ảnh đêm)</td><td>CLIP, 4 loại đường</td><td>SegFormer ADE20K, 4 loại</td></tr>
+<tr><td>Theo box</td><td>Chỉ đêm sang ngày</td><td>Canny trong box</td><td>Canny trong box</td></tr>
+<tr><td>QA, xuất</td><td>Meta JSON</td><td>Nhãn, edge F1, duyệt</td><td>Lưới kiểm tra</td></tr>
+</table>
+<aside>Cả ba dùng Realistic Vision 5.1 với ControlNet v1.1 của lllyasviel và Depth Anything V2 (C dùng bản Base trên GPU, hai bản kia dùng Small). Khác biệt ở đầu ra đến từ strength, trọng số control, thời điểm vẽ thời tiết và bước xử lý sau diffusion.</aside>
+</section>
+<section id="flow-a">
+<p class="eyebrow">TRIỂN KHAI A · backend/weather_gen.py</p>
+<h2 class="head">generate(img, Weather(...)) qua sáu bước</h2>
+<div class="grid3">
+<div class="card" style="--i:0"><p class="num">01</p><h3 class="card-title">Thanh trượt thành prompt</h3><p class="card-text">build_prompt() đổi mây, mưa, độ ướt, độ cao mặt trời thành mức prompt và strength 0.30 + 0.35 × change.</p></div>
+<div class="card" style="--i:1"><p class="num">02</p><h3 class="card-title">Depth, một lần</h3><p class="card-text">Depth Anything V2 Small chạy một lần. Cùng bản đồ đó dùng cho ControlNet depth, sương và bóng nắng.</p></div>
+<div class="card" style="--i:2"><p class="num">03</p><h3 class="card-title">Diffusion</h3><p class="card-text">Multi-ControlNet img2img ở 768×432, 20 bước. Canny 1.0 và depth 0.6, cùng nhân 0.8–1.2 theo mức thay đổi.</p></div>
+<div class="card" style="--i:3"><p class="num">04</p><h3 class="card-title">Về kích thước gốc</h3><p class="card-text">LANCZOS về kích thước nguồn (1280×720), để box gốc khớp từng pixel.</p></div>
+<div class="card" style="--i:4"><p class="num">05</p><h3 class="card-title">Vật lý phủ lên trên</h3><p class="card-text">Bóng nắng, rồi vệt mưa, rồi sương Koschmieder, đều theo depth. Không bước nào làm dịch vật thể.</p></div>
+<div class="card" style="--i:5"><p class="num">06</p><h3 class="card-title">Trả về kèm meta</h3><p class="card-text">Seed, strength và prompt lưu vào meta. API trả ảnh JPEG base64 kèm meta.</p></div>
+</div>
+<aside>Ý chính của A: diffusion chỉ đổi ánh sáng và bề mặt ở strength vừa phải, sau đó các hiệu ứng dễ mô hình hóa chính xác (sương, vệt mưa) được thêm bằng vật lý, nên chúng không bao giờ làm dịch hay bịa thêm vật thể.</aside>
+</section>
+<section id="a-night" class="alt">
+<p class="eyebrow">TRIỂN KHAI A · NHÁNH THỬ NGHIỆM</p>
+<h2 class="head">Đêm sang ngày có pipeline riêng: night_to_day()</h2>
+<div class="night">
+<ol class="steps">
+<li>Khử nhiễu, rồi xóa các đốm sáng tròn (đèn pha, đèn đường)</li>
+<li>Tăng sáng bằng CLAHE + gamma, cân bằng trắng gray-world</li>
+<li>SegFormer tìm trời, đường, vật thể; tên cảnh đưa vào prompt</li>
+<li>Lấp bầu trời bằng dải màu ban ngày mềm</li>
+<li>Diffusion, giữ lòng đường tới 50% và box GT tới 80% số bước</li>
+<li>Tìm nắp capo xe (parabol RANSAC) và dán lại bản gốc</li>
+<li>Bỏ qua ảnh quá tối (visibility dưới 0.06)</li>
+</ol>
+<div class="callout">
+<h3 class="callout-h">Trạng thái: đã chạm trần</h3>
+<p class="callout-t">Thùng chắn công trình có đèn vẫn bị biến thành xe đỗ.</p>
+<p class="callout-t">Xe đỗ màu đen tuyền vẫn là box trống.</p>
+<p class="callout-t">Hướng tiếp: thử CycleGAN-Turbo (img2img-turbo night_to_day), vẫn là mô hình diffusion.</p>
+</div>
+</div>
+<aside>Việc giữ (pinning) hoạt động bằng cách thay latent trong vùng giữ bằng latent của ảnh đầu vào, đã thêm nhiễu tới bước kế tiếp, ở mọi bước (callback_on_step_end). Đây là cùng kỹ thuật mà pipeline inpaint của diffusers dùng.</aside>
+</section>
+<section id="flow-b">
+<p class="eyebrow-b">TRIỂN KHAI B · bdd100k_weather_augmentation.ipynb</p>
+<h2 class="head">Một vòng lặp mỗi ảnh, tám bước</h2>
+<div class="grid4">
+<div class="card-b" style="--i:0"><p class="num-b">01</p><h3 class="card-title">Nạp mẫu</h3><p class="card-text">Đọc JSON BDD, bỏ mục undefined, giữ box2d. Hoặc tải lên một ảnh không nhãn.</p></div>
+<div class="card-b" style="--i:1"><p class="num-b">02</p><h3 class="card-title">Cảnh bằng CLIP</h3><p class="card-text">Phân loại phố, cao tốc, khu dân cư, hầm. Chọn neo cảnh và negative.</p></div>
+<div class="card-b" style="--i:2"><p class="num-b">03</p><h3 class="card-title">Prompt</h3><p class="card-text">generate_prompts(): thời gian, thời tiết, mật độ, nắng, kèm câu “giữ góc nhìn”.</p></div>
+<div class="card-b" style="--i:3"><p class="num-b">04</p><h3 class="card-title">Box lock ra tham số</h3><p class="card-text">Lock 0.85: depth 0.76, canny 0.65, guidance end 0.96, strength ≈0.62–0.70.</p></div>
+<div class="card-b" style="--i:4"><p class="num-b">05</p><h3 class="card-title">Bản đồ điều khiển</h3><p class="card-text">Depth (CLAHE nếu tối) và Canny có biên mịn hơn trong box GT.</p></div>
+<div class="card-b" style="--i:5"><p class="num-b">06</p><h3 class="card-title">Vật lý đi trước</h3><p class="card-text">Chiếu sáng, trời, quầng nắng, mưa, tuyết, sương vẽ lên ảnh đầu vào.</p></div>
+<div class="card-b" style="--i:6"><p class="num-b">07</p><h3 class="card-title">Diffusion</h3><p class="card-text">Multi-ControlNet img2img 1024×576, 30 bước, CPU offload.</p></div>
+<div class="card-b" style="--i:7"><p class="num-b">08</p><h3 class="card-title">Chấm điểm, xuất</h3><p class="card-text">Edge F1 trong box, labels_augmented.json, báo cáo, nút duyệt.</p></div>
+</div>
+<aside>Ý chính của B: một thanh box lock đặt mọi trọng số control, CLIP giữ loại đường, và thời tiết được vẽ trước để mô hình diffusion tinh chỉnh. Notebook là công cụ dữ liệu trọn gói: ghi nhãn, báo cáo KPI và file nhãn đã duyệt sau khi người kiểm tra.</aside>
+</section>
+<section id="flow-c">
+<p class="eyebrow-c">TRIỂN KHAI C · weather_gen.py (gốc repo)</p>
+<h2 class="head">generate() qua tám bước</h2>
+<div class="grid4">
+<div class="card-c" style="--i:0"><p class="num-c">01</p><h3 class="card-title">Xác định nguồn</h3><p class="card-text">Dùng thời gian được cho, nếu không thì infer_timeofday() đoán theo độ sáng.</p></div>
+<div class="card-c" style="--i:1"><p class="num-c">02</p><h3 class="card-title">Depth</h3><p class="card-text">Depth Anything V2 Base trên GPU, Small dự phòng. Ảnh đêm được nâng sáng trước.</p></div>
+<div class="card-c" style="--i:2"><p class="num-c">03</p><h3 class="card-title">Phân vùng</h3><p class="card-text">SegFormer-B0 ADE20K (ONNX, CPU): trời, đường, xe, đèn và loại đường.</p></div>
+<div class="card-c" style="--i:3"><p class="num-c">04</p><h3 class="card-title">Tiền xử lý</h3><p class="card-text">Tắt đèn, tách trời, ánh sáng ngày Retinex hoặc đêm vật lý, phủ tuyết.</p></div>
+<div class="card-c" style="--i:4"><p class="num-c">05</p><h3 class="card-title">Bản đồ điều khiển</h3><p class="card-text">Canny thích ứng, thêm biên trong box, bỏ quầng trời và đèn.</p></div>
+<div class="card-c" style="--i:5"><p class="num-c">06</p><h3 class="card-title">Diffusion</h3><p class="card-text">Canny 0.72, Depth 0.78, Tile 0.30 trên ảnh đã tiền xử lý. Tile dừng sớm.</p></div>
+<div class="card-c" style="--i:6"><p class="num-c">07</p><h3 class="card-title">Phục hồi chi tiết</h3><p class="card-text">Trộn lại chi tiết mịn của ảnh gốc. Ngày sang đêm giữ 78% màu gốc.</p></div>
+<div class="card-c" style="--i:7"><p class="num-c">08</p><h3 class="card-title">Vật lý nhẹ</h3><p class="card-text">Mưa, tuyết ở mức 0.28, sương 0.50, vì diffusion đã vẽ phần lớn.</p></div>
+</div>
+<aside>Tile ControlNet lấy chính ảnh đã tiền xử lý làm control. Nó giữ kết cấu và hình dạng vật thể gần ảnh đầu vào ở giai đoạn đầu, rồi dừng lại (ở 42% số bước khi đêm sang ngày, 45–72% với thời tiết) để mô hình hoàn tất ánh sáng mới.</aside>
+</section>
+<section id="c-lineage" class="alt">
+<p class="eyebrow-c">TRIỂN KHAI C · Ý TƯỞNG ĐẾN TỪ ĐÂU</p>
+<h2 class="head">C gộp A và B, rồi thêm phần riêng</h2>
+<div class="grid3">
+<div class="lin lin-a" style="--i:0">
+<h3 class="card-title">Lấy từ A</h3>
+<ul class="lin-list">
+<li>Thanh trượt và các mức kiểu CARLA</li>
+<li>Sương, mưa, nắng theo depth</li>
+<li>Vật lý thêm sau diffusion</li>
+<li>Phân vùng để tìm bầu trời</li>
+</ul>
+</div>
+<div class="lin lin-b" style="--i:1">
+<h3 class="card-title">Lấy từ B</h3>
+<ul class="lin-list">
+<li>Neo cảnh và negative (qua SegFormer, không dùng CLIP)</li>
+<li>Thêm biên Canny trong box</li>
+<li>Tuyết với các mức mật độ</li>
+<li>Chiếu sáng lại trước diffusion</li>
+</ul>
+</div>
+<div class="lin lin-c" style="--i:2">
+<h3 class="card-title">Mới trong C</h3>
+<ul class="lin-list">
+<li>Tile ControlNet, dừng sớm</li>
+<li>Phục hồi chi tiết gốc sau diffusion</li>
+<li>Chiếu sáng đêm có đèn pha, đèn hậu</li>
+<li>Chế độ nhanh LCM; CUDA, MPS, CPU</li>
+</ul>
+</div>
+</div>
+<aside>C chỉ áp ánh sáng, bầu trời và lớp phủ tuyết trước diffusion. Vệt mưa, bông tuyết và sương vẫn đi sau diffusion như A, nên tránh được vấn đề của B là diffusion vẽ lại thời tiết đã vẽ sẵn.</aside>
+</section>
+<section id="difference" class="dark">
+<p class="eyebrow-dk">KHÁC BIỆT CHÍNH</p>
+<h2 class="head">Thời tiết được vẽ vào lúc nào</h2>
+<div class="split3">
+<div class="panel" style="--i:0">
+<h3 class="panel-a">A · diffusion trước</h3>
+<p class="panel-order3">diffuse (0.30–0.65), rồi vật lý</p>
+<p class="panel-text3">Sương và mưa vẽ sau cùng bằng công thức chính xác. Mô hình không thấy chúng nên không biến chúng thành vật thể.</p>
+<p class="verdict3">Hiệu ứng chính xác, trông đơn giản.</p>
+</div>
+<div class="panel" style="--i:1">
+<h3 class="panel-b">B · vật lý trước</h3>
+<p class="panel-order3">vật lý, rồi diffuse (≈0.62–0.70)</p>
+<p class="panel-text3">Vệt mưa, bông tuyết, sương vẽ vào đầu vào rồi bị vẽ lại ở strength cao. Chúng có thể nhòe hoặc thành hình mới.</p>
+<p class="verdict3">Ấn tượng nhất, rủi ro nhãn cao nhất.</p>
+</div>
+<div class="panel" style="--i:2">
+<h3 class="panel-c">C · chia hai</h3>
+<p class="panel-order3">chiếu sáng, diffuse + Tile (0.34–0.62), phục hồi, vật lý nhẹ</p>
+<p class="panel-text3">Chỉ ánh sáng và bầu trời đi trước. Tile và phục hồi chi tiết kéo kết quả về gần gốc. Vệt mưa, sương đi sau cùng.</p>
+<p class="verdict3">Đẹp nhất, vẫn giữ cấu trúc.</p>
+</div>
+</div>
+<aside>Ở strength 0.65 khoảng hai phần ba số bước được chạy, nên mọi thứ vẽ vào đầu vào đều bị diễn giải lại. Ánh sáng toàn cảnh chịu được điều đó; các mẫu mảnh, tương phản cao như vệt mưa thì không. C giữ các mẫu đó ngoài đầu vào diffusion.</aside>
+</section>
+<section id="pros-a">
+<p class="eyebrow">TRIỂN KHAI A · backend/weather_gen.py</p>
+<h2 class="head">Điểm mạnh và điểm yếu của A</h2>
+<div class="cols2">
+<div>
+<h3 class="col-h">Điểm mạnh</h3>
+<ul class="lst">
+<li>Strength thấp hơn (0.30–0.65): ít bị vẽ lại, ít mất hoặc bịa vật thể</li>
+<li>Vật lý sau cùng: sương và mưa chính xác, không làm dịch vật thể</li>
+<li>Thanh trượt CARLA liên tục, có seed, tái lập được</li>
+<li>Module gọn, có API, test và CI; một engine cho notebook và web</li>
+<li>Đêm sang ngày có phân vùng và ghim latent</li>
+</ul>
+</div>
+<div>
+<h3 class="col-h">Điểm yếu</h3>
+<ul class="lst">
+<li>Không có tuyết, không phân loại cảnh cho ảnh ban ngày</li>
+<li>Canny không theo box ở nhánh chính</li>
+<li>Chưa có kiểm định và duyệt thủ công</li>
+<li>Vệt mưa không tính depth và che khuất</li>
+<li>Đêm sang ngày vẫn bịa nội dung</li>
+</ul>
+</div>
+</div>
+</section>
+<section id="pros-b">
+<p class="eyebrow-b">TRIỂN KHAI B · bdd100k_weather_augmentation.ipynb</p>
+<h2 class="head">Điểm mạnh và điểm yếu của B</h2>
+<div class="cols2">
+<div>
+<h3 class="col-h">Điểm mạnh</h3>
+<ul class="lst">
+<li>Neo cảnh CLIP giữ cao tốc không bị biến thành phố</li>
+<li>Canny theo box: biên mịn hơn trong mỗi box GT</li>
+<li>Tuyết, mức mật độ và prompt riêng cho hầm</li>
+<li>Công cụ dữ liệu trọn gói: JSON nhãn, edge F1, duyệt, báo cáo KPI</li>
+<li>Một thanh box lock điều khiển mọi trọng số control</li>
+</ul>
+</div>
+<div>
+<h3 class="col-h">Điểm yếu</h3>
+<ul class="lst">
+<li>Strength ≈0.62–0.70 và 30 bước: vẽ lại nhiều, chậm hơn</li>
+<li>Thời tiết vẽ trước diffusion bị diễn giải lại</li>
+<li>Bầu trời lấy từ depth dưới 0.38, hỏng vào ban đêm</li>
+<li>Biến toàn cục và widget: khó dùng lại phía sau API</li>
+<li>Vấn đề chất lượng mã (xem các slide vấn đề)</li>
+</ul>
+</div>
+</div>
+<aside>Mặt nạ bầu trời theo depth là cách A đã thử ở night-to-day v3: ban đêm depth không tách được trời tối với cây và tường tối, cả cảnh bị vẽ đè. A đã chuyển sang phân vùng vì lý do đó.</aside>
+</section>
+<section id="pros-c">
+<p class="eyebrow-c">TRIỂN KHAI C · weather_gen.py (gốc repo)</p>
+<h2 class="head">Điểm mạnh và điểm yếu của C</h2>
+<div class="cols2">
+<div>
+<h3 class="col-h">Điểm mạnh</h3>
+<ul class="lst">
+<li>Gộp ý tưởng tốt nhất của A và B vào một engine</li>
+<li>Tile ControlNet và phục hồi chi tiết giữ hình dạng, kết cấu</li>
+<li>Mưa, tuyết, sương vẫn ở sau diffusion, phân lớp theo depth</li>
+<li>Chiếu sáng đêm thật: đèn pha, đèn hậu, giữ màu gốc</li>
+<li>Chạy trên CUDA, MPS hoặc CPU; chế độ LCM; depth trên T4 thứ hai</li>
+</ul>
+</div>
+<div>
+<h3 class="col-h">Điểm yếu</h3>
+<ul class="lst">
+<li>Chậm nhất: ba ControlNet, 1024×576, 30 bước</li>
+<li>Đêm sang ngày ở strength 0.50–0.62, không ghim: có thể bịa</li>
+<li>Neo cảnh chỉ dùng cho ngày sang đêm và tuyết</li>
+<li>Không nằm trong backend/: API, test, CI vẫn chạy A</li>
+<li>Không xuất nhãn, không có chỉ số QA</li>
+</ul>
+</div>
+</div>
+<aside>generate() chỉ truyền loại đường vào prompt khi job là ngày sang đêm hoặc có tuyết (prompt_scene). Một job mưa hoặc sương trên cao tốc sẽ không có neo cao tốc hay negative tương ứng.</aside>
+</section>
+<section id="b-issues" class="alt">
+<p class="eyebrow-b">TRIỂN KHAI B · KIỂM TRA MÃ</p>
+<h2 class="head">Các vấn đề tìm thấy trong notebook</h2>
+<table class="tbl">
+<tr class="tbl-head"><th style="width:38%">Vấn đề</th><th style="width:32%">Ảnh hưởng</th><th style="width:30%">Cách sửa</th></tr>
+<tr><td>hashlib được dùng nhưng chưa import</td><td>Chế độ tải ảnh lỗi (NameError)</td><td>Thêm import hashlib</td></tr>
+<tr><td>_relight_night_to_day định nghĩa 9 lần</td><td>Chỉ bản cuối chạy; khó review</td><td>Giữ một bản</td></tr>
+<tr><td>build_sky_glare_mask định nghĩa 7 lần</td><td>Như trên</td><td>Giữ một bản</td></tr>
+<tr><td>Dòng suppress-mask lặp 7 lần</td><td>Vô hại, rối mã</td><td>Giữ một dòng</td></tr>
+<tr><td>enable_model_cpu_offload() trên T4</td><td>Chậm hơn mỗi ảnh</td><td>pipe.to("cuda") nếu đủ VRAM</td></tr>
+<tr><td>Ô 1–4 trống, ô cài đặt trống</td><td>Khó chạy lần đầu</td><td>Xóa, hoặc thêm dòng pip</td></tr>
+<tr><td>Thanh trượt nắng không vào prior</td><td>Quầng nắng luôn “bright”</td><td>Truyền sun_level, sun_x</td></tr>
+</table>
+<aside>Dòng cuối: trong vòng lặp chính, apply_weather_time_prior() được gọi không có sun_level và sun_x, nên luôn dùng mặc định (bright, 0.72) bất kể thanh trượt. Prompt thì vẫn nhận mức nắng.</aside>
+</section>
+<section id="c-issues" class="alt">
+<p class="eyebrow-c">TRIỂN KHAI C · KIỂM TRA MÃ</p>
+<h2 class="head">Các vấn đề tìm thấy trong C</h2>
+<table class="tbl">
+<tr class="tbl-head"><th style="width:38%">Vấn đề</th><th style="width:32%">Ảnh hưởng</th><th style="width:30%">Cách sửa</th></tr>
+<tr><td>Nằm ở gốc repo, không trong backend/</td><td>API, ruff, pytest, CI bỏ qua</td><td>Chuyển vào backend/</td></tr>
+<tr><td>2.052 dòng, không có test</td><td>Lỗi hồi quy không ai thấy</td><td>Chuyển test của A sang</td></tr>
+<tr><td>quickstart.ipynb nhúng bản sao 196 KB</td><td>Hai bản sao lệch nhau</td><td>Đọc từ file</td></tr>
+<tr><td>Thiếu onnxruntime, peft trong requirements</td><td>Server lỗi import</td><td>Thêm vào requirements-gpu</td></tr>
+<tr><td>ONNX SegFormer tải lúc chạy</td><td>Lần đầu cần internet</td><td>Đóng gói vào image</td></tr>
+<tr><td>infer_timeofday() theo độ sáng</td><td>Hoàng hôn tối có thể thành đêm</td><td>Ưu tiên nhãn BDD</td></tr>
+<tr><td>Thông báo lẫn tiếng Việt và Anh</td><td>Khó review và đọc log</td><td>Chọn một ngôn ngữ</td></tr>
+</table>
+<aside>File ONNX được ghim bằng SHA-256 và lưu cache ở ~/.cache/weather_diffusion, điều này tốt. Trên máy chủ GPU serverless nên đóng gói sẵn vào image hoặc volume để lúc khởi động nguội không phải tải lại.</aside>
+</section>
+<section id="recommend" class="accent">
+<p class="eyebrow-ac">ĐỀ XUẤT</p>
+<h2 class="head">Lấy C làm engine, rồi lấp các lỗ hổng</h2>
+<p class="lede-ac">C giữ thứ tự an toàn của A cho hiệu ứng thời tiết và biên theo box của B; Tile ControlNet và phục hồi chi tiết kéo kết quả về gần ảnh gốc. C nên cho ảnh đẹp nhất mà vẫn giữ được box.</p>
+<div class="rec-grid">
+<div class="rec" style="--i:0"><p class="rec-num">01</p><h3 class="rec-title">Chuyển C vào backend/</h3><p class="rec-text">Thay A phía sau API, thêm tuyết vào form, chuyển test sang.</p></div>
+<div class="rec" style="--i:1"><p class="rec-num">02</p><h3 class="rec-title">Thêm cơ chế ghim của A</h3><p class="rec-text">Ghim latent cho đường và box, bỏ qua ảnh quá tối khi đêm sang ngày.</p></div>
+<div class="rec" style="--i:2"><p class="rec-num">03</p><h3 class="rec-title">Luôn dùng neo cảnh</h3><p class="rec-text">Truyền loại đường cho mọi job, không chỉ đêm và tuyết.</p></div>
+<div class="rec" style="--i:3"><p class="rec-num">04</p><h3 class="rec-title">Thêm QA của B</h3><p class="rec-text">Edge F1, JSON nhãn và nút duyệt, làm nền cho kiểm định.</p></div>
+</div>
+<p class="note-ac">Nhận định từ việc đọc mã; chưa bản nào được đo. C cũng chậm nhất.</p>
+<aside>Nếu tốc độ của C ảnh hưởng chỉ số ảnh mỗi giờ, hãy thử chế độ LCM (6 bước ở 768 px) trước, sau đó thử bỏ Tile ControlNet cho các job chỉ đổi thời tiết.</aside>
+</section>
+<section id="next">
+<p class="eyebrow-n">BƯỚC TIẾP THEO</p>
+<h2 class="head">Chứng minh bằng một lần chạy so sánh ba bản</h2>
+<div class="grid4">
+<div class="card" style="--i:0"><p class="num">01</p><h3 class="card-title">Cùng đầu vào</h3><p class="card-text">50 ảnh ban ngày quang đãng và 20 ảnh đêm từ BDD val, cùng seed cho A, B, C.</p></div>
+<div class="card" style="--i:1"><p class="num">02</p><h3 class="card-title">Cùng mục tiêu</h3><p class="card-text">Đêm, hoàng hôn, mưa (vừa và to), sương, tuyết, đêm sang ngày.</p></div>
+<div class="card" style="--i:2"><p class="num">03</p><h3 class="card-title">Cùng cách chấm</h3><p class="card-text">Edge F1 trong box, tỉ lệ giữ nhãn YOLO, người duyệt đạt hoặc không.</p></div>
+<div class="card" style="--i:3"><p class="num">04</p><h3 class="card-title">Chọn theo điều kiện</h3><p class="card-text">Tỉ lệ giữ nhãn trước, rồi vẻ ngoài, rồi số giây mỗi ảnh.</p></div>
+</div>
+<p class="lede" style="margin-top:48px">A không có tuyết nên chỉ so A ở các mục tiêu còn lại. Bản nào thắng ở điều kiện nào thì đưa vào engine.</p>
+<aside>Tỉ lệ giữ nhãn YOLO theo đặc tả kiểm định: chỉ tính box GT mà detector cũng tìm thấy trên ảnh gốc, ghép Hungarian ở IoU 0.5 và bắt buộc trùng lớp.</aside>
+</section>
+</main>
+<div id="notes"></div>
+<div id="hud"></div>
+<script>
+var HINT = "Mũi tên: chuyển slide · N: ghi chú · F: toàn màn hình";
+
+(function () {
+  var stage = document.getElementById('stage');
+  var slides = Array.prototype.slice.call(stage.children);
+  var hud = document.getElementById('hud');
+  var notes = document.getElementById('notes');
+  var cur = 0;
+  function fit() {
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    stage.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+  }
+  function show(i) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach(function (el, k) { el.classList.toggle('active', k === cur); });
+    hud.textContent = (cur + 1) + ' / ' + slides.length + '   ' + HINT;
+    var a = slides[cur].querySelector('aside');
+    notes.textContent = a ? a.textContent.trim() : '';
+    if (location.hash !== '#' + (cur + 1)) history.replaceState(null, '', '#' + (cur + 1));
+  }
+  document.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ' || k === 'Enter') { show(cur + 1); e.preventDefault(); }
+    else if (k === 'ArrowLeft' || k === 'PageUp' || k === 'Backspace') { show(cur - 1); e.preventDefault(); }
+    else if (k === 'Home') show(0);
+    else if (k === 'End') show(slides.length - 1);
+    else if (k === 'n' || k === 'N') notes.classList.toggle('show');
+    else if (k === 'f' || k === 'F') {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen();
+    }
+  });
+  document.addEventListener('click', function (e) {
+    if (notes.contains(e.target)) return;
+    show(e.clientX > window.innerWidth / 2 ? cur + 1 : cur - 1);
+  });
+  var tx = null;
+  document.addEventListener('touchstart', function (e) { tx = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (tx === null) return;
+    var dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 40) show(dx < 0 ? cur + 1 : cur - 1);
+    tx = null;
+  });
+  window.addEventListener('resize', fit);
+  fit();
+  var start = parseInt((location.hash || '').slice(1), 10);
+  show(isNaN(start) ? 0 : start - 1);
+})();
+
+</script>
+</body>
+</html>
