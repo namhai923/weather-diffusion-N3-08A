@@ -17,7 +17,7 @@ import os
 import threading
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, PrivateAttr, TypeAdapter, ValidationError, model_validator
@@ -39,7 +39,7 @@ app.add_middleware(
 
 
 class WeatherParams(BaseModel):
-    """Same names and ranges as CARLA WeatherParameters (see weather_gen.py), plus snow."""
+    """Same names and ranges as CARLA WeatherParameters (see weather_gen.weather), plus snow."""
 
     cloudiness: float = Field(0, ge=0, le=100)
     precipitation: float = Field(0, ge=0, le=100)
@@ -93,9 +93,14 @@ class GenerateForm(WeatherParams):
         return wg.Weather(**fields)
 
 
-# One generation at a time. weather_gen keeps one model pipeline in module globals: two runs at
-# once would share its scheduler state (wrong images) and could load the models twice (OOM).
+# One generation at a time. All requests share one Models bundle: two runs at once would share
+# its diffusion scheduler state (wrong images) and could load the models twice (OOM).
 _generate_lock = threading.Lock()
+
+
+def get_models() -> wg.Models:
+    """The model bundle generations run on (tests override it with wg.Models.offline())."""
+    return wg.shared_models()
 
 
 @app.get("/api/health")
@@ -107,6 +112,7 @@ def health():
 @app.post("/api/generate")
 def generate(
     form: Annotated[GenerateForm, Form()],
+    models: Annotated[wg.Models, Depends(get_models)],
     image: UploadFile = File(...),
 ):
     # A plain def: FastAPI runs it in a worker thread, so a slow generation does not block
@@ -141,6 +147,7 @@ def generate(
             form.weather(),
             use_diffusion=form.use_diffusion,
             protected_boxes=form.protected_boxes,
+            models=models,
         )
     buf = io.BytesIO()
     out.save(buf, format="JPEG", quality=92)

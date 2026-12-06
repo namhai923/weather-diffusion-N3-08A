@@ -1,5 +1,6 @@
 import base64
 import io
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -7,21 +8,46 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 import weather_gen as wg
-from app.main import app
+from app.main import app, get_models
+from weather_gen.boxes import box_dict, box_slices, box_xyxy
+from weather_gen.prompt import fit_tokens
+from weather_gen.scene import _rain_prior
+
+
+@pytest.fixture
+def offline():
+    """CI has no GPU and no model downloads: a depth ramp (far at the top, near at the
+    bottom), no SegFormer (like a host where its download failed) and no diffusion."""
+    return wg.Models.offline("disabled in tests")
 
 
 @pytest.fixture(autouse=True)
-def fake_depth(monkeypatch):
-    """CI has no GPU and no model downloads: replace the depth model with a ramp
-    (far at the top, near at the bottom)."""
+def offline_api(offline):
+    app.dependency_overrides[get_models] = lambda: offline
+    yield
+    app.dependency_overrides.clear()
 
-    def ramp(img, device=None, source_timeofday=None):
-        return wg._ramp_disparity(img.size)
 
-    monkeypatch.setattr(wg, "estimate_disparity", ramp)
-    # No network in tests: behave like a host where the SegFormer download failed.
-    monkeypatch.setattr(wg, "_seg_model", None)
-    monkeypatch.setattr(wg, "_seg_model_error", "disabled in tests")
+class FailingDepth:
+    """Depth adapter whose model cannot load (no torch, or no network)."""
+
+    model_id = None
+
+    def __init__(self, error):
+        self.error = error
+
+    def estimate(self, img, device=None, source_timeofday=None):
+        raise self.error
+
+    def release(self, device):
+        pass
+
+
+class TunnelSegmentation(wg.NoSegmentation):
+    """Segmentation stand-in that classifies every image as a road tunnel."""
+
+    def segment(self, img, *, daylight_source=False):
+        return {**super().segment(img, daylight_source=daylight_source), "scene": "tunnel"}
 
 
 @pytest.fixture
@@ -78,7 +104,7 @@ def test_fog_brightens_far_pixels():
 
 def test_build_prompt_night():
     w = wg.Weather(sun_altitude_angle=-30, source_timeofday="daytime")
-    prompt, _, strength, _ = wg.build_prompt(w)
+    prompt, _, strength, _ = wg.build_prompt(wg.EditPlan.for_weather(w))
     assert "night" in prompt
     assert strength == pytest.approx(0.50)
 
@@ -87,7 +113,7 @@ def test_build_prompt_weather_words_first():
     # CLIP reads only 77 tokens and long prompts are cut from the end, so the target
     # condition must lead the prompt and the photo-style phrases come after it
     w = wg.Weather(cloudiness=80, precipitation=60, wetness=70, source_timeofday="daytime")
-    prompt, negative, _, _ = wg.build_prompt(w, scene="city street")
+    prompt, negative, _, _ = wg.build_prompt(wg.EditPlan.for_weather(w).with_scene("city street"))
     assert prompt.index("rain") < prompt.index("dashcam")
     assert negative.startswith("dry road")
 
@@ -97,9 +123,7 @@ def test_fit_tokens_drops_whole_phrases_from_the_end():
         def __call__(self, text):
             return type("T", (), {"input_ids": text.replace(",", " ").split()})()
 
-    text, dropped = wg._fit_tokens(
-        WordTokenizer(), "rain falling, wet road, sharp photo", max_len=4
-    )
+    text, dropped = fit_tokens(WordTokenizer(), "rain falling, wet road, sharp photo", max_len=4)
     assert text == "rain falling, wet road"
     assert dropped == ["sharp photo"]
 
@@ -111,7 +135,7 @@ def test_rain_prior_leaves_boxes_untouched_by_reflections():
     road = np.zeros((h, w), np.uint8)
     road[h // 2 :] = 1
     seg = {"road_mask": road, "fg_object_mask": np.zeros((h, w), np.uint8)}
-    out, wet_road = wg._rain_prior(px, wg.Weather(precipitation=70), seg, [(120, 70, 160, 110)])
+    out, wet_road = _rain_prior(px, wg.Weather(precipitation=70), seg, [(120, 70, 160, 110)])
     assert wet_road
     box = out[75:105, 125:155]
     assert np.allclose(box, box[0, 0])  # only the uniform colour grade inside the box
@@ -147,13 +171,10 @@ def test_rejects_unknown_source_timeofday(client):
     assert r.status_code == 422
 
 
-def test_physics_only_runs_without_torch(monkeypatch):
-    def no_torch(*args, **kwargs):
-        raise ImportError("No module named 'torch'")
-
-    monkeypatch.setattr(wg, "estimate_disparity", no_torch)
+def test_physics_only_runs_without_torch(offline):
+    models = replace(offline, depth=FailingDepth(ImportError("No module named 'torch'")))
     img = Image.new("RGB", (160, 90), (120, 130, 140))
-    out, meta = wg.generate(img, wg.Weather(fog_density=50), use_diffusion=False)
+    out, meta = wg.generate(img, wg.Weather(fog_density=50), use_diffusion=False, models=models)
     assert out.size == img.size
     assert meta["depth_source"] == "ramp"
     assert meta["used_depth"] is False
@@ -162,43 +183,77 @@ def test_physics_only_runs_without_torch(monkeypatch):
     assert meta["strength"] is None  # no diffusion ran
     assert meta["box_pin"] is False
     with pytest.raises(RuntimeError, match="torch"):
-        wg.generate(img, wg.Weather(fog_density=50), use_diffusion=True)
+        wg.generate(img, wg.Weather(fog_density=50), use_diffusion=True, models=models)
 
 
-def test_segmentation_failure_is_not_retried(monkeypatch):
+def test_segmentation_failure_is_not_retried():
     calls = []
 
-    def offline():
+    def offline_build():
         calls.append(1)
         raise OSError("network unreachable")
 
-    monkeypatch.setattr(wg, "_seg_model", None)
-    monkeypatch.setattr(wg, "_seg_model_error", None)
-    monkeypatch.setattr(wg, "_build_seg_model", offline)
+    seg = wg.SegFormer(build=offline_build)
     with pytest.raises(OSError):
-        wg._load_seg_model()
+        seg.load()
     for _ in range(2):  # later calls fail fast with the remembered error
         with pytest.raises(wg.SegModelUnavailable, match="network unreachable"):
-            wg._load_seg_model()
+            seg.load()
     assert len(calls) == 1
+    # segment() still answers, with empty masks and the reason
+    scene = seg.segment(Image.new("RGB", (32, 18)))
+    assert scene["available"] is False and "network unreachable" in scene["error"]
 
 
-def test_preview_falls_back_to_ramp_when_depth_model_is_offline(monkeypatch):
-    def offline(*args, **kwargs):
-        raise OSError("couldn't connect to huggingface.co")
-
-    monkeypatch.setattr(wg, "estimate_disparity", offline)
+def test_preview_falls_back_to_ramp_when_depth_model_is_offline(offline):
+    models = replace(offline, depth=FailingDepth(OSError("couldn't connect to huggingface.co")))
     img = Image.new("RGB", (160, 90), (120, 130, 140))
-    _, meta = wg.generate(img, wg.Weather(fog_density=50), use_diffusion=False)
+    _, meta = wg.generate(img, wg.Weather(fog_density=50), use_diffusion=False, models=models)
     assert meta["depth_source"] == "ramp"
     assert "huggingface" in meta["depth_error"]
     with pytest.raises(OSError):
-        wg.generate(img, wg.Weather(fog_density=50), use_diffusion=True)
+        wg.generate(img, wg.Weather(fog_density=50), use_diffusion=True, models=models)
+
+
+def test_offline_models_never_run_diffusion(offline):
+    img = Image.new("RGB", (160, 90), (120, 130, 140))
+    with pytest.raises(RuntimeError, match="no diffusion model"):
+        wg.generate(img, wg.Weather(fog_density=50), use_diffusion=True, models=offline)
 
 
 def test_weather_defaults_to_clear_day_source():
     assert wg.Weather().source_timeofday == "daytime"
-    assert wg.Weather(sun_altitude_angle=-30).day_to_night
+    assert wg.EditPlan.for_weather(wg.Weather(sun_altitude_angle=-30)).day_to_night
+
+
+@pytest.mark.parametrize(
+    ("source", "altitude", "path"),
+    [
+        ("daytime", 45, "same_time"),
+        ("daytime", -30, "day_to_night"),
+        ("daytime", -5, "day_to_dusk"),
+        ("night", 45, "night_to_day"),
+        ("night", -5, "time_change"),
+        ("dawn/dusk", 45, "time_change"),
+        (None, 45, "same_time"),  # unresolved source: no change of time
+    ],
+)
+def test_edit_plan_path(source, altitude, path):
+    plan = wg.EditPlan.for_weather(wg.Weather(sun_altitude_angle=altitude, source_timeofday=source))
+    assert plan.path == path
+
+
+def test_edit_plan_flags():
+    winter = wg.EditPlan.for_weather(wg.Weather(snow=60))
+    assert winter.winter and winter.snow_cover and winter.locks_scene
+    assert winter.with_scene("highway").prompt_scene == "highway"
+    tunnel = winter.with_scene("tunnel")
+    assert tunnel.tunnel and not tunnel.snow_cover
+    # cloudiness alone triggers the overcast sky grade but not the heavy-weather prompt
+    cloudy = wg.EditPlan.for_weather(wg.Weather(cloudiness=60))
+    assert cloudy.heavy_day_weather and not cloudy.heavy_weather
+    night_to_day = wg.EditPlan.for_weather(wg.Weather(snow=60, source_timeofday="night"))
+    assert not night_to_day.winter and night_to_day.prompt_scene is None
 
 
 def test_generate_accepts_boxes(client):
@@ -232,19 +287,19 @@ def test_rejects_bad_boxes(client, boxes):
 
 def test_tuple_and_bdd_boxes_parse_the_same():
     bdd = {"category": "car", "box2d": {"x1": 1, "y1": 2, "x2": 3, "y2": 4}}
-    assert wg._box_xyxy((1, 2, 3, 4)) == wg._box_xyxy(bdd) == (1.0, 2.0, 3.0, 4.0)
-    assert wg._box_dict({"category": "car"}) == {}
+    assert box_xyxy((1, 2, 3, 4)) == box_xyxy(bdd) == (1.0, 2.0, 3.0, 4.0)
+    assert box_dict({"category": "car"}) == {}
 
 
 def test_box_slices_round_outward_pad_and_clip():
     shape = (100, 200)
-    rows, cols = wg._box_slices((10.4, 20.6, 30.2, 40.9), shape)
+    rows, cols = box_slices((10.4, 20.6, 30.2, 40.9), shape)
     assert (rows.start, rows.stop, cols.start, cols.stop) == (20, 41, 10, 31)
-    rows, cols = wg._box_slices((1, 1, 199.5, 99.5), shape, pad=4)
+    rows, cols = box_slices((1, 1, 199.5, 99.5), shape, pad=4)
     assert (rows.start, rows.stop, cols.start, cols.stop) == (0, 100, 0, 200)
-    rows, cols = wg._box_slices((10, 20, 30, 40), shape, scale=(0.5, 0.5))
+    rows, cols = box_slices((10, 20, 30, 40), shape, scale=(0.5, 0.5))
     assert (rows.start, rows.stop, cols.start, cols.stop) == (10, 20, 5, 15)
-    assert wg._box_slices((50, 50, 50, 60), shape) is None
+    assert box_slices((50, 50, 50, 60), shape) is None
 
 
 def test_generations_run_one_at_a_time(client, monkeypatch):
@@ -281,10 +336,14 @@ def test_generations_run_one_at_a_time(client, monkeypatch):
     assert peak[0] == 1
 
 
-def test_preview_meta_says_why_nothing_was_pinned():
+def test_preview_meta_says_why_nothing_was_pinned(offline):
     img = Image.new("RGB", (160, 90), (120, 130, 140))
     _, meta = wg.generate(
-        img, wg.Weather(fog_density=40), use_diffusion=False, protected_boxes=[(10, 10, 50, 50)]
+        img,
+        wg.Weather(fog_density=40),
+        use_diffusion=False,
+        protected_boxes=[(10, 10, 50, 50)],
+        models=offline,
     )
     assert meta["box_pin"] is False
     assert meta["box_pin_skipped"] == "no diffusion"
@@ -292,16 +351,10 @@ def test_preview_meta_says_why_nothing_was_pinned():
     assert meta["snow_skipped"] is None
 
 
-def test_tunnel_scene_skips_snow_and_says_so(monkeypatch):
-    real = wg._segment_scene_ade20k
-
-    def tunnel(img, **kwargs):
-        seg = real(img, **kwargs)
-        return {**seg, "scene": "tunnel"}
-
-    monkeypatch.setattr(wg, "_segment_scene_ade20k", tunnel)
+def test_tunnel_scene_skips_snow_and_says_so(offline):
+    models = replace(offline, segmentation=TunnelSegmentation("disabled in tests"))
     img = Image.new("RGB", (160, 90), (120, 130, 140))
-    out, meta = wg.generate(img, wg.Weather(snow=60), use_diffusion=False)
+    out, meta = wg.generate(img, wg.Weather(snow=60), use_diffusion=False, models=models)
     assert meta["scene"] == "tunnel"
     assert meta["snow_skipped"] == "tunnel"
 
@@ -314,7 +367,7 @@ def test_tunnel_scene_skips_snow_and_says_so(monkeypatch):
         (dict(cloudiness=100, precipitation=100), 0.0),  # too weak to apply
     ],
 )
-def test_preview_meta_reports_sun_shading_actually_applied(weather, applied):
+def test_preview_meta_reports_sun_shading_actually_applied(weather, applied, offline):
     img = Image.new("RGB", (160, 90), (120, 130, 140))
-    _, meta = wg.generate(img, wg.Weather(**weather), use_diffusion=False)
+    _, meta = wg.generate(img, wg.Weather(**weather), use_diffusion=False, models=offline)
     assert meta["sun_shading"] == pytest.approx(applied)

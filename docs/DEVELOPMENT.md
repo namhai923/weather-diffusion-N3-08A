@@ -7,7 +7,7 @@ project does and how it was developed, see the [README](../README.md).
 
 | Path | What |
 |---|---|
-| `backend/weather_gen.py` | The generator module: `generate(img, Weather(...), protected_boxes=boxes)` |
+| `backend/weather_gen/` | The generator package: `generate(img, Weather(...), protected_boxes=boxes)`. One module per step (`weather`, `plan`, `prompt`, `depth`, `segmentation`, `sky`, `scene`, `diffusion`, `restore`, `physics`, `pipeline`); `models` bundles the depth, segmentation and diffusion models (`Models.offline()` runs without any model) |
 | `backend/app/main.py` | FastAPI service: `GET /api/health`, `POST /api/generate` |
 | `backend/modal_app.py` | Modal deployment: serves the FastAPI app on a GPU container |
 | `backend/tests/` | API and physics tests (CPU only, depth model stubbed) |
