@@ -1,7 +1,7 @@
 """Serve the FastAPI app (app/main.py) on a Modal GPU container.
 
-One container runs one request at a time: weather_gen keeps the diffusion pipeline in a
-module global, so concurrent requests would share its scheduler state. Modal starts more
+One container runs one request at a time: all requests share one weather_gen Models bundle,
+so concurrent requests would share its diffusion scheduler state. Modal starts more
 containers under load (up to MAX_CONTAINERS) and stops them after SCALEDOWN_S idle seconds.
 
 Model weights (Hugging Face cache and the SegFormer ONNX file) live on a Modal Volume, so
@@ -74,8 +74,6 @@ class WeatherAPI:
         """Load every model once per container, before the first request."""
         import os
 
-        from PIL import Image
-
         # yes/no only, never the value: without a token Hugging Face downloads are rate-limited
         print(f"[modal_app] HF_TOKEN set: {bool(os.environ.get('HF_TOKEN', '').strip())}")
         # not secret: the browser origins CORS accepts (must match the site exactly, no "/")
@@ -83,12 +81,8 @@ class WeatherAPI:
 
         import weather_gen as wg
 
-        wg.load_controlnet(device="cuda")
-        wg.estimate_disparity(Image.new("RGB", (64, 64)), device="cuda")
-        try:
-            wg._load_seg_model()
-        except wg._SEG_LOAD_ERRORS as e:  # priors run without it; meta reports the reason
-            print(f"[modal_app] segmentation model unavailable: {e}")
+        # the bundle app.main uses; a missing SegFormer is printed, not raised (meta reports it)
+        wg.shared_models().preload(device="cuda")
         cache.commit()  # keep downloaded weights for the next container
 
     @modal.asgi_app()
