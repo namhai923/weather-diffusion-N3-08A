@@ -1,0 +1,73 @@
+name: Deploy backend
+
+# CD for the Modal backend (backend/modal_app.py). The frontend deploys through Vercel's
+# Git integration, so it is not handled here.
+#
+# Cost: `modal deploy` only registers the app; no GPU container starts until a request
+# arrives (min_containers is 0). The image is rebuilt only when its definition changes
+# (requirements, Python version); code changes are added without a rebuild. This workflow
+# never calls the deployed URL, because any request would start a GPU container.
+
+on:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '!backend/tests/**'
+      - '.github/workflows/deploy-backend.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '!backend/tests/**'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs on pull requests too: imports modal_app.py without a Modal token (no Modal calls).
+  validate:
+    name: Validate Modal app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install modal
+      - run: python -c "import modal_app"
+
+  deploy:
+    name: Deploy to Modal
+    needs: validate
+    # main is protected (PR + CI required), so a push to main has already passed CI
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-backend
+      cancel-in-progress: false
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Skip when Modal is not set up yet
+        if: env.MODAL_TOKEN_ID == '' || env.MODAL_TOKEN_SECRET == ''
+        working-directory: .
+        run: echo "::notice::MODAL_TOKEN_ID / MODAL_TOKEN_SECRET are not set; skipping the deploy"
+      - uses: actions/checkout@v4
+        if: env.MODAL_TOKEN_ID != '' && env.MODAL_TOKEN_SECRET != ''
+      - uses: actions/setup-python@v5
+        if: env.MODAL_TOKEN_ID != '' && env.MODAL_TOKEN_SECRET != ''
+        with:
+          python-version: "3.11"
+      - if: env.MODAL_TOKEN_ID != '' && env.MODAL_TOKEN_SECRET != ''
+        run: pip install modal
+      - if: env.MODAL_TOKEN_ID != '' && env.MODAL_TOKEN_SECRET != ''
+        run: modal deploy modal_app.py
