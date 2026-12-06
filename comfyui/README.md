@@ -37,6 +37,8 @@ Khi chạy tối đa 5 ảnh nguồn, mục **Duyệt nhãn** cho phép xem ản
 
 Nếu đã có ZIP pilot chứa ảnh nguồn, có thể xuất lại demo bằng `python -m bdd_augment.kaggle_demo pilot_candidates.zip weather_demo.html`. Dùng `--add-archive pilot_khac.zip` để gộp thêm một lượt chạy.
 
+**Sinh ảnh từ trình duyệt.** Sau khi chạy mục 1–3 trong phiên Kaggle có GPU và Internet, chạy ô **Sinh ảnh trực tiếp từ trình duyệt**. Nhập mật khẩu riêng cho demo và bấm **Mở link sinh ảnh**. Mở URL Gradio với tên đăng nhập `bdd`, hoặc dán URL vào mục **Sinh ảnh mới trên Kaggle** của trang HTML. Chọn ảnh BDD100K, thời tiết, thời điểm và mức độ rồi bấm **Chuyển ảnh trên Kaggle**. Trang trả ảnh trước và sau cùng các tệp JPEG, JSON nhãn và HTML có overlay. Giữ phiên Kaggle chạy trong khi demo và bấm **Đóng link** khi xong.
+
 **Chạy qua ComfyUI đang có sẵn.**
 
 Mở [bdd100k_comfyui_dplus.ipynb](../notebooks/bdd100k_comfyui_dplus.ipynb). Notebook giữ cấu hình đường dẫn, ảnh kiểm thử, sinh ảnh theo lô, QA có overlay, KPI và tải kết quả. Trên Kaggle, đặt `PROJECT_ROOT` thành thư mục chứa `bdd_augment/`, bật T4 và chạy ComfyUI từ môi trường GPU mà kernel có thể kết nối. Đặt `OUTPUT_DIR` thành đường dẫn ghi được, ví dụ `/kaggle/working/d_plus_pilot`.

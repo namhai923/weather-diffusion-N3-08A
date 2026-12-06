@@ -16,7 +16,7 @@
     h1 { margin:0; font-size:clamp(30px,5vw,52px); line-height:1.05; letter-spacing:-.045em; }
     header p, .file, .metric span { color:var(--muted); }
     header p { margin:8px 0 0; }
-    a, button, select { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
+    a, button, select, input[type="url"] { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
     a, button { text-decoration:none; font-weight:600; cursor:pointer; }
     a:hover, button:hover, a:focus-visible, button:focus-visible, select:focus-visible { border-color:var(--accent); }
     a.primary { background:var(--accent); color:#14332b; border-color:var(--accent); }
@@ -28,6 +28,12 @@
     .options label { display:inline-flex; align-items:center; gap:7px; }
     .options p { margin:0; color:var(--muted); }
     .options p:empty { display:none; }
+    .live { border-bottom:1px solid var(--line); padding:0 0 12px; margin-bottom:12px; }
+    .live summary { cursor:pointer; color:var(--accent); font-weight:600; }
+    .live form { display:flex; gap:8px; flex-wrap:wrap; margin-top:9px; }
+    .live input { flex:1; min-width:200px; }
+    .live p { color:var(--muted); margin:6px 0 0; }
+    .live p:empty { display:none; }
     input { accent-color:var(--accent); }
     .comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
     figure { margin:0; min-width:0; overflow:hidden; background:var(--panel); border:1px solid var(--line); border-radius:12px; }
@@ -54,6 +60,15 @@
       <a class="primary" id="output" target="_blank" rel="noopener" hidden>Mở kết quả Kaggle</a>
     </nav>
   </header>
+  <details class="live">
+    <summary>Sinh ảnh mới trên Kaggle</summary>
+    <form id="open-live">
+      <input id="live-url" type="url" placeholder="https://…gradio.live" aria-label="Link trang sinh ảnh Kaggle" required>
+      <button type="submit">Mở trang chuyển ảnh</button>
+    </form>
+    <p>Dán link từ ô <strong>Sinh ảnh trực tiếp từ trình duyệt</strong> trong notebook Kaggle.</p>
+    <p id="live-status" role="status"></p>
+  </details>
   <div class="toolbar">
     <div class="pickers" aria-label="Chọn kết quả đã tạo">
       <label>Ảnh nguồn <select id="pick-source"></select></label>
@@ -238,6 +253,23 @@
     const file = event.target.files[0];
     if (file) loadRun(file);
     event.target.value = "";
+  });
+  $("open-live").addEventListener("submit", event => {
+    event.preventDefault();
+    const status = $("live-status");
+    let url;
+    try {
+      url = new URL($("live-url").value.trim());
+      if (url.protocol !== "https:" || !/^[a-z0-9-]+\.gradio\.live$/.test(url.host) ||
+        url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+        throw new Error("Invalid Gradio link");
+      }
+    } catch {
+      status.textContent = "Dùng link HTTPS gradio.live từ ô chạy demo trên Kaggle.";
+      return;
+    }
+    status.textContent = "";
+    window.open(url.href, "_blank", "noopener");
   });
   $("case").addEventListener("change", event => showCase(Number(event.target.value)));
   $("show-labels").addEventListener("change", drawLabels);
