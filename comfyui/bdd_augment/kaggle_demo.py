@@ -135,10 +135,20 @@ def demo_from_archive(
     notebook_url: str = "",
     output_url: str = "",
     limit: int = DEFAULT_DEMO_LIMIT,
+    additional_archives: Iterable[Path] = (),
 ) -> Path:
-    """Export a demo from a pilot ZIP that contains its source photos."""
+    """Export a demo from pilot ZIPs that contain their source photos."""
     if limit < 1:
         raise ValueError("Demo cần ít nhất một ảnh.")
+    cases = []
+    for path in (archive_path, *additional_archives):
+        cases.extend(_archive_cases(path, limit - len(cases)))
+        if len(cases) == limit:
+            break
+    return _write_page(cases, output, notebook_url, output_url)
+
+
+def _archive_cases(archive_path: Path, limit: int) -> list[dict[str, Any]]:
     cases = []
     with ZipFile(archive_path) as archive:
         records = {row["name"]: row for row in json.loads(archive.read("labels_candidates.json"))}
@@ -159,7 +169,7 @@ def demo_from_archive(
             )
             if len(cases) == limit:
                 break
-    return _write_page(cases, output, notebook_url, output_url)
+    return cases
 
 
 def main() -> None:
@@ -169,6 +179,7 @@ def main() -> None:
     parser.add_argument("--notebook-url", default="")
     parser.add_argument("--output-url", default="")
     parser.add_argument("--limit", type=int, default=DEFAULT_DEMO_LIMIT)
+    parser.add_argument("--add-archive", type=Path, action="append", default=[])
     args = parser.parse_args()
     demo_from_archive(
         args.archive,
@@ -176,6 +187,7 @@ def main() -> None:
         notebook_url=args.notebook_url,
         output_url=args.output_url,
         limit=args.limit,
+        additional_archives=args.add_archive,
     )
     print(args.output.resolve())
 

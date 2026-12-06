@@ -31,11 +31,11 @@ Lần đầu, Python tải [Depth Anything V2 Small](https://huggingface.co/dept
 
 Khi chạy tối đa 5 ảnh nguồn, mục **Duyệt nhãn** cho phép xem ảnh trước lớp hiệu ứng cuối. Lần chạy Mưa hoặc Tuyết đầu tiên tải thêm SegFormer B0.
 
-**Demo từ kết quả Kaggle.** Ô **Xuất trang demo HTML** tạo `weather_demo.html` trong thư mục lượt chạy. Tải file từ **Output** của Kaggle để mở trực tiếp trong trình duyệt. Trang hiển thị tối đa 8 cặp ảnh, hộp và polygon, thời gian xử lý và trạng thái duyệt. Đặt `KAGGLE_OUTPUT_URL` thành URL có `scriptVersionId` để nút mở kết quả dẫn tới phiên cụ thể. [Notebook đang dùng](https://www.kaggle.com/code/quangtruongkiu/bdd100k-comfyui-kaggle).
+**Demo từ kết quả Kaggle.** Ô **Xuất trang demo HTML** tạo `weather_demo.html` trong thư mục lượt chạy. Tải file từ **Output** của Kaggle và mở trực tiếp trong trình duyệt. Chọn ảnh nguồn, thời tiết, thời điểm và mức độ trong các kết quả đã xuất để xem ảnh và bật hộp, polygon. Nút **Nạp HTML từ Kaggle** thêm ảnh từ lượt chạy khác vào tab hiện tại. Mỗi lần xuất lấy tối đa 8 cặp ảnh. Đặt `KAGGLE_OUTPUT_URL` thành URL có `scriptVersionId` để nút mở kết quả dẫn tới phiên cụ thể. [Notebook đang dùng](https://www.kaggle.com/code/quangtruongkiu/bdd100k-comfyui-kaggle).
 
 **Mưa theo notebook B.** Với đích **Mưa**, chọn **Notebook B · Diffusers** để dùng Realistic Vision V5.1, VAE ft-mse và UniPC 30 bước. B đưa lớp mưa vào ảnh điều kiện trước khuếch tán và dùng Canny tăng chi tiết trong bbox. Đặt `B_RAIN_MODEL = "sd15"` để dùng checkpoint SD 1.5 như một lượt chạy cũ. Chọn **ComfyUI D+** để chạy mưa bằng ComfyUI. Giữ cùng `SOURCE_IMAGE_NAME` và `SEED` khi đối chiếu các lượt. Benchmark 44 cặp tiếp tục dùng ComfyUI.
 
-Nếu đã có ZIP pilot chứa ảnh nguồn, có thể xuất lại demo bằng `python -m bdd_augment.kaggle_demo pilot_candidates.zip weather_demo.html`.
+Nếu đã có ZIP pilot chứa ảnh nguồn, có thể xuất lại demo bằng `python -m bdd_augment.kaggle_demo pilot_candidates.zip weather_demo.html`. Dùng `--add-archive pilot_khac.zip` để gộp thêm một lượt chạy.
 
 **Chạy qua ComfyUI đang có sẵn.**
 

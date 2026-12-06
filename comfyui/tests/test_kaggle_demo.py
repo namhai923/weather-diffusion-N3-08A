@@ -59,6 +59,15 @@ def test_kaggle_demo_preserves_images_labels_and_provenance(tmp_path):
 
     from_archive = demo_from_archive(archive_path, tmp_path / "pilot.html", **links)
     from_run = demo_from_runs([folder], tmp_path / "weather_demo.html", **links)
+    combined = demo_from_archive(
+        archive_path, tmp_path / "combined.html", additional_archives=[archive_path], **links
+    )
+    merged_payload = re.search(
+        r'id="demo-data" type="application/json">(.*?)</script>',
+        combined.read_text(encoding="utf-8"),
+    )
+    assert merged_payload
+    assert len(json.loads(merged_payload[1])["cases"]) == 2
     assert demo_from_runs([], tmp_path / "empty.html") is None
     assert from_run is not None
     for demo, status in [(from_archive, "pending"), (from_run, "approved")]:

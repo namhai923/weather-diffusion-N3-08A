@@ -16,13 +16,18 @@
     h1 { margin:0; font-size:clamp(30px,5vw,52px); line-height:1.05; letter-spacing:-.045em; }
     header p, .file, .metric span { color:var(--muted); }
     header p { margin:8px 0 0; }
-    a, select { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
-    a { text-decoration:none; font-weight:600; }
-    a:hover, a:focus-visible, select:focus-visible { border-color:var(--accent); }
+    a, button, select { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
+    a, button { text-decoration:none; font-weight:600; cursor:pointer; }
+    a:hover, button:hover, a:focus-visible, button:focus-visible, select:focus-visible { border-color:var(--accent); }
     a.primary { background:var(--accent); color:#14332b; border-color:var(--accent); }
-    .toolbar { border-top:1px solid var(--line); padding:16px 0; }
-    .toolbar label { display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; }
-    select { max-width:min(75vw,480px); }
+    .toolbar { border-top:1px solid var(--line); align-items:end; padding:16px 0 10px; }
+    .pickers { flex:1; display:grid; grid-template-columns:minmax(200px,2fr) repeat(3,minmax(100px,1fr)); gap:10px; }
+    .pickers label, .variant { display:grid; gap:4px; color:var(--muted); font-size:13px; }
+    .pickers select, .variant select { width:100%; min-width:0; }
+    .options { justify-content:space-between; margin:0 0 14px; }
+    .options label { display:inline-flex; align-items:center; gap:7px; }
+    .options p { margin:0; color:var(--muted); }
+    .options p:empty { display:none; }
     input { accent-color:var(--accent); }
     .comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
     figure { margin:0; min-width:0; overflow:hidden; background:var(--panel); border:1px solid var(--line); border-radius:12px; }
@@ -37,7 +42,7 @@
     .metric span { font-size:12px; }
     .metric strong { margin-top:3px; font-size:16px; }
     #transition { color:var(--accent); }
-    @media (max-width:740px) { .comparison { grid-template-columns:1fr; } .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (max-width:740px) { .comparison { grid-template-columns:1fr; } .metrics, .pickers { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   </style>
 </head>
 <body>
@@ -50,8 +55,19 @@
     </nav>
   </header>
   <div class="toolbar">
-    <label>Ảnh kết quả <select id="case"></select></label>
+    <div class="pickers" aria-label="Chọn kết quả đã tạo">
+      <label>Ảnh nguồn <select id="pick-source"></select></label>
+      <label>Thời tiết đích <select id="pick-weather"></select></label>
+      <label>Thời điểm đích <select id="pick-time"></select></label>
+      <label id="density-field">Mức độ <select id="pick-density"></select></label>
+    </div>
+    <button type="button" id="open-import">Nạp HTML từ Kaggle</button>
+    <input type="file" id="import-file" accept=".html,text/html" hidden>
+  </div>
+  <div class="actions options">
     <label><input type="checkbox" id="show-labels"> Hiện hộp và polygon</label>
+    <label id="variant-field" class="variant" hidden>Phiên bản <select id="case"></select></label>
+    <p id="import-status" role="status"></p>
   </div>
   <section class="comparison" aria-label="So sánh trước và sau">
     <figure>
@@ -149,10 +165,83 @@
     $("download-json").download = current.annotation.name.replace(/\.[^.]+$/, "") + ".json";
     drawLabels();
   }
-  data.cases.forEach((entry, index) => $("case").add(new Option(`${conditions(entry.target)} · ${entry.source_name}`, String(index))));
+  function fillPicker(id, values, format) {
+    const select = $(id);
+    const previous = select.value;
+    select.replaceChildren(...[...new Set(values)].map(value => new Option(format(value), value)));
+    if ([...select.options].some(option => option.value === previous)) select.value = previous;
+    return select.value;
+  }
+  const densityKey = (entry) => ["rainy", "snowy"].includes(entry.target.weather) ? entry.density || "" : "";
+  function refreshPickers(preferredIndex) {
+    const preferred = preferredIndex === undefined ? null : data.cases[preferredIndex];
+    const source = fillPicker("pick-source", data.cases.map(entry => entry.source_name), value => value);
+    if (preferred) $("pick-source").value = preferred.source_name;
+    let candidates = data.cases.filter(entry => entry.source_name === (preferred?.source_name || source));
+    fillPicker("pick-weather", candidates.map(entry => entry.target.weather), value => weather[value] || value);
+    if (preferred) $("pick-weather").value = preferred.target.weather;
+    candidates = candidates.filter(entry => entry.target.weather === $("pick-weather").value);
+    fillPicker("pick-time", candidates.map(entry => entry.target.timeofday), value => time[value] || value);
+    if (preferred) $("pick-time").value = preferred.target.timeofday;
+    candidates = candidates.filter(entry => entry.target.timeofday === $("pick-time").value);
+    fillPicker("pick-density", candidates.map(densityKey), value => density[value] || "Chưa ghi");
+    if (preferred) $("pick-density").value = densityKey(preferred);
+    $("density-field").hidden = candidates.every(entry => !densityKey(entry));
+    candidates = candidates.filter(entry => densityKey(entry) === $("pick-density").value);
+    const indices = candidates.map(entry => String(data.cases.indexOf(entry)));
+    fillPicker("case", indices, value => {
+      const entry = data.cases[Number(value)];
+      return [entry.workflow, entry.annotation.name].filter(Boolean).join(" · ");
+    });
+    if (preferred) $("case").value = String(preferredIndex);
+    $("variant-field").hidden = indices.length < 2;
+    showCase(Number($("case").value));
+  }
+  function validCase(entry) {
+    const imageData = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
+    return entry && typeof entry.source_name === "string" &&
+      typeof entry.annotation?.name === "string" && Array.isArray(entry.annotation.labels) &&
+      entry.annotation.labels.every(label => label && typeof label === "object") &&
+      Array.isArray(entry.size) && entry.size.length === 2 &&
+      entry.size.every(value => Number.isInteger(value) && value > 0 && value <= 16000) &&
+      entry.size[0] * entry.size[1] <= 16000000 &&
+      typeof entry.source_conditions === "object" && entry.source_conditions &&
+      typeof entry.target?.weather === "string" && typeof entry.target.timeofday === "string" &&
+      (entry.density == null || typeof entry.density === "string") &&
+      typeof entry.source === "string" && typeof entry.image === "string" &&
+      imageData.test(entry.source) && imageData.test(entry.image);
+  }
+  async function loadRun(file) {
+    const status = $("import-status");
+    try {
+      const html = await file.text();
+      const payload = html.match(/<script id="demo-data" type="application\/json">([\s\S]*?)<\/script>/);
+      const incoming = payload ? JSON.parse(payload[1]).cases : null;
+      if (!Array.isArray(incoming) || !incoming.length || !incoming.every(validCase)) {
+        throw new Error("Tệp này thiếu các cặp ảnh hợp lệ.");
+      }
+      const added = incoming.filter(entry => !data.cases.some(existing =>
+        entry.annotation.name === existing.annotation.name && entry.image === existing.image));
+      const first = data.cases.length;
+      data.cases.push(...added);
+      if (added.length) refreshPickers(first);
+      status.textContent = added.length ? `Đã nạp ${added.length} kết quả.` : "Các kết quả trong tệp đã có trên trang.";
+    } catch {
+      status.textContent = "Chọn tệp weather_demo.html xuất từ notebook Kaggle.";
+    }
+  }
+  for (const id of ["pick-source", "pick-weather", "pick-time", "pick-density"]) {
+    $(id).addEventListener("change", () => refreshPickers());
+  }
+  $("open-import").addEventListener("click", () => $("import-file").click());
+  $("import-file").addEventListener("change", event => {
+    const file = event.target.files[0];
+    if (file) loadRun(file);
+    event.target.value = "";
+  });
   $("case").addEventListener("change", event => showCase(Number(event.target.value)));
   $("show-labels").addEventListener("change", drawLabels);
-  showCase(0);
+  refreshPickers(0);
 </script>
 </body>
 </html>
