@@ -131,6 +131,7 @@ class PipelineConfig:
     enable_xformers: bool = True
     enable_relight_prior: bool = True
     save_control_maps: bool = False
+    vae_model_id: str | None = None
 
     def __post_init__(self) -> None:
         if self.arch not in MODEL_PRESETS:

@@ -252,6 +252,11 @@ class ComfyWeather:
         )
         return cls(client, ComfyModels.from_env(), depth)
 
+    def check(self) -> None:
+        if not self._validated:
+            self.client.check(self.models)
+            self._validated = True
+
     def convert(
         self,
         source: Image.Image,
@@ -270,9 +275,7 @@ class ComfyWeather:
             falling_snow=False,
             wet_road_rain=True,
         )
-        if not self._validated:
-            self.client.check(self.models)
-            self._validated = True
+        self.check()
         width, height = source.size
         scale = min(1.0, edit.max_side / max(source.size))
         work_size = (max(8, round(width * scale)), max(8, round(height * scale)))

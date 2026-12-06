@@ -8,6 +8,7 @@ from typing import Any
 
 import torch
 from diffusers import (
+    AutoencoderKL,
     ControlNetModel,
     MultiControlNetModel,
     StableDiffusionControlNetImg2ImgPipeline,
@@ -123,12 +124,18 @@ class ControlNetAugmentationPipeline:
                 torch_dtype=torch_dtype,
             )
         else:
+            vae_kwargs = {}
+            if self.config.vae_model_id:
+                vae_kwargs["vae"] = AutoencoderKL.from_pretrained(
+                    self.config.vae_model_id, torch_dtype=torch_dtype
+                )
             pipe = StableDiffusionControlNetImg2ImgPipeline.from_pretrained(
                 preset.base_model_id,
                 controlnet=multi_controlnet,
                 torch_dtype=torch_dtype,
                 safety_checker=None,
                 requires_safety_checker=False,
+                **vae_kwargs,
             )
 
         pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config)
@@ -144,9 +151,7 @@ class ControlNetAugmentationPipeline:
                     pipe.enable_xformers_memory_efficient_attention()
                     logger.info("Enabled xformers memory-efficient attention.")
                 except (ImportError, ModuleNotFoundError, RuntimeError, AttributeError) as exc:
-                    logger.warning(
-                        "xformers unavailable (%s); continuing with PyTorch SDPA.", exc
-                    )
+                    logger.warning("xformers unavailable (%s); continuing with PyTorch SDPA.", exc)
 
             if self.config.enable_cpu_offload:
                 pipe.enable_model_cpu_offload()

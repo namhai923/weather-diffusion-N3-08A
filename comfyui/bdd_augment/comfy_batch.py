@@ -7,7 +7,7 @@ import json
 import time
 from dataclasses import asdict, replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -15,6 +15,9 @@ from .comfy_mvp import ComfyWeather, WeatherEdit, read_image, write_json
 from .config import VALID_DENSITIES, VALID_TIMEOFDAYS, VALID_WEATHERS
 from .data_loader import SampleRecord, load_bdd_samples
 from .metrics import SampleMetric, build_pilot_report, export_approved_labels
+
+if TYPE_CHECKING:
+    from .notebook_b_rain import NotebookBRain
 
 
 def run_batch(
@@ -25,7 +28,7 @@ def run_batch(
     *,
     limit: int | None = None,
     save_controls: bool = False,
-    engine: ComfyWeather | None = None,
+    engine: ComfyWeather | NotebookBRain | None = None,
     benchmark_frames: Path | None = None,
     reference_dir: Path | None = None,
 ) -> dict[str, Any]:
@@ -88,7 +91,7 @@ def run_batch(
         ]
 
     pipeline = engine or ComfyWeather.from_env()
-    pipeline.client.check(pipeline.models)
+    pipeline.check()
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
         raise ValueError(f"Chọn thư mục output mới hoặc rỗng: {output}")
