@@ -6,7 +6,7 @@
 | --- | --- |
 | D · img2img | Đồ thị ComfyUI dùng Canny/Depth từ ảnh gốc và Tile từ ảnh đã chuẩn bị ánh sáng. |
 | D1, D6 · giữ vật thể | Differential Diffusion và mask từ GT giảm denoise trong bbox. Bbox nhỏ hơn 96 × 96 px được bảo vệ mạnh hơn. Bbox lớn được khóa trong phần đầu của chuỗi denoise. |
-| D2, D5 · vật lý và mưa/tuyết B | Giữ prior đường ẩm, sắc lạnh và sương nhẹ từ mã B. Chế độ Tuyết dùng SegFormer để tạo tuyết bám trên lề, vỉa hè và mép đường trước ComfyUI. Lớp tuyết bám được phục hồi ở những vùng ComfyUI làm tối quá mức. |
+| D2, D5 · vật lý và mưa/tuyết B | Mưa dùng SegFormer để làm ướt mặt đường, giữ vạch kẻ và thêm phản xạ mềm. Vệt mưa từ B mờ dần theo độ sâu và được giảm quanh vật thể có nhãn. Tuyết bám trên lề, vỉa hè và mép đường. |
 | D3, D4 · ánh sáng và prompt | Dùng prior cho ngày, đêm và chạng vạng. Từ khóa thời tiết đứng đầu; mỗi prompt giới hạn 77 token CLIP, gồm token đầu và cuối. |
 | Nhãn và QA | Giữ kích thước ảnh và toàn bộ `labels` gốc, gồm `box2d`, `poly2d`, ID và thuộc tính từng đối tượng. Khi xuất, cập nhật tên ảnh, thời tiết và thời điểm. Bật YOLO và CLIP để đo benchmark. |
 
@@ -29,7 +29,11 @@ Lần đầu, Python tải [Depth Anything V2 Small](https://huggingface.co/dept
 
 **Chạy trực tiếp trên Kaggle.** Import notebook, gắn dataset `solesensei/solesensei_bdd100k`, chọn GPU T4 x2 và bật Internet. Chạy ô **Thiết lập chuyển ảnh** để chọn thời tiết, thời điểm, mức mưa/tuyết, điều kiện nguồn và số ảnh. Mở **Sinh ảnh theo cấu hình** để chạy lựa chọn hiện tại hoặc sửa `DEFAULTS` rồi chọn **Save & Run All**. Mỗi lượt lưu ảnh, nhãn ứng viên, workflow và báo cáo trong một thư mục mới dưới `/kaggle/working/bdd_weather/`. Có thể chọn **So sánh mưa và tuyết** để tạo hai phiên bản cho mỗi ảnh nguồn. Chỉ định `BENCHMARK_FRAMES` để chạy 44 cặp. [Notebook Kaggle](../notebooks/bdd100k_comfyui_kaggle.ipynb) · [Dataset BDD100K](https://www.kaggle.com/datasets/solesensei/solesensei_bdd100k).
 
-Khi chạy tối đa 5 ảnh nguồn, mục **Duyệt nhãn** cho phép xem ảnh trước khi thêm mưa, sương mù hoặc phục hồi lớp tuyết bám. Lần chạy Tuyết đầu tiên tải thêm SegFormer B0 để phân vùng mặt đường, lề và vỉa hè.
+Khi chạy tối đa 5 ảnh nguồn, mục **Duyệt nhãn** cho phép xem ảnh trước lớp hiệu ứng cuối. Lần chạy Mưa hoặc Tuyết đầu tiên tải thêm SegFormer B0.
+
+**Demo từ kết quả Kaggle.** Ô **Xuất trang demo HTML** tạo `weather_demo.html` trong thư mục lượt chạy. Tải file từ **Output** của Kaggle để mở trực tiếp trong trình duyệt. Trang hiển thị tối đa 8 cặp ảnh, hộp và polygon, thời gian xử lý và trạng thái duyệt. Đặt `KAGGLE_OUTPUT_URL` thành URL có `scriptVersionId` để nút mở kết quả dẫn tới phiên cụ thể. [Notebook đang dùng](https://www.kaggle.com/code/quangtruongkiu/bdd100k-comfyui-kaggle).
+
+Nếu đã có ZIP pilot chứa ảnh nguồn, có thể xuất lại demo bằng `python -m bdd_augment.kaggle_demo pilot_candidates.zip weather_demo.html`.
 
 **Chạy qua ComfyUI đang có sẵn.**
 

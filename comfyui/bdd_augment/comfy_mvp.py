@@ -29,7 +29,9 @@ from .preprocessors import (
 )
 from .prompt_generator import TIME_DESCRIPTIONS, WEATHER_DESCRIPTIONS, PromptPair, generate_prompts
 from .quality import evaluate, is_small, label_box
-from .snow_cover import SURFACE_MODEL_ID, paint_snow_cover, retain_snow_cover, snow_cover_mask
+from .road_surfaces import SURFACE_MODEL_ID
+from .snow_cover import paint_snow_cover, retain_snow_cover, snow_cover_mask
+from .wet_road import overcast_sky, paint_wet_road, rain_masks
 
 
 @dataclass(frozen=True)
@@ -164,8 +166,8 @@ def _apply_physics(
         result = result * transmission + airlight * (1 - transmission)
     else:
         particles = precipitation_layer(image.size, weather, density, seed)
-        # Match particle contrast to scene brightness and attenuate over annotated objects.
-        particle_alpha = particles * (0.4 + 0.45 * disparity) * (1 - 0.9 * protection)
+        # Distant streaks are faint; keep stronger streaks near the camera and off labels.
+        particle_alpha = particles * (0.12 + 0.40 * disparity**1.35) * (1 - 0.93 * protection)
         result += (0.3 + 0.7 * result) * particle_alpha[..., None]
     return Image.fromarray(np.rint(np.clip(result, 0, 1) * 255).astype(np.uint8))
 
@@ -180,6 +182,8 @@ def _tokenizer() -> Any:
 def weather_prompt(prompts: PromptPair) -> tuple[str, str]:
     """D4: lead with the weather and fit each prompt inside one CLIP window."""
     lighting = TIME_DESCRIPTIONS[prompts.target_time]
+    if prompts.target_weather == "rainy" and prompts.target_time == "daytime":
+        lighting = "soft overcast daylight"
     weather = WEATHER_DESCRIPTIONS[prompts.target_weather]
     body = prompts.positive_prompt.split(f"{weather}, ", 1)[-1]
     positive = (
@@ -264,6 +268,7 @@ class ComfyWeather:
             rain_density=edit.density,
             snow_density=edit.density,
             falling_snow=False,
+            wet_road_rain=True,
         )
         if not self._validated:
             self.client.check(self.models)
@@ -281,6 +286,7 @@ class ComfyWeather:
         depth = self.depth.estimate(work, target_size=work_size)
         weather_changed = prompts.target_weather != prompts.source_weather
         add_snow_cover = weather_changed and prompts.target_weather == "snowy"
+        add_wet_road = weather_changed and prompts.target_weather == "rainy"
         prior = apply_weather_time_prior(
             source,
             depth,
@@ -291,14 +297,21 @@ class ComfyWeather:
             snow_density="light" if edit.density == "light" else "medium",
             seed=edit.seed,
             include_particles=False,
+            darken_road=not add_wet_road,
             labels=[label for label, _ in valid],
             apply_weather=weather_changed and prompts.target_weather != "foggy",
         )
         snow_mask = None
+        rain_mask = None
         if add_snow_cover:
             snow_mask = snow_cover_mask(source, depth, protection, edit.density, edit.seed)
             if snow_mask.any():
                 prior = paint_snow_cover(prior, snow_mask, prompts.target_time)
+        elif add_wet_road:
+            rain_mask, sky_mask = rain_masks(source, protection)
+            if prompts.target_time == "daytime":
+                prior = overcast_sky(prior, sky_mask, edit.density)
+            prior = paint_wet_road(prior, rain_mask, depth, edit.density, edit.seed)
         work_prior = prior.resize(work_size, Image.Resampling.LANCZOS)
         inputs = {
             "prior": _padded(work_prior, canvas),
@@ -344,8 +357,12 @@ class ComfyWeather:
         if snow_mask is not None and snow_mask.any():
             result = retain_snow_cover(before_physics, prior, snow_mask)
         elif weather_changed:
+            if rain_mask is not None:
+                result = paint_wet_road(
+                    result, rain_mask, depth, edit.density, edit.seed, strength=0.32
+                )
             result = _apply_physics(
-                before_physics,
+                result,
                 depth,
                 protection,
                 prompts.target_weather,
@@ -384,6 +401,14 @@ class ComfyWeather:
                     "coverage_fraction": float((snow_mask > 0.1).mean()),
                 }
                 if snow_mask is not None
+                else None
+            ),
+            "wet_road": (
+                {
+                    "surface_model": SURFACE_MODEL_ID,
+                    "coverage_fraction": float((rain_mask > 0.1).mean()),
+                }
+                if rain_mask is not None
                 else None
             ),
             "seed": edit.seed,

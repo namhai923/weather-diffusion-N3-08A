@@ -2,43 +2,15 @@
 
 from __future__ import annotations
 
-from functools import lru_cache
-
 import cv2
 import numpy as np
-import torch
 from PIL import Image
-from transformers import AutoImageProcessor, AutoModelForSemanticSegmentation
 
-SURFACE_MODEL_ID = "nvidia/segformer-b0-finetuned-cityscapes-1024-1024"
+from .road_surfaces import surface_masks
+
 # Ground opacity, width of the plowed-road fringe at 1280px, and minimum ground coverage.
 SNOW_LEVELS = {"light": (0.68, 12, 0.25), "medium": (0.91, 34, 0.60), "heavy": (0.99, 58, 0.82)}
 SNOW_LIGHT = {"daytime": 0.56, "dawn/dusk": 0.43, "night": 0.19}
-
-
-@lru_cache(maxsize=1)
-def _surface_model():
-    processor = AutoImageProcessor.from_pretrained(SURFACE_MODEL_ID, use_fast=False)
-    model = AutoModelForSemanticSegmentation.from_pretrained(SURFACE_MODEL_ID).eval()
-    return processor, model
-
-
-def _surface_masks(image: Image.Image) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    processor, model = _surface_model()
-    work = image.copy()
-    work.thumbnail((896, 896), Image.Resampling.LANCZOS)
-    inputs = processor(images=work, do_resize=False, return_tensors="pt")
-    with torch.inference_mode():
-        logits = model(**inputs).logits[0]
-        scores = torch.nn.functional.interpolate(
-            logits[None], size=(work.height, work.width), mode="bilinear", align_corners=False
-        )[0]
-        labels = scores.argmax(dim=0).to(torch.uint8).numpy()
-    labels = cv2.resize(labels, image.size, interpolation=cv2.INTER_NEAREST)
-    ids = {name.lower(): int(index) for index, name in model.config.id2label.items()}
-    ground = (labels == ids["sidewalk"]) | (labels == ids["terrain"])
-    border = (labels == ids["fence"]) | (labels == ids["wall"])
-    return labels == ids["road"], ground, border
 
 
 def _remove_small_regions(mask: np.ndarray, min_pixels: int) -> np.ndarray:
@@ -52,7 +24,7 @@ def snow_cover_mask(
     image: Image.Image, depth: Image.Image, protection: np.ndarray, density: str, seed: int
 ) -> np.ndarray:
     """Mark walkable ground and a narrow fringe next to plowed lanes in image coordinates."""
-    road, ground, border = _surface_masks(image)
+    road, ground, border, _ = surface_masks(image)
     width, height = image.size
     min_pixels = max(8, width * height // 3000)
     ground = _remove_small_regions(ground, min_pixels)

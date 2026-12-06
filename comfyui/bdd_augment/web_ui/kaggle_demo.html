@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo BDD100K · Kết quả Kaggle</title>
+  <style>
+    :root { color-scheme: dark; --bg:#101921; --panel:#17242d; --ink:#f0f6f5; --muted:#acbfc8; --line:#314856; --accent:#a3e9cb; }
+    * { box-sizing:border-box; }
+    [hidden] { display:none !important; }
+    body { margin:0; color:var(--ink); background:var(--bg); font:15px/1.5 system-ui,sans-serif; }
+    main { max-width:1450px; margin:auto; padding:32px clamp(16px,3vw,40px) 48px; }
+    header, .toolbar, .actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    header, .toolbar { justify-content:space-between; }
+    header { margin-bottom:27px; }
+    h1 { margin:0; font-size:clamp(30px,5vw,52px); line-height:1.05; letter-spacing:-.045em; }
+    header p, .file, .metric span { color:var(--muted); }
+    header p { margin:8px 0 0; }
+    a, select { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
+    a { text-decoration:none; font-weight:600; }
+    a:hover, a:focus-visible, select:focus-visible { border-color:var(--accent); }
+    a.primary { background:var(--accent); color:#14332b; border-color:var(--accent); }
+    .toolbar { border-top:1px solid var(--line); padding:16px 0; }
+    .toolbar label { display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    select { max-width:min(75vw,480px); }
+    input { accent-color:var(--accent); }
+    .comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    figure { margin:0; min-width:0; overflow:hidden; background:var(--panel); border:1px solid var(--line); border-radius:12px; }
+    figcaption { padding:10px 12px; display:flex; align-items:baseline; justify-content:space-between; gap:9px; }
+    .file { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+    .frame { position:relative; aspect-ratio:16/9; background:#080e12; }
+    .frame img, .frame canvas { position:absolute; width:100%; height:100%; inset:0; }
+    .frame canvas { pointer-events:none; }
+    .metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:16px 0; }
+    .metric { background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:9px 13px; }
+    .metric span, .metric strong { display:block; }
+    .metric span { font-size:12px; }
+    .metric strong { margin-top:3px; font-size:16px; }
+    #transition { color:var(--accent); }
+    @media (max-width:740px) { .comparison { grid-template-columns:1fr; } .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Demo thời tiết BDD100K</h1><p><span id="transition"></span><span id="version"></span></p></div>
+    <nav class="actions" aria-label="Phiên chạy Kaggle">
+      <a id="notebook" target="_blank" rel="noopener" hidden>Mở notebook Kaggle</a>
+      <a class="primary" id="output" target="_blank" rel="noopener" hidden>Mở kết quả Kaggle</a>
+    </nav>
+  </header>
+  <div class="toolbar">
+    <label>Ảnh kết quả <select id="case"></select></label>
+    <label><input type="checkbox" id="show-labels"> Hiện hộp và polygon</label>
+  </div>
+  <section class="comparison" aria-label="So sánh trước và sau">
+    <figure>
+      <figcaption><strong>Ảnh nguồn</strong><span class="file" id="source-name"></span></figcaption>
+      <div class="frame"><img id="source-image" alt="Ảnh BDD100K gốc"><canvas id="source-labels" aria-hidden="true" hidden></canvas></div>
+    </figure>
+    <figure>
+      <figcaption><strong>Ảnh kết quả Kaggle</strong><span class="file" id="result-name"></span></figcaption>
+      <div class="frame"><img id="result-image" alt="Ảnh BDD100K sau chuyển thời tiết"><canvas id="result-labels" aria-hidden="true" hidden></canvas></div>
+    </figure>
+  </section>
+  <section class="metrics" aria-label="Thông tin kết quả">
+    <div class="metric"><span>Kích thước</span><strong id="size"></strong></div>
+    <div class="metric"><span>Số nhãn JSON</span><strong id="label-count"></strong></div>
+    <div class="metric"><span>Thời gian xử lý</span><strong id="seconds"></strong></div>
+    <div class="metric"><span>Trạng thái duyệt</span><strong id="review"></strong></div>
+  </section>
+  <div class="actions">
+    <a id="download-image" download>Tải ảnh kết quả</a>
+    <a id="download-json" download>Tải JSON nhãn</a>
+  </div>
+</main>
+<script id="demo-data" type="application/json">__DEMO_PAYLOAD__</script>
+<script>
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const data = JSON.parse($("demo-data").textContent);
+  const weather = { clear:"Trời quang", rainy:"Mưa", snowy:"Tuyết", foggy:"Sương mù", overcast:"U ám", "partly cloudy":"Mây rải rác" };
+  const time = { daytime:"Ban ngày", night:"Ban đêm", "dawn/dusk":"Chạng vạng" };
+  const density = { light:"Mức nhẹ", medium:"Mức vừa", heavy:"Mức nặng" };
+  const review = { approved:"Đã duyệt", rejected:"Đã loại", pending:"Chờ duyệt" };
+  let current;
+  let annotationUrl;
+  for (const [id, url] of [["notebook", data.notebook_url], ["output", data.output_url]]) {
+    if (url) { $(id).href = url; $(id).hidden = false; }
+  }
+  function conditions(value) {
+    return [weather[value.weather] || value.weather, time[value.timeofday] || value.timeofday].filter(Boolean).join(" · ");
+  }
+  function drawPath(ctx, path) {
+    const points = path?.vertices;
+    if (!Array.isArray(points) || !points.length || !points.every(p => Array.isArray(p) && p.length >= 2)) return;
+    ctx.beginPath();
+    ctx.moveTo(...points[0]);
+    for (let i = 1; i < points.length; i++) {
+      if (path.types?.[i] === "C" && path.types[i+1] === "C" && path.types[i+2] === "C" && i+2 < points.length) {
+        ctx.bezierCurveTo(...points[i], ...points[i+1], ...points[i+2]);
+        i += 2;
+      } else ctx.lineTo(...points[i]);
+    }
+    if (path.closed) ctx.closePath();
+    ctx.stroke();
+  }
+  function drawLabels() {
+    for (const id of ["source-labels", "result-labels"]) {
+      const canvas = $(id);
+      canvas.hidden = !$("show-labels").checked;
+      if (!current || canvas.hidden) continue;
+      [canvas.width, canvas.height] = current.size;
+      const ctx = canvas.getContext("2d");
+      ctx.lineWidth = Math.max(1, current.size[0] / 520);
+      for (const label of current.annotation.labels || []) {
+        const box = label.box2d;
+        ctx.strokeStyle = "#70fbcb";
+        if (box && [box.x1, box.y1, box.x2, box.y2].every(Number.isFinite)) {
+          ctx.strokeRect(box.x1, box.y1, box.x2 - box.x1, box.y2 - box.y1);
+        }
+        ctx.strokeStyle = "#ffd063";
+        if (Array.isArray(label.poly2d)) {
+          for (const path of label.poly2d) drawPath(ctx, path);
+        }
+      }
+    }
+  }
+  function showCase(index) {
+    current = data.cases[index];
+    $("source-image").src = current.source;
+    $("result-image").src = current.image;
+    $("source-name").textContent = current.source_name;
+    $("result-name").textContent = current.annotation.name;
+    $("transition").textContent = [conditions(current.source_conditions), conditions(current.target)].filter(Boolean).join(" → ");
+    const settings = [current.workflow];
+    if (["rainy", "snowy"].includes(current.target.weather)) settings.unshift(density[current.density]);
+    $("version").textContent = settings.filter(Boolean).map(value => ` · ${value}`).join("");
+    $("size").textContent = current.size.join(" × ");
+    $("label-count").textContent = current.annotation.labels?.length || 0;
+    $("seconds").textContent = Number.isFinite(current.seconds) ? `${current.seconds.toLocaleString("vi-VN")} giây` : "—";
+    $("review").textContent = review[current.review] || review.pending;
+    for (const frame of document.querySelectorAll(".frame")) frame.style.aspectRatio = current.size.join(" / ");
+    $("download-image").href = current.image;
+    $("download-image").download = current.annotation.name;
+    if (annotationUrl) URL.revokeObjectURL(annotationUrl);
+    annotationUrl = URL.createObjectURL(new Blob([JSON.stringify([current.annotation], null, 2)], { type: "application/json" }));
+    $("download-json").href = annotationUrl;
+    $("download-json").download = current.annotation.name.replace(/\.[^.]+$/, "") + ".json";
+    drawLabels();
+  }
+  data.cases.forEach((entry, index) => $("case").add(new Option(`${conditions(entry.target)} · ${entry.source_name}`, String(index))));
+  $("case").addEventListener("change", event => showCase(Number(event.target.value)));
+  $("show-labels").addEventListener("change", drawLabels);
+  showCase(0);
+</script>
+</body>
+</html>

@@ -13,7 +13,7 @@ from uuid import uuid4
 import requests
 from PIL import Image
 
-WORKFLOW_VERSION = "d-plus-1"
+WORKFLOW_VERSION = "d-plus-2"
 OUTPUT_NODE = "19"
 
 

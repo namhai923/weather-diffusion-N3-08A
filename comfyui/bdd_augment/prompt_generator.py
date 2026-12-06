@@ -40,6 +40,12 @@ RAIN_DENSITY_DETAILS: dict[str, str] = {
     ),
 }
 
+WET_ROAD_RAIN_DETAILS: dict[str, str] = {
+    "light": "damp asphalt, soft sky reflections along the road, sparse light drizzle",
+    "medium": "rain-darkened asphalt, subtle wet road reflections, light tire spray",
+    "heavy": "dark wet asphalt, shallow puddles along the road edges, rain haze and tire spray",
+}
+
 SNOW_DENSITY_DETAILS: dict[str, str] = {
     "light": (
         "light snowfall, sparse falling snowflakes, "
@@ -136,6 +142,7 @@ def generate_prompts(
     snow_density: str = "medium",
     *,
     falling_snow: bool = True,
+    wet_road_rain: bool = False,
 ) -> PromptPair:
     """Generate dynamic positive and negative prompts from source and target conditions.
 
@@ -175,9 +182,11 @@ def generate_prompts(
     time_desc = TIME_DESCRIPTIONS[resolved_time]
     weather_desc = WEATHER_DESCRIPTIONS[resolved_weather]
     ground_snow = resolved_weather == "snowy" and not falling_snow
+    rain_surface = resolved_weather == "rainy" and wet_road_rain
     if resolved_weather == "rainy":
         weather_desc = f"{rain_density} {weather_desc}"
-        surface_detail = RAIN_DENSITY_DETAILS.get(rain_density, RAIN_DENSITY_DETAILS["medium"])
+        rain_details = WET_ROAD_RAIN_DETAILS if rain_surface else RAIN_DENSITY_DETAILS
+        surface_detail = rain_details.get(rain_density, rain_details["medium"])
     elif resolved_weather == "snowy":
         snow_details = SNOW_COVER_DETAILS if ground_snow else SNOW_DENSITY_DETAILS
         surface_detail = snow_details.get(snow_density, snow_details["medium"])
@@ -187,8 +196,12 @@ def generate_prompts(
         surface_detail = WEATHER_SURFACE_DETAILS[resolved_weather]
 
     lighting = TIME_LIGHTING_DETAILS[resolved_time]
+    if rain_surface and resolved_time == "daytime":
+        lighting = "soft overcast daylight, readable lane markings"
     lighting_and_surface_details = (
-        f"{surface_detail}, {lighting}" if ground_snow else f"{lighting}, {surface_detail}"
+        f"{surface_detail}, {lighting}"
+        if ground_snow or rain_surface
+        else f"{lighting}, {surface_detail}"
     )
 
     positive_prompt = (
@@ -200,6 +213,8 @@ def generate_prompts(
     negative_parts = [BASE_NEGATIVE_PROMPT]
     if ground_snow:
         negative_parts.insert(0, "falling snowflakes, blizzard, white specks on windshield")
+    if rain_surface:
+        negative_parts.insert(0, "thick white rain lines, smeared windshield, mirror-like asphalt")
     if resolved_time == "daytime":
         negative_parts.append(DAYTIME_NEGATIVE_ADDITION)
     elif resolved_time == "night":

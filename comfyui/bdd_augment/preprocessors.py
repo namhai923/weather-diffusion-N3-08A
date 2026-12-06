@@ -154,8 +154,7 @@ class DepthEstimator:
 
         inputs = self._processor(images=rgb_image, return_tensors="pt")
         tensor_inputs = {
-            k: v.to(self.device) if isinstance(v, torch.Tensor) else v
-            for k, v in inputs.items()
+            k: v.to(self.device) if isinstance(v, torch.Tensor) else v for k, v in inputs.items()
         }
 
         with torch.inference_mode():
@@ -348,6 +347,7 @@ def apply_weather_time_prior(
     *,
     include_particles: bool = True,
     apply_weather: bool = True,
+    darken_road: bool = True,
     labels: list[dict[str, Any]] | None = None,
     label_size: tuple[int, int] | None = None,
 ) -> Image.Image:
@@ -399,9 +399,10 @@ def apply_weather_time_prior(
             trans = np.exp(-mist_beta * (1.0 - depth_f))[..., None]
             air = 0.18 if tgt_t == "night" else 0.72
             out = out * trans + air * (1.0 - trans)
-        y_grad = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None, None]
-        road_factor = 1.0 - road_dark * np.clip((y_grad - 0.5) * 2.0, 0.0, 1.0)
-        out = out * road_factor * np.array([0.92, 0.96, 1.06], dtype=np.float32)
+        if darken_road:
+            y_grad = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None, None]
+            out = out * (1.0 - road_dark * np.clip((y_grad - 0.5) * 2.0, 0.0, 1.0))
+        out = out * np.array([0.92, 0.96, 1.06], dtype=np.float32)
     elif tgt_w == "snowy":
         _, _, mist_beta = _SNOW.get(snow_density, _SNOW["medium"])
         if mist_beta > 0.0:
