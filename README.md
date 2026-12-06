@@ -46,6 +46,18 @@ Set `ALLOWED_ORIGINS` on the backend (comma separated) to the frontend URL(s), e
 Vercel domain.
 
 
+## ComfyUI D+ weather augmentation
+
+The ComfyUI workflow combines Canny, Depth, Tile, and a latent mask from BDD100K
+boxes. It adds weather controls, grounded snow cover, and a review step for
+exporting frames with their original annotations. The local HTML studio also
+loads batch reports for inspection.
+
+- [ComfyUI setup and benchmark protocol](comfyui/README.md)
+- [Standalone Kaggle notebook](notebooks/bdd100k_comfyui_kaggle.ipynb)
+- [Notebook for an existing ComfyUI server](notebooks/bdd100k_comfyui_dplus.ipynb)
+- [ComfyUI design slides](docs/slides/comfyui-bdd100k.html)
+
 ## BDD100K notebook and UI test
 
 The full BDD100K workflow is in notebooks/bdd100k_weather_augmentation.ipynb. Run the

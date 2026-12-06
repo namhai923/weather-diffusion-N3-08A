@@ -1,0 +1,19 @@
+# Core Deep Learning & Diffusion
+torch>=2.1.0
+torchvision>=0.16.0
+diffusers>=0.30.0
+transformers>=4.42.0
+accelerate>=0.30.0
+safetensors>=0.4.3
+huggingface_hub>=0.23.0
+
+# Vision & Image Processing
+opencv-python>=4.9.0
+pillow>=10.2.0
+numpy>=1.26.0
+
+# Utilities
+tqdm>=4.66.0
+
+# Optional (recommended on NVIDIA GPUs for lower VRAM usage):
+# xformers>=0.0.27

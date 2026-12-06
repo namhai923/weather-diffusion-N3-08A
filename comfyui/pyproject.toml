@@ -1,0 +1,23 @@
+[project]
+name = "bdd-augment"
+version = "0.1.0"
+description = "Automated BDD100K traffic weather & time-of-day augmentation using Multi-ControlNet"
+readme = "README.md"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+strict = false
+check_untyped_defs = true
