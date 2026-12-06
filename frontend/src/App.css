@@ -92,3 +92,8 @@ figure img,
   background: #f9fafb;
   padding: 12px;
 }
+
+.slider textarea {
+  font-family: ui-monospace, monospace;
+  resize: vertical;
+}

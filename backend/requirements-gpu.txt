@@ -4,3 +4,4 @@ torch
 diffusers>=0.27
 transformers>=4.40
 accelerate>=0.30
+peft>=0.11         # LCM-LoRA fast mode
