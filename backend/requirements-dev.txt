@@ -2,3 +2,5 @@
 pytest>=8.0
 httpx>=0.27
 ruff>=0.6
+scipy>=1.11         # verify: Hungarian matching
+scikit-image>=0.22  # verify: layout SSIM

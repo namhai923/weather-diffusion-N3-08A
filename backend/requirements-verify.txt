@@ -1,0 +1,8 @@
+# Verification pipeline (python -m verify): generation + YOLO + OpenCLIP checks.
+# GPU host (Kaggle / Modal / local CUDA): install torch for your CUDA version first.
+# For a CPU-only preview run, `-r requirements.txt` is enough for the generator part.
+-r requirements-gpu.txt
+ultralytics>=8.3     # YOLO detector (AGPL-3.0)
+open_clip_torch>=2.24
+scipy>=1.11
+scikit-image>=0.22

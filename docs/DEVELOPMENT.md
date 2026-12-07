@@ -9,9 +9,10 @@ project does and how it was developed, see the [README](../README.md).
 |---|---|
 | `backend/weather_gen/` | The generator package: `generate(img, Weather(...), protected_boxes=boxes)`. One module per step (`weather`, `plan`, `prompt`, `depth`, `segmentation`, `sky`, `scene`, `diffusion`, `restore`, `physics`, `pipeline`); `models` bundles the depth, segmentation and diffusion models (`Models.offline()` runs without any model) |
 | `backend/app/main.py` | FastAPI service: `GET /api/health`, `POST /api/generate` |
+| `backend/verify/` | Verification pipeline: checks that generated images keep their labels (YOLO detector, OpenCLIP weather check), batch CLI `python -m verify run` |
 | `backend/modal_app.py` | Modal deployment: serves the FastAPI app on a GPU container |
 | `backend/tests/` | API and physics tests (CPU only, depth model stubbed) |
-| `backend/requirements*.txt` | `requirements.txt` (CPU preview), `requirements-gpu.txt` (diffusion), `requirements-dev.txt` (tests and lint) |
+| `backend/requirements*.txt` | `requirements.txt` (CPU preview), `requirements-gpu.txt` (diffusion), `requirements-verify.txt` (verification: YOLO, OpenCLIP), `requirements-dev.txt` (tests and lint) |
 | `frontend/` | React + Vite + TypeScript web app (sliders, upload, label boxes, before/after) |
 | `.github/workflows/ci.yml` | CI: frontend lint/typecheck/test/build, backend ruff/pytest |
 | `.github/workflows/deploy-backend.yml` | CD: deploys the backend to Modal on pushes to `main` |
@@ -71,6 +72,35 @@ Costs and timing:
 - `GPU`, `MAX_CONTAINERS` and `SCALEDOWN_S` at the top of `modal_app.py` control speed
   and cost.
 
+## Verify generated images
+
+`python -m verify run` generates each target condition for clear-day labeled images and
+checks that their ground-truth boxes survive. For every image it detects objects on the
+original and the generated image (Ultralytics YOLO), keeps only the ground-truth boxes the
+detector also finds on the original (fair baseline), matches them to the generated
+detections (Hungarian, IoU >= 0.5, same class) and adds a layout check (SSIM of Canny edges)
+and a weather check (OpenCLIP: target text vs "a clear sunny day"). Decision per image:
+pass (kept rate >= 0.9, no large object lost, weather agrees), reject (kept rate < 0.7) or
+review. These thresholds are starting values, to be calibrated against human review.
+
+```bash
+cd backend
+pip install -r requirements-verify.txt          # GPU host; installs the diffusion stack too
+python -m verify run --images /path/to/bdd/images/100k/val     --labels /path/to/bdd100k_labels_images_val.json --limit 50 --out verify_out
+# options: --conditions night,dusk,rain,fog,snow  --preview (physics only, CPU)
+#          --device cuda:0 --detector-device cuda:1  --clip none  --all-times
+```
+
+Output in `--out`: `{stem}_{condition}.jpg` and `.json` (generator meta, source and the
+verification with per-object results), `results.csv` (one row per image), `objects.csv`
+(one row per baseline box, for kept rate by object size) and `summary.json` / `summary.md`
+(per condition: pass / review / reject, kept rate overall and by size, weather pass rate,
+layout SSIM, seconds per image, images per hour). Models are loaded before timing starts,
+so seconds per image is generation time only. Label files: BDD100K 2018 or 2020 det JSON
+(clear daytime images only unless `--all-times`), or a simple list
+`[{"file", "boxes": [[x1, y1, x2, y2], ...], "labels": [...]}]`. BDD traffic signs are not
+a COCO class and are left out of the kept rate.
+
 ## Checks
 
 The same commands CI runs:
@@ -80,7 +110,7 @@ The same commands CI runs:
 cd backend
 pip install -r requirements-dev.txt
 ruff check .
-ruff format --check app tests
+ruff format --check app tests verify
 pytest -q
 
 # frontend

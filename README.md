@@ -91,6 +91,12 @@ A later code-quality pass was benchmarked again against D v2: no regression.
 source of lost labels. Night images keep fewer labels (0.56). One crowded parked-car image
 fails with every implementation.
 
-**Still to do.** A standalone verification pipeline (detector match before and after,
-kept rate by object size and condition), calibration of the pass thresholds against human
-review, and per-condition throughput measurements.
+**Verification.** `backend/verify` checks every generated image the way the benchmark did:
+a detector (YOLO) on the original and the generated image, a fair baseline of the labels the
+detector finds on the original, Hungarian matching of those labels on the generated image,
+a layout check and a CLIP weather check, then pass / review / reject. A batch run reports
+the kept rate by condition and object size, and images per hour (see
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)).
+
+**Still to do.** A GPU verification run on a larger BDD100K sample, calibration of the pass
+thresholds against human review, and per-condition throughput on the T4.

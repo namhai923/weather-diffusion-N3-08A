@@ -13,12 +13,14 @@ on:
     paths:
       - 'backend/**'
       - '!backend/tests/**'
+      - '!backend/verify/**'  # not part of the Modal image
       - '.github/workflows/deploy-backend.yml'
   push:
     branches: [main]
     paths:
       - 'backend/**'
       - '!backend/tests/**'
+      - '!backend/verify/**'
       - '.github/workflows/deploy-backend.yml'
   workflow_dispatch:
 

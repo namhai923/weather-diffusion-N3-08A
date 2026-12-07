@@ -76,5 +76,5 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
-      - run: ruff format --check app tests
+      - run: ruff format --check app tests verify
       - run: pytest -q
