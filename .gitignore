@@ -35,3 +35,6 @@ Thumbs.db
 .claude/
 CLAUDE.md
 CLAUDE.local.md
+
+# python -m verify output (default --out)
+verify_out/
