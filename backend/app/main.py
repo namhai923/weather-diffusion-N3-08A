@@ -3,9 +3,14 @@
 Endpoints
     GET  /api/health    -> {"status": "ok", "gpu": bool}
     POST /api/generate  -> multipart form: image file + Weather fields + source_timeofday
-                           + use_diffusion + boxes (optional JSON [[x1, y1, x2, y2], ...]
-                           in source pixels; pinned during diffusion so labels stay valid)
-                           returns {"image": base64 JPEG, "meta": {...}}
+                           + use_diffusion + verify + boxes (optional JSON list in source
+                           pixels, each [x1, y1, x2, y2] or {"box": [x1, y1, x2, y2],
+                           "category": "car"}; pinned during diffusion so labels stay valid)
+                           returns {"image": base64 JPEG, "meta": {...},
+                                    "verification": {...} | null, "verification_error": str | null}
+
+The image is always returned. The verification (verify.service) only reports how it looks:
+pass / review / reject with the reasons; a human makes the final call.
 
 Run locally:
     uvicorn app.main:app --reload --port 8000      (from the backend/ folder)
@@ -23,6 +28,8 @@ from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, PrivateAttr, TypeAdapter, ValidationError, model_validator
 
 import weather_gen as wg
+from verify.labels import GTBox
+from verify.service import Verifier, VerifierUnavailable, shared_verifier
 
 MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "10")) * 1024 * 1024
 ALLOWED_ORIGINS = [
@@ -54,16 +61,27 @@ class WeatherParams(BaseModel):
 
 
 Box = Annotated[list[float], Field(min_length=4, max_length=4)]  # x1, y1, x2, y2 in source pixels
-_BOXES = TypeAdapter(list[Box])
+
+
+class LabeledBox(BaseModel):
+    box: Box
+    category: str | None = None  # BDD category, e.g. "car", "pedestrian", "traffic light"
+
+
+_BOXES = TypeAdapter(list[Box | LabeledBox])
 
 
 class GenerateForm(WeatherParams):
     use_diffusion: bool = False
+    # check the result (label check + weather check); the image is returned either way
+    verify: bool = True
     # Ground-truth boxes to protect, as a JSON string (a multipart form field is text):
-    # "[[x1, y1, x2, y2], ...]". Pinned during diffusion; lamp removal, the sky mask, the
-    # rain prior and the winter snow cover skip them. Dusk and night relighting still change them.
+    # '[[x1, y1, x2, y2], {"box": [x1, y1, x2, y2], "category": "car"}, ...]'. Pinned during
+    # diffusion; lamp removal, the sky mask, the rain prior and the winter snow cover skip them.
+    # Dusk and night relighting still change them. Boxes with a category are the labels the
+    # verification checks; without any, it checks what the detector finds on the original.
     boxes: str | None = None
-    _protected_boxes: list[tuple[float, ...]] = PrivateAttr(default_factory=list)
+    _labels: list[GTBox] = PrivateAttr(default_factory=list)
 
     @model_validator(mode="after")
     def _parse_boxes(self) -> "GenerateForm":
@@ -73,21 +91,35 @@ class GenerateForm(WeatherParams):
                 parsed = _BOXES.validate_json(self.boxes)
             except ValidationError as e:
                 msg = e.errors(include_url=False)[0]["msg"]
-                raise ValueError(f"boxes must be JSON [[x1, y1, x2, y2], ...]: {msg}") from e
+                raise ValueError(
+                    "boxes must be JSON [[x1, y1, x2, y2], ...] or "
+                    f'[{{"box": [x1, y1, x2, y2], "category": "car"}}, ...]: {msg}'
+                ) from e
+            labels = [
+                GTBox(tuple(b.box), b.category or None)
+                if isinstance(b, LabeledBox)
+                else GTBox(tuple(b), None)
+                for b in parsed
+            ]
             # same check and wording as parseBoxes in frontend/src/api.ts (fast UI feedback);
             # this one is the authority
-            bad = [b for b in parsed if b[2] <= b[0] or b[3] <= b[1]]
+            bad = [g.box for g in labels if g.box[2] <= g.box[0] or g.box[3] <= g.box[1]]
             if bad:
                 raise ValueError(f"box {list(bad[0])} needs x2 > x1 and y2 > y1")
-            self._protected_boxes = [tuple(b) for b in parsed]
+            self._labels = labels
         return self
 
     @property
+    def labels(self) -> list[GTBox]:
+        """The boxes with their categories (None when a box has none)."""
+        return self._labels
+
+    @property
     def protected_boxes(self) -> list[tuple[float, ...]]:
-        return self._protected_boxes
+        return [g.box for g in self._labels]
 
     def weather(self) -> wg.Weather:
-        fields = self.model_dump(exclude={"use_diffusion", "boxes"})
+        fields = self.model_dump(exclude={"use_diffusion", "verify", "boxes"})
         if fields["source_timeofday"] == "auto":
             fields["source_timeofday"] = None
         return wg.Weather(**fields)
@@ -103,6 +135,11 @@ def get_models() -> wg.Models:
     return wg.shared_models()
 
 
+def get_verifier() -> Verifier:
+    """The label and weather check (tests override it with fake detectors)."""
+    return shared_verifier()
+
+
 @app.get("/api/health")
 def health():
     # CUDA or Apple MPS: both run diffusion in weather_gen
@@ -113,6 +150,7 @@ def health():
 def generate(
     form: Annotated[GenerateForm, Form()],
     models: Annotated[wg.Models, Depends(get_models)],
+    verifier: Annotated[Verifier, Depends(get_verifier)],
     image: UploadFile = File(...),
 ):
     # A plain def: FastAPI runs it in a worker thread, so a slow generation does not block
@@ -141,14 +179,28 @@ def generate(
             "diffusion needs a GPU; retry with use_diffusion=false for the physics-only preview",
         )
 
-    with _generate_lock:
+    weather = form.weather()
+    verification = verification_error = None
+    with _generate_lock:  # the verifier's models are shared too
         out, meta = wg.generate(
             img,
-            form.weather(),
+            weather,
             use_diffusion=form.use_diffusion,
             protected_boxes=form.protected_boxes,
             models=models,
         )
+        if form.verify:
+            try:
+                verification = verifier.check(img, out, weather, form.labels)
+            except VerifierUnavailable as e:
+                verification_error = f"check unavailable: {e}"
+        else:
+            verification_error = "not requested (verify=false)"
     buf = io.BytesIO()
     out.save(buf, format="JPEG", quality=92)
-    return {"image": base64.b64encode(buf.getvalue()).decode("ascii"), "meta": meta}
+    return {
+        "image": base64.b64encode(buf.getvalue()).decode("ascii"),
+        "meta": meta,
+        "verification": verification,
+        "verification_error": verification_error,
+    }

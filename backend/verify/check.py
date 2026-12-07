@@ -5,7 +5,9 @@
    detector misses are not blamed on generation.
 3. Match the baseline boxes to the generated detections (Hungarian, IoU >= 0.5, same class).
 4. Kept rate, lost objects (by size), invented objects, layout SSIM and the weather check.
-5. Decision: pass / review / reject (thresholds in Rules, to be calibrated by human review).
+5. Decision: pass / review / reject (thresholds in Rules, to be calibrated by human review),
+   with the reasons for anything short of pass. The check never drops an image: a human
+   makes the final keep / fix labels / regenerate / dump call.
 """
 
 from dataclasses import dataclass, field
@@ -17,7 +19,7 @@ from PIL import Image
 
 from .adapters import Detection, Detector, WeatherJudge
 from .labels import GTBox
-from .matching import CHECKED_CLASSES, iou_matrix, match, size_bucket
+from .matching import CHECKED_CLASSES, Box, iou_matrix, match, size_bucket
 
 BASELINE_TEXT = "a photo of a street on a clear sunny day"
 
@@ -39,6 +41,7 @@ class ObjectResult:
 
     index: int  # position in the image's ground-truth list
     category: str  # BDD category
+    box: Box  # ground-truth box, x1, y1, x2, y2 in source pixels
     size: str  # "small", "medium" or "large"
     kept: bool  # still detected on the generated image
     iou: Optional[float]  # IoU of the generated match (None when lost)
@@ -57,11 +60,16 @@ class Verification:
     weather_agreement: Optional[float]  # CLIP probability of the target text (None: not checked)
     weather_ok: Optional[bool]
     decision: str  # "pass", "review" or "reject"
+    reasons: tuple[str, ...] = ()  # why not pass, for the human reviewer (empty on pass)
+    target_text: Optional[str] = None  # what the weather check compared against
     objects: tuple[ObjectResult, ...] = field(default=())
+    invented_objects: tuple[Detection, ...] = ()  # the confident new detections
 
     def row(self) -> dict:
-        """Flat fields for a CSV row (objects left out)."""
-        return {k: v for k, v in self.__dict__.items() if k != "objects"}
+        """Flat fields for a CSV row (per-object lists left out, reasons joined)."""
+        row = {k: v for k, v in self.__dict__.items() if k not in ("objects", "invented_objects")}
+        row["reasons"] = "; ".join(self.reasons)
+        return row
 
 
 def layout_ssim(original: Image.Image, generated: Image.Image) -> float:
@@ -89,6 +97,55 @@ def decide(
     return "review"
 
 
+def reasons(
+    *,
+    gt_boxes: int,
+    checkable: int,
+    baseline: int,
+    kept: int,
+    kept_rate: Optional[float],
+    large_lost: Sequence[ObjectResult],
+    weather_agreement: Optional[float],
+    weather_ok: Optional[bool],
+    target_text: Optional[str],
+    rules: Rules,
+    noun: str = "labeled objects",
+) -> tuple[str, ...]:
+    """Why an image is not a pass, one line per cause, in the order decide() weighs them.
+    Empty exactly when decide() returns "pass". noun names the reference boxes."""
+    out = []
+    if kept_rate is None:
+        if not gt_boxes:
+            out.append(f"no {noun} to check")
+        elif not checkable:
+            out.append(
+                f"none of the {gt_boxes} {noun} can be checked by the detector (e.g. traffic signs)"
+            )
+        else:
+            out.append(
+                f"the detector found none of the {checkable} {noun} on the original, "
+                "so there is nothing to compare"
+            )
+    elif kept_rate < rules.pass_kept:
+        limit = rules.reject_kept if kept_rate < rules.reject_kept else rules.pass_kept
+        out.append(
+            f"{kept} of {baseline} {noun} kept ({kept_rate:.2f} < {limit:.2f}); "
+            f"{baseline - kept} lost"
+        )
+    out += [f"large {o.category} lost (box {o.index})" for o in large_lost]
+    if weather_ok is None:
+        out.append(
+            "weather not checked"
+            + ("" if target_text else ": no weather or time-of-day change to check")
+        )
+    elif not weather_ok:
+        out.append(
+            f"does not look like '{target_text}' to CLIP "
+            f"({weather_agreement:.2f} < {rules.weather_agree:.2f})"
+        )
+    return tuple(out)
+
+
 def _checked(detections: Sequence[Detection]) -> list[Detection]:
     return [d for d in detections if d.label in CHECKED_CLASSES]
 
@@ -104,9 +161,11 @@ def verify_pair(
     baseline_text: str = BASELINE_TEXT,
     rules: Rules = Rules(),
     original_detections: Optional[Sequence[Detection]] = None,
+    gt_noun: str = "labeled objects",
 ) -> Verification:
     """Check that the ground-truth boxes of original still hold on generated.
-    original_detections: reuse the original's detections (one image, several conditions)."""
+    original_detections: reuse the original's detections (one image, several conditions).
+    gt_noun: what the reasons call the gt boxes (e.g. "objects detected on the original")."""
     if generated.size != original.size:
         raise ValueError(f"generated size {generated.size} != original size {original.size}")
     checkable = [(k, g) for k, g in enumerate(gt) if g.coco_class is not None]
@@ -142,6 +201,7 @@ def verify_pair(
         ObjectResult(
             index=checkable[i][0],
             category=checkable[i][1].category,
+            box=tuple(gt_boxes[i]),
             size=size_bucket(gt_boxes[i]),
             kept=n in kept_iou,
             iou=kept_iou.get(n),
@@ -155,7 +215,7 @@ def verify_pair(
     # invented: confident new detections that match no checkable GT box and nothing the
     # detector already saw on the original (BDD labels miss objects; those are not invented)
     confident = [d for d in gen_dets if d.score >= rules.invented_score]
-    invented = 0
+    invented_objects: tuple[Detection, ...] = ()
     if confident:
         known_boxes = gt_boxes + [d.box for d in orig_dets]
         known_classes = gt_classes + [d.label for d in orig_dets]
@@ -165,15 +225,30 @@ def verify_pair(
                 np.asarray([d.label for d in confident], dtype=object)[:, None]
                 == np.asarray(known_classes, dtype=object)[None, :]
             )
-            invented = int(((np.where(same, iou, 0.0) >= rules.min_iou).sum(axis=1) == 0).sum())
+            new = (np.where(same, iou, 0.0) >= rules.min_iou).sum(axis=1) == 0
+            invented_objects = tuple(d for d, n in zip(confident, new, strict=True) if n)
         else:
-            invented = len(confident)
+            invented_objects = tuple(confident)
 
     agreement = weather_ok = None
     if judge is not None and target_text:
         agreement = judge.agreement(generated, target_text, baseline_text)
         weather_ok = agreement >= rules.weather_agree
 
+    decision = decide(kept_rate, large_lost, weather_ok, rules)
+    why = reasons(
+        gt_boxes=len(gt),
+        checkable=len(checkable),
+        baseline=len(baseline),
+        kept=kept,
+        kept_rate=kept_rate,
+        large_lost=[o for o in objects if o.size == "large" and not o.kept],
+        weather_agreement=agreement,
+        weather_ok=weather_ok,
+        target_text=target_text,
+        rules=rules,
+        noun=gt_noun,
+    )
     return Verification(
         gt_boxes=len(gt),
         checkable=len(checkable),
@@ -181,10 +256,13 @@ def verify_pair(
         kept=kept,
         kept_rate=kept_rate,
         large_lost=large_lost,
-        invented=invented,
+        invented=len(invented_objects),
         layout_ssim=layout_ssim(original, generated),
         weather_agreement=agreement,
         weather_ok=weather_ok,
-        decision=decide(kept_rate, large_lost, weather_ok, rules),
+        decision=decision,
+        reasons=why,
+        target_text=target_text,
         objects=objects,
+        invented_objects=invented_objects,
     )

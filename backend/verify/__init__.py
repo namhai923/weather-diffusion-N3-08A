@@ -6,6 +6,8 @@
     run_batch(images, conditions, out_dir, detector=..., judge=...)
         -> generate + verify a batch, write images, meta, CSVs and a summary
     python -m verify run --images DIR --labels FILE   (the same from the command line)
+    Verifier(detector, judge).check(original, generated, weather, labels)
+        -> one API request's check as a dict (decision, reasons, per-object boxes)
 
 Detector: Ultralytics YOLO (YoloDetector). Weather check: OpenCLIP (OpenClipJudge). Both load
 on first use (requirements-verify.txt); tests pass fakes with the same methods.
@@ -14,9 +16,10 @@ on first use (requirements-verify.txt); tests pass fakes with the same methods.
 from .adapters import Detection, Detector, OpenClipJudge, WeatherJudge, YoloDetector
 from .batch import run_batch, summarize
 from .check import BASELINE_TEXT, ObjectResult, Rules, Verification, decide, verify_pair
-from .conditions import CONDITION_TAGS, Condition, condition
+from .conditions import CONDITION_TAGS, Condition, condition, target_text
 from .labels import GTBox, LabeledImage, load_labels
 from .matching import BDD_TO_COCO, iou_matrix, match, size_bucket
+from .service import Verifier, VerifierUnavailable, shared_verifier
 
 __all__ = [
     "BASELINE_TEXT",
@@ -31,6 +34,8 @@ __all__ = [
     "OpenClipJudge",
     "Rules",
     "Verification",
+    "Verifier",
+    "VerifierUnavailable",
     "WeatherJudge",
     "YoloDetector",
     "condition",
@@ -39,7 +44,9 @@ __all__ = [
     "load_labels",
     "match",
     "run_batch",
+    "shared_verifier",
     "size_bucket",
     "summarize",
+    "target_text",
     "verify_pair",
 ]

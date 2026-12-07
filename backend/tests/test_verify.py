@@ -144,6 +144,114 @@ def test_weather_check_and_pass():
     )
     assert ver.weather_ok and ver.weather_agreement == 0.8
     assert ver.decision == "pass"
+    assert ver.reasons == ()  # nothing to explain on a pass
+
+
+def _two_cars(generated, judge=None, target="a photo of a street at night"):
+    """Two labeled cars (one large, one medium), both found on the original."""
+    gt = [GTBox((10, 10, 150, 120), "car"), GTBox((200, 20, 250, 60), "car")]
+    detector = FakeDetector(
+        {ORIGINAL: [det((10, 10, 150, 120)), det((200, 20, 250, 60))], GENERATED: generated}
+    )
+    return vf.verify_pair(
+        solid(ORIGINAL), solid(GENERATED), gt, detector=detector, judge=judge, target_text=target
+    )
+
+
+def test_reasons_explain_reject_and_review():
+    lost_large = _two_cars([det((200, 20, 250, 60))], FakeJudge(0.2))
+    assert lost_large.decision == "reject"
+    assert lost_large.reasons == (
+        "1 of 2 labeled objects kept (0.50 < 0.70); 1 lost",
+        "large car lost (box 0)",
+        "does not look like 'a photo of a street at night' to CLIP (0.20 < 0.50)",
+    )
+    kept_all = _two_cars([det((10, 10, 150, 120)), det((200, 20, 250, 60))])
+    assert kept_all.decision == "review"
+    assert kept_all.reasons == ("weather not checked",)  # no judge
+    no_change = _two_cars([det((10, 10, 150, 120))], FakeJudge(0.9), target=None)
+    assert no_change.reasons == (
+        "1 of 2 labeled objects kept (0.50 < 0.70); 1 lost",
+        "weather not checked: no weather or time-of-day change to check",
+    )
+    assert [o.box for o in kept_all.objects] == [(10, 10, 150, 120), (200, 20, 250, 60)]
+
+
+def test_reasons_when_nothing_can_be_checked():
+    signs = [GTBox((5, 5, 20, 20), "traffic sign")]
+    ver = vf.verify_pair(solid(ORIGINAL), solid(GENERATED), signs, detector=FakeDetector({}))
+    assert ver.decision == "review"
+    assert ver.reasons[0].startswith("none of the 1 labeled objects can be checked")
+    missed = [GTBox((10, 10, 100, 100), "car")]
+    ver = vf.verify_pair(solid(ORIGINAL), solid(GENERATED), missed, detector=FakeDetector({}))
+    assert ver.reasons[0].startswith("the detector found none of the 1 labeled objects")
+    ver = vf.verify_pair(solid(ORIGINAL), solid(GENERATED), [], detector=FakeDetector({}))
+    assert ver.reasons[0] == "no labeled objects to check"
+
+
+@pytest.mark.parametrize(
+    ("weather", "text"),
+    [
+        (wg.Weather(), None),  # clear day: looks like the baseline text itself
+        (wg.Weather(cloudiness=35), None),  # too little weather to check
+        (wg.Weather(sun_altitude_angle=-25), "a photo of a street at night"),
+        (wg.Weather(precipitation=30), "a photo of a street in the rain"),
+        (wg.Weather(fog_density=40, sun_altitude_angle=-5), "a photo of a street at dusk in fog"),
+        (wg.Weather(wetness=80), "a photo of a wet street"),
+        (wg.Weather(cloudiness=90), "a photo of a street under an overcast sky"),
+        (wg.Weather(snow=80, sun_altitude_angle=-25), "a photo of a snowy street at night"),
+    ],
+)
+def test_target_text(weather, text):
+    assert vf.target_text(weather) == text
+
+
+def test_condition_texts():
+    assert {t: vf.condition(t).target_text for t in vf.CONDITION_TAGS} == {
+        "night": "a photo of a street at night",
+        "dusk": "a photo of a street at dusk",
+        "rain": "a photo of a street in heavy rain",
+        "fog": "a photo of a street in dense fog",
+        "snow": "a photo of a snowy street",
+    }
+
+
+def test_verifier_uses_labels_or_the_original_detections():
+    detector = FakeDetector(
+        {
+            ORIGINAL: [det((10, 10, 100, 100)), det((150, 20, 250, 120), "truck", score=0.3)],
+            GENERATED: [det((10, 10, 100, 100))],
+        }
+    )
+    verifier = vf.Verifier(detector, FakeJudge(0.9))
+    night = wg.Weather(sun_altitude_angle=-25)
+    by_labels = verifier.check(
+        solid(ORIGINAL), solid(GENERATED), night, [GTBox((10, 10, 100, 100), "car")]
+    )
+    assert by_labels["label_source"] == "labels" and by_labels["decision"] == "pass"
+    assert by_labels["target_text"] == "a photo of a street at night"
+    # boxes without a category: the confident original detections are the reference
+    by_detector = verifier.check(
+        solid(ORIGINAL), solid(GENERATED), night, [GTBox((10, 10, 100, 100), None)]
+    )
+    assert by_detector["label_source"] == "detector"
+    assert by_detector["baseline"] == 1  # the low-score truck is not a reference
+    json.dumps(by_detector)  # JSON-ready
+
+
+def test_verifier_remembers_a_failed_load():
+    class Missing:
+        calls = 0
+
+        def detect(self, img):
+            Missing.calls += 1
+            raise ImportError("No module named 'ultralytics'")
+
+    verifier = vf.Verifier(Missing())
+    for _ in range(2):
+        with pytest.raises(vf.VerifierUnavailable, match="ultralytics"):
+            verifier.check(solid(ORIGINAL), solid(GENERATED), wg.Weather())
+    assert Missing.calls == 1
 
 
 def test_layout_ssim_is_one_for_identical_edges():
@@ -212,6 +320,7 @@ def test_run_batch_writes_images_meta_csvs_and_summary(tmp_path):
     record = json.loads((out / "src_fog.json").read_text())
     assert record["source"] == "src.jpg" and record["condition"] == "fog"
     assert record["verification"]["decision"] == "pass"
+    assert record["verification"]["reasons"] == []
     with open(out / "results.csv", newline="") as f:
         assert [r["condition"] for r in csv.DictReader(f)] == ["fog", "night"]
     with open(out / "objects.csv", newline="") as f:
