@@ -49,6 +49,66 @@ describe('App', () => {
     expect(() => parseBoxes('[[1, 2, 3]]')).toThrow('4 numbers')
     expect(() => parseBoxes('nope')).toThrow('JSON')
     expect(() => parseBoxes('[[60, 20, 10, 40]]')).toThrow('x2 > x1')
+    expect(parseBoxes('[{"box": [1, 2, 3, 4], "category": "car"}]')).toEqual([
+      { box: [1, 2, 3, 4], category: 'car' },
+    ])
+    expect(() => parseBoxes('[{"box": [3, 2, 1, 4]}]')).toThrow('x2 > x1')
+    expect(() => parseBoxes('[{"category": "car"}]')).toThrow('4 numbers')
+  })
+
+  it('shows the verification decision and its reasons', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:preview')
+    URL.revokeObjectURL = vi.fn()
+    const verification = {
+      label_source: 'labels',
+      decision: 'reject',
+      reasons: ['1 of 2 labeled objects kept (0.50 < 0.70); 1 lost', 'large car lost (box 0)'],
+      gt_boxes: 2,
+      checkable: 2,
+      baseline: 2,
+      kept: 1,
+      kept_rate: 0.5,
+      large_lost: 1,
+      invented: 0,
+      layout_ssim: 0.8,
+      weather_agreement: 0.9,
+      weather_ok: true,
+      target_text: 'a photo of a street at night',
+      objects: [],
+      invented_objects: [],
+    }
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ image: 'AAAA', meta: {}, verification }), { status: 200 }),
+    )
+    render(<App />)
+    await userEvent.upload(screen.getByLabelText('Image'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    const panel = await screen.findByRole('region', { name: 'Verification' })
+    expect(panel).toHaveTextContent('Rejected')
+    expect(panel).toHaveTextContent('1 of 2 labeled objects kept')
+    expect(panel).toHaveTextContent('large car lost (box 0)')
+    expect(screen.getByAltText('generated')).toBeInTheDocument() // image shown anyway
+  })
+
+  it('says why there is no verification', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:preview')
+    URL.revokeObjectURL = vi.fn()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          image: 'AAAA',
+          meta: {},
+          verification: null,
+          verification_error: "check unavailable: ImportError: No module named 'ultralytics'",
+        }),
+        { status: 200 },
+      ),
+    )
+    render(<App />)
+    await userEvent.upload(screen.getByLabelText('Image'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    const panel = await screen.findByRole('region', { name: 'Verification' })
+    expect(panel).toHaveTextContent('Not checked: check unavailable')
   })
 
   it('shows the API error', async () => {

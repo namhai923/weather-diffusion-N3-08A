@@ -9,11 +9,12 @@ project does and how it was developed, see the [README](../README.md).
 |---|---|
 | `backend/weather_gen/` | The generator package: `generate(img, Weather(...), protected_boxes=boxes)`. One module per step (`weather`, `plan`, `prompt`, `depth`, `segmentation`, `sky`, `scene`, `diffusion`, `restore`, `physics`, `pipeline`); `models` bundles the depth, segmentation and diffusion models (`Models.offline()` runs without any model) |
 | `backend/app/main.py` | FastAPI service: `GET /api/health`, `POST /api/generate` |
-| `backend/verify/` | Verification pipeline: checks that generated images keep their labels (YOLO detector, OpenCLIP weather check), batch CLI `python -m verify run` |
+| `backend/verify/` | Verification pipeline: checks that generated images keep their labels (YOLO detector, OpenCLIP weather check), batch CLI `python -m verify run`, and the per-request check of the API (`verify.service`) |
 | `backend/modal_app.py` | Modal deployment: serves the FastAPI app on a GPU container |
 | `backend/tests/` | API and physics tests (CPU only, depth model stubbed) |
 | `backend/requirements*.txt` | `requirements.txt` (CPU preview), `requirements-gpu.txt` (diffusion), `requirements-verify.txt` (verification: YOLO, OpenCLIP), `requirements-dev.txt` (tests and lint) |
-| `frontend/` | React + Vite + TypeScript web app (sliders, upload, label boxes, before/after) |
+| `frontend/` | React + Vite + TypeScript web app (sliders, upload, label boxes, before/after, verification decision with its reasons and kept / lost / new boxes drawn on the result) |
+| `notebooks/kaggle_verify.ipynb` | Kaggle notebook: runs `python -m verify run` with diffusion on BDD100K val (T4 x2) |
 | `.github/workflows/ci.yml` | CI: frontend lint/typecheck/test/build, backend ruff/pytest |
 | `.github/workflows/deploy-backend.yml` | CD: deploys the backend to Modal on pushes to `main` |
 
@@ -81,7 +82,9 @@ detector also finds on the original (fair baseline), matches them to the generat
 detections (Hungarian, IoU >= 0.5, same class) and adds a layout check (SSIM of Canny edges)
 and a weather check (OpenCLIP: target text vs "a clear sunny day"). Decision per image:
 pass (kept rate >= 0.9, no large object lost, weather agrees), reject (kept rate < 0.7) or
-review. These thresholds are starting values, to be calibrated against human review.
+review, with the reasons for anything short of pass. These thresholds are starting values,
+to be calibrated against human review. The check never drops an image: a human reviewer
+makes the final call (keep, fix the labels, regenerate or dump).
 
 ```bash
 cd backend
@@ -100,6 +103,32 @@ so seconds per image is generation time only. Label files: BDD100K 2018 or 2020 
 (clear daytime images only unless `--all-times`), or a simple list
 `[{"file", "boxes": [[x1, y1, x2, y2], ...], "labels": [...]}]`. BDD traffic signs are not
 a COCO class and are left out of the kept rate.
+
+On Kaggle, import `notebooks/kaggle_verify.ipynb` (File > Import notebook), set GPU T4 x2
+and Internet on, add the dataset `solesensei/solesensei_bdd100k`, then Save Version > Save &
+Run All. It clones the repo (`BRANCH` in the first cell), installs `requirements-verify.txt`
+and writes `/kaggle/working/verify_out.zip`. 50 images x 5 conditions take about an hour.
+
+### The check in the API
+
+`POST /api/generate` checks every result unless `verify=false` and returns it next to the
+image (the image is returned whatever the decision):
+
+- `verification`: `decision` (pass / review / reject), `reasons` (why not pass),
+  `label_source`, kept / baseline counts, `objects` (each reference box with `kept`),
+  `invented_objects`, `layout_ssim`, `weather_agreement` and `target_text`;
+- `verification_error`: why there is no verification (`verify=false`, or the detector
+  could not be loaded); `verification` is then null.
+
+Reference boxes: the request's `boxes` that carry a category, e.g.
+`[{"box": [x1, y1, x2, y2], "category": "car"}]` (BDD names; plain `[x1, y1, x2, y2]` boxes
+are pinned but not checked). Without any category the confident detections (>= 0.5) on the
+original are the reference (`label_source: "detector"`). The weather target text follows the
+sliders (`verify.target_text`, e.g. "a photo of a street at night in heavy rain"); a clear-day
+request has nothing to check, so it ends in review. The Modal image includes the check
+(`requirements-verify.txt`); the YOLO weights are kept on the Volume (`VERIFY_DETECTOR`).
+Ultralytics YOLO is AGPL-3.0: serving it over the network means the source must be
+available (this repo is public).
 
 ## Checks
 

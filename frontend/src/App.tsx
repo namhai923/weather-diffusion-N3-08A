@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react'
-import { DEFAULT_WEATHER, generate, parseBoxes, type SourceTimeOfDay, type Weather } from './api'
+import {
+  DEFAULT_WEATHER,
+  generate,
+  parseBoxes,
+  type GenerateResult,
+  type SourceTimeOfDay,
+  type Weather,
+} from './api'
+import { CheckedImage, VerificationPanel } from './Verification'
 import './App.css'
 
 type NumericKey = { [K in keyof Weather]: Weather[K] extends number ? K : never }[keyof Weather]
@@ -30,8 +38,7 @@ export default function App() {
   const [weather, setWeather] = useState<Weather>(DEFAULT_WEATHER)
   const [useDiffusion, setUseDiffusion] = useState(false)
   const [boxesText, setBoxesText] = useState('')
-  const [result, setResult] = useState<string | null>(null)
-  const [meta, setMeta] = useState<Record<string, unknown> | null>(null)
+  const [result, setResult] = useState<GenerateResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -41,7 +48,6 @@ export default function App() {
   function onFile(f: File | null) {
     setFile(f)
     setResult(null)
-    setMeta(null)
     setPreview(f ? URL.createObjectURL(f) : null)
   }
 
@@ -52,8 +58,7 @@ export default function App() {
     try {
       const boxes = parseBoxes(boxesText)
       const r = await generate(file, weather, { useDiffusion, boxes })
-      setResult(`data:image/jpeg;base64,${r.image}`)
-      setMeta(r.meta)
+      setResult(r)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -121,11 +126,11 @@ export default function App() {
         </label>
 
         <label className="slider">
-          <span>Label boxes to protect (optional, JSON)</span>
+          <span>Label boxes to protect and check (optional, JSON; add a category to check it)</span>
           <textarea
             aria-label="Boxes"
             rows={2}
-            placeholder="[[x1, y1, x2, y2], ...]"
+            placeholder='[[x1, y1, x2, y2], {"box": [x1, y1, x2, y2], "category": "car"}, ...]'
             value={boxesText}
             onChange={(e) => setBoxesText(e.target.value)}
           />
@@ -162,14 +167,28 @@ export default function App() {
         </figure>
         <figure>
           <figcaption>Generated</figcaption>
-          {result ? <img src={result} alt="generated" /> : <div className="empty">Not yet</div>}
+          {result ? (
+            <CheckedImage
+              src={`data:image/jpeg;base64,${result.image}`}
+              verification={result.verification}
+            />
+          ) : (
+            <div className="empty">Not yet</div>
+          )}
         </figure>
       </section>
 
-      {meta && (
+      {result && (
+        <VerificationPanel
+          verification={result.verification}
+          error={result.verification_error}
+        />
+      )}
+
+      {result && (
         <details className="meta">
           <summary>Metadata</summary>
-          <pre>{JSON.stringify(meta, null, 2)}</pre>
+          <pre>{JSON.stringify(result.meta, null, 2)}</pre>
         </details>
       )}
     </main>

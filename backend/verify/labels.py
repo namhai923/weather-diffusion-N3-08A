@@ -11,7 +11,7 @@ from .matching import BDD_TO_COCO, Box
 @dataclass(frozen=True)
 class GTBox:
     box: Box  # x1, y1, x2, y2 in source pixels
-    category: str  # BDD category as written in the label file
+    category: Optional[str]  # BDD category as written in the label file (None: unknown)
 
     @property
     def coco_class(self) -> Optional[str]:

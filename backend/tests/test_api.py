@@ -7,8 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+import verify as vf
 import weather_gen as wg
-from app.main import app, get_models
+from app.main import app, get_models, get_verifier
+from verify.adapters import Detection
 from weather_gen.boxes import box_dict, box_slices, box_xyxy
 from weather_gen.prompt import fit_tokens
 from weather_gen.scene import _rain_prior
@@ -21,9 +23,27 @@ def offline():
     return wg.Models.offline("disabled in tests")
 
 
+class OneCar:
+    """Detector stand-in: the same car on every image."""
+
+    def detect(self, img):
+        return [Detection((10.0, 100.0, 60.0, 150.0), "car", 0.9)]
+
+
+class Judge:
+    def agreement(self, img, target_text, baseline_text):
+        return 0.8
+
+
+@pytest.fixture
+def verifier():
+    return vf.Verifier(OneCar(), Judge())
+
+
 @pytest.fixture(autouse=True)
-def offline_api(offline):
+def offline_api(offline, verifier):
     app.dependency_overrides[get_models] = lambda: offline
+    app.dependency_overrides[get_verifier] = lambda: verifier
     yield
     app.dependency_overrides.clear()
 
@@ -267,9 +287,61 @@ def test_generate_accepts_boxes(client):
     assert r.json()["meta"]["box_pin_large"] is None  # preview: nothing pinned
 
 
+def test_generate_returns_the_verification(client):
+    r = client.post(
+        "/api/generate",
+        files={"image": ("a.jpg", jpeg_bytes(), "image/jpeg")},
+        data={
+            "precipitation": 30,
+            "boxes": '[{"box": [10, 100, 60, 150], "category": "car"}, [200, 90, 260, 140]]',
+        },
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    ver = body["verification"]
+    assert body["verification_error"] is None
+    assert ver["label_source"] == "labels" and ver["gt_boxes"] == 2 and ver["checkable"] == 1
+    assert ver["decision"] == "pass" and ver["reasons"] == []
+    assert ver["target_text"] == "a photo of a street in the rain"
+    assert ver["objects"][0]["box"] == [10, 100, 60, 150]
+
+
+def test_verification_without_categories_uses_the_detector(client):
+    r = client.post(
+        "/api/generate",
+        files={"image": ("a.jpg", jpeg_bytes(), "image/jpeg")},
+        data={"boxes": "[[10, 100, 60, 150]]"},  # clear day: no weather to check
+    )
+    ver = r.json()["verification"]
+    assert ver["label_source"] == "detector" and ver["decision"] == "review"
+    assert ver["reasons"] == ["weather not checked: no weather or time-of-day change to check"]
+
+
+def test_image_is_returned_when_the_check_cannot_run(client):
+    class NoYolo:
+        def detect(self, img):
+            raise ImportError("No module named 'ultralytics'")
+
+    app.dependency_overrides[get_verifier] = lambda: vf.Verifier(NoYolo())
+    r = client.post(
+        "/api/generate", files={"image": ("a.jpg", jpeg_bytes(), "image/jpeg")}, data={}
+    )
+    assert r.status_code == 200 and r.json()["image"]
+    assert r.json()["verification"] is None
+    assert "ultralytics" in r.json()["verification_error"]
+    r = client.post(
+        "/api/generate",
+        files={"image": ("a.jpg", jpeg_bytes(), "image/jpeg")},
+        data={"verify": "false"},
+    )
+    assert r.json()["verification_error"] == "not requested (verify=false)"
+
+
 @pytest.mark.parametrize(
     "boxes",
     [
+        '[{"box": [1, 2, 3, 4], "category": 5}]',  # category must be text
+        '[{"category": "car"}]',  # no box
         "[[1, 2, 3]]",
         "not json",
         "[[60, 100, 10, 150]]",  # x2 < x1 (swapped corners)

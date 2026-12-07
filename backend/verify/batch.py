@@ -2,7 +2,7 @@
 
 {out}/{stem}_{tag}.jpg    generated image
 {out}/{stem}_{tag}.json   generator meta + source + verification (with per-object results)
-{out}/results.csv         one row per generated image
+{out}/results.csv         one row per generated image (decision and its reasons, "; " joined)
 {out}/objects.csv         one row per baseline ground-truth box (kept rate by object size)
 {out}/summary.json, summary.md   per condition: decisions, kept rate (overall and by size),
                           weather pass rate, layout SSIM, seconds per image, images per hour
@@ -121,11 +121,14 @@ def _write_csvs(results: Sequence[Result], out_dir: Path) -> None:
         writer.writerows(rows)
     with open(out_dir / "objects.csv", "w", newline="", encoding="utf-8") as f:
         fields = ["stem", "condition", "index", "category", "size", "kept", "iou"]
+        fields += ["x1", "y1", "x2", "y2"]
         writer = csv.DictWriter(f, fieldnames=fields)
         writer.writeheader()
         for r in results:
             for o in r.verification.objects:
-                writer.writerow({"stem": r.stem, "condition": r.tag, **asdict(o)})
+                row = asdict(o)
+                row.update(zip(("x1", "y1", "x2", "y2"), row.pop("box"), strict=True))
+                writer.writerow({"stem": r.stem, "condition": r.tag, **row})
 
 
 def _rate(num: int, den: int) -> Optional[float]:
