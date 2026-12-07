@@ -45,6 +45,21 @@ npm run dev                     # http://localhost:3000
 
 The frontend is deployed on Vercel with `frontend` as the root directory.
 
+### Integrate the night-to-day preview
+
+Use the existing `POST /api/generate` multipart fields. In the UI, select Night as the
+source time and a positive sun altitude. Keep Use diffusion off for local preview.
+
+```bash
+curl -F "image=@night.jpg" -F "source_timeofday=night" \
+  -F "sun_altitude_angle=45" -F "use_diffusion=false" http://localhost:8000/api/generate
+```
+
+The response includes the generated JPEG, `meta.relighting=retinex_daylight` and the
+existing `verification` payload. Send categorized `boxes` to verify supplied labels.
+The default verification uses YOLO detections on the input as the reference when
+categories are absent. The output keeps the input dimensions and box coordinates.
+
 ## Deploy the backend on Modal
 
 `backend/modal_app.py` serves the same FastAPI app on a Modal GPU container (T4 by default).

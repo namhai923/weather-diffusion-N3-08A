@@ -59,6 +59,7 @@ def sky_mask(
     daylight_source: bool = False,
     disparity: Optional[np.ndarray] = None,
     seg: SceneSegmentation,
+    lamp_mask: Optional[np.ndarray] = None,
 ) -> np.ndarray:
     """Compute a tight, hole-free, edge-snapped sky matte with less black halo rings around towers/trees.
     seg: the segmentation of img (Models.segmentation.segment)."""
@@ -109,8 +110,17 @@ def sky_mask(
             cv2.MORPH_CLOSE,
             cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13)),
         )
-        cand[int(h * 0.52) :] = 0
         cand[bright_struct | seg_obs] = 0
+        if lamp_mask is not None and lamp_mask.any():
+            # A removed lamp can still leave a bright hole. Extend nearby sky into
+            # the cleaned area only where segmentation also supports sky.
+            radius = max(4, round(min(h, w) / 36))
+            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1,) * 2)
+            near_sky = cv2.dilate(cand, kernel) > 0
+            sky_support = (sky_margin > 0.25) | (near_sky & (sky_margin > 0))
+            lamp_sky = (lamp_mask > 0) & sky_support & (obs_prob < 0.28)
+            cand[lamp_sky] = 1
+        cand[int(h * 0.52) :] = 0
         sky_bin = _upper_sky_components(cand, 0.20)
 
         # Fill small dark enclosed smudges inside open sky (e.g. windshield reflections)

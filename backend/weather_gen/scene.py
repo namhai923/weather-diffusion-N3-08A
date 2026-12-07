@@ -77,26 +77,36 @@ def suppress_night_point_lamps(
     opened_rgb = cv2.morphologyEx(rgb, cv2.MORPH_OPEN, k_ell)
     tophat = max_c.astype(np.float32) - opened_rgb.max(axis=2).astype(np.float32)
 
-    lamp_spot = (tophat >= 28.0) & (max_c >= 80)
+    # Saturated traffic signals can have white centers. Read color from the surrounding glow.
+    red, green, blue = np.moveaxis(cv2.blur(rgb.astype(np.float32), (9, 9)), -1, 0)
+    colored_signal = (
+        (green > 1.35 * np.maximum(red, 0.85 * blue))
+        | (blue > 1.45 * np.maximum(red, green))
+        | (red > 2.4 * np.maximum(green, blue))
+    )
+    lamp_spot = (tophat >= 28.0) & (max_c >= 80) & ~colored_signal
     lamp_spot[int(h * 0.52) :] = False
 
     if disparity is not None and disparity.shape == (h, w):
         lamp_spot[disparity >= 0.26] = False
-        if fg_object_mask is not None and fg_object_mask.shape == (h, w):
-            lamp_spot[(fg_object_mask > 0) & (disparity >= 0.16)] = False
-    elif fg_object_mask is not None and fg_object_mask.shape == (h, w):
-        lamp_spot[fg_object_mask > 0] = False
 
+    protected = np.zeros((h, w), dtype=bool)
+    if fg_object_mask is not None and fg_object_mask.shape == (h, w):
+        protected |= fg_object_mask > 0
     for box in protected_boxes or ():
         region = box_slices(box, lamp_spot.shape, pad=4)
         if region:
-            lamp_spot[region] = False
+            protected[region] = True
+    lamp_spot[protected] = False
 
     if not lamp_spot.any():
         return img, np.zeros((h, w), dtype=np.uint8)
 
     halo_mask = cv2.dilate(lamp_spot.astype(np.uint8) * 255, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11)))
     alpha = cv2.GaussianBlur(halo_mask.astype(np.float32) / 255.0, (0, 0), 4.0)[..., None]
+    # Dilation and feathering can reach objects even when the lamp core is outside them.
+    halo_mask[protected] = 0
+    alpha[protected] = 0
     cleaned = np.clip(rgb * (1.0 - 0.96 * alpha) + opened_rgb * (0.96 * alpha), 0, 255).astype(np.uint8)
     return Image.fromarray(cleaned), halo_mask
 
@@ -115,35 +125,52 @@ def _retinex_night_to_day_tone(
     clean_img: Image.Image,
     sky_alpha: np.ndarray,
     cloud: float = 0.0,
+    *,
+    road_mask: Optional[np.ndarray] = None,
 ) -> tuple[np.ndarray, float]:
-    """Retinex spatial illumination equalization: eliminates dark unlit night lanes & headlight cones,
-    denoises shadow JPEG macroblocks, and neutralizes sodium orange cast.
-    """
-    clean_rgb = np.asarray(clean_img.convert("RGB"), dtype=np.float32)
-    h, w = clean_rgb.shape[:2]
-    luma = clean_rgb @ LUMA_WEIGHTS
+    """Lift visible night detail while limiting shadow noise and artificial light spill."""
+    source = np.asarray(clean_img.convert("RGB"), dtype=np.uint8)
+    luma = source @ LUMA_WEIGHTS
+    shadow = np.clip((48.0 - luma) / 42.0, 0.0, 1.0)
+    denoised = cv2.bilateralFilter(source, 7, 11, 4)
+    blend = (0.85 * shadow)[..., None]
+    base = np.rint(source * (1.0 - blend) + denoised * blend).astype(np.uint8)
 
-    ev = round(float(np.clip(_daylight_exposure(clean_img) + 0.55, 2.6, 4.0)), 2)
-    lifted = np.asarray(adjust_exposure(clean_img, ev), dtype=np.uint8)
-    denoised = cv2.bilateralFilter(lifted, 9, 28, 9)
-    sh_w = np.clip((45.0 - luma) / 35.0, 0.0, 1.0)[..., None]
-    base_rgb = lifted.astype(np.float32) * (1.0 - 0.85 * sh_w) + denoised.astype(np.float32) * (0.85 * sh_w)
+    ev = round(float(np.clip(_daylight_exposure(clean_img) + 0.55, 2.6, 4.5)), 2)
+    lifted = np.asarray(adjust_exposure(Image.fromarray(base), ev), dtype=np.uint8)
+    lab = cv2.cvtColor(lifted, cv2.COLOR_RGB2LAB).astype(np.float32)
+    luminance = lab[..., 0]
+    ground = 1.0 - sky_alpha
+    # Normalize the illumination field over non-sky pixels to avoid bright rims at skylines.
+    surroundings = cv2.GaussianBlur(
+        np.stack((luminance * ground, ground), axis=-1),
+        (0, 0),
+        max(3.0, min(luma.shape) / 20.0),
+    )
+    illumination = surroundings[..., 0] / np.maximum(surroundings[..., 1], 1e-4)
+    illumination = np.where(surroundings[..., 1] > 0.05, illumination, luminance)
+    gain = np.clip(
+        ((130.0 - 16.0 * cloud) / np.maximum(illumination, 28.0)) ** 0.40, 0.76, 1.65
+    )
+    value = luminance / 255.0
+    # Bounded exposure with a smooth highlight shoulder preserves contrast in lit areas.
+    tone = value * gain / (1.0 + value * (gain - 1.0))
+    black_level = 13.0 - 4.0 * cloud
+    lab[..., 0] = black_level + (248.0 - black_level) * tone
 
-    lab = cv2.cvtColor(base_rgb.astype(np.uint8), cv2.COLOR_RGB2LAB).astype(np.float32)
-    L = lab[..., 0]
-    illum_env = cv2.GaussianBlur(L, (0, 0), max(20.0, min(h, w) / 13.0))
-    target_L = 146.0 - 16.0 * cloud
-    L_day = L * np.clip(target_L / np.maximum(illum_env, 34.0), 0.72, 2.60)
-    ambient_fill = (78.0 - 10.0 * cloud) * (1.0 - sky_alpha) * np.clip((56.0 - L) / 56.0, 0.0, 1.0)
-    lab[..., 0] = np.clip(L_day + ambient_fill, 0.0, 246.0)
+    chroma = lab[..., 1:] - 128.0
+    saturation = np.linalg.norm(chroma, axis=2)
+    if road_mask is not None:
+        road_neutrals = (road_mask > 0) & (luma >= 12.0) & (luma < 100.0) & (saturation < 34.0)
+        if np.count_nonzero(road_neutrals) >= max(16, luma.size // 1000):
+            cast = np.clip(np.median(chroma[road_neutrals], axis=0), -12.0, 16.0)
+            correction = np.clip((44.0 - saturation) / 32.0, 0.0, 1.0)[..., None]
+            chroma -= 0.80 * correction * cast
+    # Color estimates in near-black regions mainly encode sensor noise.
+    lab[..., 1:] = 128.0 + chroma * (1.0 - 0.52 * shadow[..., None])
 
-    # Neutralize warm sodium-lamp orange/yellow cast
-    lab[..., 2] -= np.maximum(0.0, lab[..., 2] - 128.5) * 0.60
-    for ch in (1, 2):
-        lab[..., ch] = 128.0 + (lab[..., ch] - 128.0) * (1.0 - 0.45 * sh_w[..., 0])
-
-    relit = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB).astype(np.float32)
-    return relit, ev
+    relit = cv2.cvtColor(np.rint(np.clip(lab, 0, 255)).astype(np.uint8), cv2.COLOR_LAB2RGB)
+    return relit.astype(np.float32), ev
 
 
 def _physics_day_to_night_relight(
@@ -315,14 +342,12 @@ def _grade_daytime_sky_halo_free(
     sky_rgb = zenith + (horizon_col - zenith) * grad
 
     raw_luma = clean_source_rgb.astype(np.float32) @ LUMA_WEIGHTS
-    near_sky = cv2.dilate(
-        (sky_alpha > 0.05).astype(np.uint8),
-        cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15)),
-    ) > 0
-    decontam_w = ((near_sky & (raw_luma < 40.0)).astype(np.float32) * np.clip((40.0 - raw_luma) / 30.0, 0.0, 1.0))[..., None]
-    decontaminated = pixels * (1.0 - 0.88 * decontam_w) + horizon_col * (0.88 * decontam_w)
-
-    alpha = np.clip(sky_alpha * 0.97, 0.0, 1.0)[..., None]
+    # Decontaminate the matte transition only. The opaque side of a building edge keeps its color.
+    matte_edge = 4.0 * sky_alpha * (1.0 - sky_alpha)
+    darkness = np.clip((40.0 - raw_luma) / 30.0, 0.0, 1.0)
+    decontam_w = (0.32 * matte_edge * darkness)[..., None]
+    decontaminated = pixels * (1.0 - decontam_w) + sky_rgb * decontam_w
+    alpha = (0.97 * sky_alpha)[..., None]
     return decontaminated * (1.0 - alpha) + sky_rgb * alpha
 
 
@@ -525,8 +550,8 @@ def precondition_scene(
             fg_object_mask=init_seg.fg_object_mask,
             protected_boxes=protected_boxes,
         )
-        # Re-run SegFormer on lamp-free image so rows of overhead lamps don't read as roof arches.
-        seg = segmenter.segment(working_img, daylight_source=False)
+        # Re-segment changed images so rows of overhead lamps don't read as roof arches.
+        seg = segmenter.segment(working_img, daylight_source=False) if halo_mask.any() else init_seg
     else:
         seg = segmenter.segment(raw_rgb_img, daylight_source=(plan.source_time == "daytime"))
     plan = plan.with_scene(seg.scene)
@@ -536,7 +561,7 @@ def precondition_scene(
     sky_coverage = 0.0
     sky_alpha = np.zeros((img.height, img.width), dtype=np.float32)
 
-    if plan.needs_sky_mask:
+    if plan.needs_sky_mask and (not (night_to_day and plan.tunnel) or sky_region is not None):
         sky_alpha = sky_mask(
             working_img,
             protected_boxes,
@@ -544,12 +569,20 @@ def precondition_scene(
             daylight_source=(plan.source_time == "daytime"),
             disparity=disparity,
             seg=seg,
+            lamp_mask=halo_mask if night_to_day else None,
         )
 
     relighting = "exposure"
     source_pixels = np.asarray(working_img, dtype=np.float32)
     if night_to_day:
-        pixels, exposure_ev = _retinex_night_to_day_tone(working_img, sky_alpha, cloud=cloud)
+        # Sky feathering and explicit sky regions can overlap a protected box.
+        for box in protected_boxes or ():
+            region = box_slices(box, sky_alpha.shape)
+            if region:
+                sky_alpha[region] = 0.0
+        pixels, exposure_ev = _retinex_night_to_day_tone(
+            working_img, sky_alpha, cloud=cloud, road_mask=seg.road_mask
+        )
         relighting = "retinex_daylight"
     elif plan.day_to_night:
         pixels = _physics_day_to_night_relight(

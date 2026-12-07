@@ -38,14 +38,14 @@ def build_prompt(plan: EditPlan, *, preconditioned: bool = True):
     so the phrases that set the target condition must never be the ones that get cut."""
     w = plan.weather
     winter = plan.winter
-    upgraded = plan.locks_scene
-    scene = plan.prompt_scene
+    night_to_day = plan.night_to_day
+    lock_scene = plan.locks_scene or night_to_day
+    scene = plan.scene if night_to_day else plan.prompt_scene
     wx = []  # weather + time of day: the target condition, kept first
-    look = ["realistic dashcam photo"] if upgraded else [
+    look = ["realistic dashcam photo"] if lock_scene else [
         "RAW dashcam photograph of a real driving road scene, sharp focus, natural textures, "
         "authentic camera sensor realism"
     ]
-    # Scene structure lock (day -> night and winter edits only)
     use_scene = scene in SCENE_ANCHORS
 
     a = w.sun_altitude_angle
@@ -61,13 +61,17 @@ def build_prompt(plan: EditPlan, *, preconditioned: bool = True):
             "at dusk just after sunset, warm orange and violet twilight sky, low warm light, "
             "dim blue ambient shadows, car headlights and tail lights on"
         )
+    elif night_to_day:
+        if plan.tunnel:
+            wx.append("natural daylight through the tunnel entrance, softly lit tunnel interior")
+        elif plan.heavy_weather or w.cloudiness >= 50:
+            wx.append("soft diffuse daytime light, streetlights off")
+        elif a < 15:
+            wx.append("low warm daylight, soft long shadows, streetlights off")
+        else:
+            wx.append("natural daytime sunlight, soft directional shadows, neutral colors, streetlights off")
     elif a < 15:
         wx.append("golden hour sunlight, low warm sun, soft natural shadows")
-    elif plan.night_to_day:
-        wx.append(
-            "bright sunny daytime, natural outdoor sunlight evenly illuminating the entire road, "
-            "vehicles, structures and roadside foliage, street lights turned off, crisp daylight colors"
-        )
     elif plan.heavy_weather:
         wx.append("daytime")  # no "bright" or "clear visibility": they fight rain, fog and snow
     else:
@@ -95,12 +99,12 @@ def build_prompt(plan: EditPlan, *, preconditioned: bool = True):
                 (50, f"falling snow, snow-covered {surface}, slushy road"),
                 (75, f"dense snowfall, thick snow on {surface}, slushy tire tracks"),
             ]))
-    if upgraded:
+    if lock_scene:
         if use_scene:
             look.append(scene)
         look.append("same vehicles, lane layout and camera viewpoint")
 
-    if not winter:  # snow on the night -> day path (no scene words there)
+    if not winter:  # snow outside the winter prior, including night -> day
         wx.append(_tier(w.snow, [
             (20, "light snowfall, sparse falling snowflakes, lightly dusted snow on sidewalks and roadside"),
             (50, "falling snow, snow-covered sidewalks and roadside, slushy wet road"),
@@ -114,19 +118,22 @@ def build_prompt(plan: EditPlan, *, preconditioned: bool = True):
         (80, "soaked wet road, water puddles, tire reflections"),
     ]))
 
-    if a >= 0 and w.cloudiness < 20 and w.fog_density < 25 and w.precipitation < 10 and w.snow < 20:
-        wx.append("clean bright blue daytime sky with subtle natural wisps of white clouds")
-    else:
-        wx.append(_tier(w.cloudiness, [
-            (20, "partly cloudy sky"),
-            (50, "cloudy overcast sky"),
-            (80, "heavy overcast grey sky"),
-        ]))
+    if not (night_to_day and plan.tunnel):
+        if a >= 0 and w.cloudiness < 20 and w.fog_density < 25 and w.precipitation < 10 and w.snow < 20:
+            wx.append("clean bright blue daytime sky with subtle natural wisps of white clouds")
+        else:
+            wx.append(_tier(w.cloudiness, [
+                (20, "partly cloudy sky"),
+                (50, "cloudy overcast sky"),
+                (80, "heavy overcast grey sky"),
+            ]))
 
     prompt = ", ".join(p for p in wx + look if p)
 
     # Negative: condition-specific phrases first, then object/scene lock, then generic quality.
     negative_parts = []
+    if night_to_day:
+        negative_parts.append("nighttime, glowing streetlights, headlight beams, orange lamp cast, lens flare")
     if plan.snow_cover:
         negative_parts.append("summer greenery, oversized snowflakes, featureless white road")
     if plan.day_to_night:
@@ -137,13 +144,13 @@ def build_prompt(plan: EditPlan, *, preconditioned: bool = True):
         negative_parts.append("dry road, green leaves, summer")
     if w.fog_density >= 45:
         negative_parts.append("clear visibility, sharp distant horizon")
-    if upgraded:
+    if lock_scene:
         negative_parts.append("changed vehicles, warped lane markings, shifted camera")
     negative_parts.append("deformed cars, moved vehicles, added cars, removed cars")
     negative_parts.append("cartoon, cgi, painting, blurry")  # short core; the long quality list is last
     if use_scene:
         negative_parts.append("changed buildings, altered road geometry, " + SCENE_NEGATIVES[scene])
-    if a >= 0:
+    if a >= 0 and not night_to_day:
         negative_parts.append(
             "nighttime, dark night road, glowing orange street lights, car headlight beams on road, "
             "night glare, lens flare, dusk"
