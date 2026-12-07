@@ -1,13 +1,9 @@
 """Segmentation adapters: SegFormer-B0 ADE20K in ONNX (SegFormer) and a stand-in that never
-segments (NoSegmentation).
-
-segment(img) returns the scene dict every prior reads: sky margin, obstacle probability,
-foreground object, road, streetlight, snow-surface and vehicle masks, the scene class
-("city street", "highway", "residential", "tunnel"), and "available" / "error". Without a
-model the masks are empty, the scene is missing and "error" says why, so the priors still run.
+segments (NoSegmentation). Both return a SceneSegmentation, the masks every prior reads.
 """
 
 import os
+from dataclasses import dataclass
 from hashlib import sha256
 from http.client import HTTPException as HTTPProtocolError
 from pathlib import Path
@@ -76,18 +72,40 @@ def build_onnx_session():
     return ort.InferenceSession(model_bytes, options, providers=["CPUExecutionProvider"])
 
 
-def unavailable_scene(size: tuple[int, int], error: Optional[str]) -> dict:
-    """Scene dict without segmentation: empty masks, no scene class, and the reason."""
-    w, h = size
-    return {
-        "available": False,
-        "error": error,
-        "sky_margin": np.zeros((h, w), dtype=np.float32),
-        "obstacle_prob": np.zeros((h, w), dtype=np.float32),
-        "fg_object_mask": np.zeros((h, w), dtype=np.uint8),
-        "road_mask": np.zeros((h, w), dtype=np.uint8),
-        "streetlight_mask": np.zeros((h, w), dtype=np.uint8),
-    }
+@dataclass(frozen=True)
+class SceneSegmentation:
+    """What segmentation found in one image (arrays at image size, rows x cols).
+
+    Always complete: without a model (unavailable()) the masks are empty, the optional
+    masks and the scene class are None, and error says why, so every prior still runs."""
+
+    sky_margin: np.ndarray  # float32 sky logit minus the best other class (> 0 = sky)
+    obstacle_prob: np.ndarray  # float32 0..1, blurred non-sky obstacle classes
+    fg_object_mask: np.ndarray  # uint8 vehicles, people and other foreground objects
+    road_mask: np.ndarray  # uint8
+    streetlight_mask: np.ndarray  # uint8
+    # None without a model: the priors fall back to colour heuristics
+    snow_surface_mask: Optional[np.ndarray] = None  # uint8 grass, sidewalk, earth, field
+    vehicle_mask: Optional[np.ndarray] = None  # uint8 car, bus, truck
+    scene: Optional[str] = None  # "city street", "highway", "residential" or "tunnel"
+    error: Optional[str] = None  # why segmentation is unavailable (None when it ran)
+
+    @property
+    def available(self) -> bool:
+        return self.error is None
+
+    @classmethod
+    def unavailable(cls, size: tuple[int, int], error: str) -> "SceneSegmentation":
+        """Empty segmentation for an image of size (w, h), with the reason."""
+        w, h = size
+        return cls(
+            sky_margin=np.zeros((h, w), dtype=np.float32),
+            obstacle_prob=np.zeros((h, w), dtype=np.float32),
+            fg_object_mask=np.zeros((h, w), dtype=np.uint8),
+            road_mask=np.zeros((h, w), dtype=np.uint8),
+            streetlight_mask=np.zeros((h, w), dtype=np.uint8),
+            error=error,
+        )
 
 
 class SegFormer:
@@ -114,13 +132,13 @@ class SegFormer:
             raise
         return self._session
 
-    def segment(self, img: Image.Image, *, daylight_source: bool = False) -> dict:
-        """Scene dict for img. Night sources are also segmented at +2.4 EV and blended."""
+    def segment(self, img: Image.Image, *, daylight_source: bool = False) -> SceneSegmentation:
+        """Segmentation of img. Night sources are also segmented at +2.4 EV and blended."""
         w, h = img.size
         try:
             model = self.load()
         except SEG_LOAD_ERRORS:
-            return unavailable_scene(img.size, self.error)
+            return SceneSegmentation.unavailable(img.size, self.error)
 
         scale = 512 / max(w, h)
         in_size = (max(64, 32 * round(w * scale / 32)), max(64, 32 * round(h * scale / 32)))
@@ -169,22 +187,21 @@ class SegFormer:
             scene = "residential"
         else:
             scene = "highway"
-        return {
-            "scene": scene,
-            "available": True,
-            "sky_margin": sky_margin,
-            "obstacle_prob": obstacle_prob,
-            "fg_object_mask": fg_object_mask,
-            "road_mask": road_mask,
-            "snow_surface_mask": np.isin(cls_map, (9, 11, 13, 29)).astype(np.uint8),  # grass, sidewalk, earth, field
-            "vehicle_mask": np.isin(cls_map, (20, 80, 83)).astype(np.uint8),  # car, bus, truck
-            "streetlight_mask": streetlight_mask,
-        }
+        return SceneSegmentation(
+            sky_margin=sky_margin,
+            obstacle_prob=obstacle_prob,
+            fg_object_mask=fg_object_mask,
+            road_mask=road_mask,
+            streetlight_mask=streetlight_mask,
+            snow_surface_mask=np.isin(cls_map, (9, 11, 13, 29)).astype(np.uint8),  # grass, sidewalk, earth, field
+            vehicle_mask=np.isin(cls_map, (20, 80, 83)).astype(np.uint8),  # car, bus, truck
+            scene=scene,
+        )
 
 
 class NoSegmentation:
-    """Stand-in that never segments (tests, offline hosts): every image gets unavailable_scene
-    with error = reason."""
+    """Stand-in that never segments (tests, offline hosts): every image gets
+    SceneSegmentation.unavailable with error = reason."""
 
     def __init__(self, reason: str = "segmentation disabled") -> None:
         self.error: Optional[str] = reason
@@ -192,5 +209,5 @@ class NoSegmentation:
     def load(self):
         raise SegModelUnavailable(f"segmentation model unavailable: {self.error}")
 
-    def segment(self, img: Image.Image, *, daylight_source: bool = False) -> dict:
-        return unavailable_scene(img.size, self.error)
+    def segment(self, img: Image.Image, *, daylight_source: bool = False) -> SceneSegmentation:
+        return SceneSegmentation.unavailable(img.size, self.error)

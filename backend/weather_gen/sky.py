@@ -9,6 +9,7 @@ from PIL import Image
 
 from .boxes import box_slices
 from .imaging import LUMA_WEIGHTS, adjust_exposure
+from .segmentation import SceneSegmentation
 
 
 def _upper_sky_components(candidate: np.ndarray, top_fraction: float) -> np.ndarray:
@@ -57,10 +58,10 @@ def sky_mask(
     region=None,
     daylight_source: bool = False,
     disparity: Optional[np.ndarray] = None,
-    seg_info: dict,
+    seg: SceneSegmentation,
 ) -> np.ndarray:
     """Compute a tight, hole-free, edge-snapped sky matte with less black halo rings around towers/trees.
-    seg_info: the scene dict from a segmentation adapter (Models.segmentation.segment)."""
+    seg: the segmentation of img (Models.segmentation.segment)."""
     h, w = img.height, img.width
     if region is not None:
         left, top, right, bottom = sky_region_bounds(img.size, region)
@@ -69,16 +70,15 @@ def sky_mask(
         distance = cv2.distanceTransform(mask, cv2.DIST_L2, 3)
         return np.clip(distance / max(3.0, h / 36.0), 0, 1)
 
-    seg = seg_info
-    sky_margin = seg["sky_margin"]
-    obs_prob = seg["obstacle_prob"]
+    sky_margin = seg.sky_margin
+    obs_prob = seg.obstacle_prob
 
     rgb = np.asarray(img.convert("RGB"), dtype=np.float32)
     luma = rgb @ LUMA_WEIGHTS
 
     if daylight_source:
         cand = ((sky_margin > 0.28) & (obs_prob < 0.32)).astype(np.uint8)
-        if not seg["available"] and disparity is not None:
+        if not seg.available and disparity is not None:
             cand = ((disparity < 0.09) & (luma > 90.0)).astype(np.uint8)
         sky_bin = _upper_sky_components(cand, 0.22)
     else:
