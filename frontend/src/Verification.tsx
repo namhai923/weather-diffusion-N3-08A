@@ -1,48 +1,4 @@
-import { useState } from 'react'
-import type { Box, Verification } from './api'
-
-// Generated image with the check's boxes on top: kept (green), lost (red), invented (amber).
-// The SVG uses the image's pixel size as its viewBox and the same "contain" fit as the image,
-// so source-pixel boxes line up with the picture.
-export function CheckedImage({ src, verification }: { src: string; verification?: Verification | null }) {
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null)
-  const rect = (box: Box, cls: string, key: string, title: string) => (
-    <rect
-      key={key}
-      className={cls}
-      x={box[0]}
-      y={box[1]}
-      width={box[2] - box[0]}
-      height={box[3] - box[1]}
-    >
-      <title>{title}</title>
-    </rect>
-  )
-  return (
-    <div className="checked">
-      <img
-        src={src}
-        alt="generated"
-        onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-      />
-      {verification && size && (
-        <svg
-          className="overlay"
-          viewBox={`0 0 ${size.w} ${size.h}`}
-          preserveAspectRatio="xMidYMid meet"
-          aria-hidden="true"
-        >
-          {verification.objects.map((o) =>
-            rect(o.box, o.kept ? 'kept' : 'lost', `o${o.index}`, `${o.category} (${o.size}) ${o.kept ? 'kept' : 'lost'}`),
-          )}
-          {verification.invented_objects.map((d, k) =>
-            rect(d.box, 'invented', `i${k}`, `new ${d.label} (${d.score.toFixed(2)})`),
-          )}
-        </svg>
-      )}
-    </div>
-  )
-}
+import type { Verification } from './api'
 
 const DECISION_LABEL = { pass: 'Pass', review: 'Needs review', reject: 'Rejected' } as const
 
@@ -72,7 +28,7 @@ export function VerificationPanel({
             {v.kept} of {v.baseline} {reference} kept
           </span>
         )}
-        {v.invented > 0 && <span> · {v.invented} new object(s) without a label</span>}
+        {v.invented > 0 && <span> · YOLO flagged {v.invented} additional detection(s)</span>}
         {v.weather_agreement !== null && (
           <span>
             {' '}
@@ -87,10 +43,11 @@ export function VerificationPanel({
           ))}
         </ul>
       )}
-      <p className="legend">
-        <span className="kept">kept</span> <span className="lost">lost</span>{' '}
-        <span className="invented">new</span>
-      </p>
+      {v.baseline > 0 && (
+        <p className="legend">
+          <span className="kept">Detected</span> · <span className="lost">Needs a closer look</span>
+        </p>
+      )}
     </section>
   )
 }

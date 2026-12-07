@@ -91,14 +91,15 @@ A later code-quality pass was benchmarked again against D v2: no regression.
 source of lost labels. Night images keep fewer labels (0.56). One crowded parked-car image
 fails with every implementation.
 
-**Verification.** `backend/verify` checks every generated image the way the benchmark did:
+**Verification.** `backend/verify` can check generated images the way the benchmark did:
 a detector (YOLO) on the original and the generated image, a fair baseline of the labels the
 detector finds on the original, Hungarian matching of those labels on the generated image,
 a layout check and a CLIP weather check, then pass / review / reject with the reasons. A
 batch run reports the kept rate by condition and object size, and images per hour (see
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)). The API runs the same check on every result
-and returns it with the image; the web app shows the decision, the reasons and the kept,
-lost and new boxes. The check never drops an image: a human makes the final call.
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)). The web app displays the supplied boxes on the
+original and generated images, and offers the same label JSON as a download. It can run
+verification on request when the input has categorized labels. The image is always returned
+and a human makes the final call.
 
 **Still to do.** A GPU verification run on a larger BDD100K sample, calibration of the pass
 thresholds against human review, and per-condition throughput on the T4.

@@ -306,15 +306,23 @@ def test_generate_returns_the_verification(client):
     assert ver["objects"][0]["box"] == [10, 100, 60, 150]
 
 
-def test_verification_without_categories_uses_the_detector(client):
+@pytest.mark.parametrize("boxes", [None, "[]", "[[10, 100, 60, 150]]"])
+def test_generation_without_categories_skips_verification(client, monkeypatch, verifier, boxes):
+    def unexpected_detection(_image):
+        pytest.fail("Generation without categories must skip YOLO")
+
+    monkeypatch.setattr(verifier.detector, "detect", unexpected_detection)
+    data = {"verify": "true"}
+    if boxes is not None:
+        data["boxes"] = boxes
     r = client.post(
         "/api/generate",
         files={"image": ("a.jpg", jpeg_bytes(), "image/jpeg")},
-        data={"boxes": "[[10, 100, 60, 150]]"},  # clear day: no weather to check
+        data=data,
     )
-    ver = r.json()["verification"]
-    assert ver["label_source"] == "detector" and ver["decision"] == "review"
-    assert ver["reasons"] == ["weather not checked: no weather or time-of-day change to check"]
+    assert r.status_code == 200 and r.json()["image"]
+    assert r.json()["verification"] is None
+    assert r.json()["verification_error"] is None
 
 
 def test_image_is_returned_when_the_check_cannot_run(client):
@@ -323,8 +331,11 @@ def test_image_is_returned_when_the_check_cannot_run(client):
             raise ImportError("No module named 'ultralytics'")
 
     app.dependency_overrides[get_verifier] = lambda: vf.Verifier(NoYolo())
+    boxes = '[{"box": [10, 100, 60, 150], "category": "car"}]'
     r = client.post(
-        "/api/generate", files={"image": ("a.jpg", jpeg_bytes(), "image/jpeg")}, data={}
+        "/api/generate",
+        files={"image": ("a.jpg", jpeg_bytes(), "image/jpeg")},
+        data={"boxes": boxes},
     )
     assert r.status_code == 200 and r.json()["image"]
     assert r.json()["verification"] is None
@@ -332,8 +343,10 @@ def test_image_is_returned_when_the_check_cannot_run(client):
     r = client.post(
         "/api/generate",
         files={"image": ("a.jpg", jpeg_bytes(), "image/jpeg")},
-        data={"verify": "false"},
+        data={"boxes": boxes, "verify": "false"},
     )
+    assert r.status_code == 200 and r.json()["image"]
+    assert r.json()["verification"] is None
     assert r.json()["verification_error"] == "not requested (verify=false)"
 
 

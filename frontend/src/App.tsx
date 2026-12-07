@@ -1,17 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   DEFAULT_WEATHER,
   generate,
   parseBoxes,
+  type Box,
   type GenerateResult,
+  type LabeledBox,
   type SourceTimeOfDay,
   type Weather,
 } from './api'
-import { CheckedImage, VerificationPanel } from './Verification'
+import { ImageWithBoxes } from './ImageWithBoxes'
+import { VerificationPanel } from './Verification'
 import './App.css'
 
 type NumericKey = { [K in keyof Weather]: Weather[K] extends number ? K : never }[keyof Weather]
 type Slider = { key: NumericKey; label: string; min: number; max: number }
+type Result = GenerateResult & {
+  boxes: (Box | LabeledBox)[]
+  labelsJson: string | null
+  filename: string
+  checkedLabels: boolean
+}
 
 const SOURCE_TIMES: { value: SourceTimeOfDay; label: string }[] = [
   { value: 'daytime', label: 'Daytime' },
@@ -38,27 +47,50 @@ export default function App() {
   const [weather, setWeather] = useState<Weather>(DEFAULT_WEATHER)
   const [useDiffusion, setUseDiffusion] = useState(false)
   const [boxesText, setBoxesText] = useState('')
-  const [result, setResult] = useState<GenerateResult | null>(null)
+  const [verifyLabels, setVerifyLabels] = useState(false)
+  const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+
+  const { boxes, boxError } = useMemo(() => {
+    try {
+      return { boxes: parseBoxes(boxesText), boxError: null }
+    } catch (e) {
+      return { boxes: [], boxError: e instanceof Error ? e.message : String(e) }
+    }
+  }, [boxesText])
+  const canVerify = boxes.some((box) => !Array.isArray(box) && Boolean(box.category?.trim()))
+  const verifiedObjects = result?.checkedLabels && result.verification?.label_source === 'labels'
+    ? result.verification.objects
+    : undefined
+  const generatedSrc = result ? `data:image/jpeg;base64,${result.image}` : null
 
   // revoke the last preview URL on unmount
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview])
 
   function onFile(f: File | null) {
     setFile(f)
+    setBoxesText('')
+    setVerifyLabels(false)
+    setError(null)
     setResult(null)
     setPreview(f ? URL.createObjectURL(f) : null)
   }
 
   async function onGenerate() {
-    if (!file) return
+    if (!file || busy || boxError) return
     setBusy(true)
     setError(null)
     try {
-      const boxes = parseBoxes(boxesText)
-      const r = await generate(file, weather, { useDiffusion, boxes })
-      setResult(r)
+      const checkedLabels = canVerify && verifyLabels
+      const response = await generate(file, weather, { useDiffusion, boxes, verify: checkedLabels })
+      setResult({
+        ...response,
+        boxes,
+        labelsJson: boxes.length ? boxesText : null,
+        filename: `${file.name.replace(/\.[^.]+$/, '') || 'image'}-weather`,
+        checkedLabels,
+      })
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -77,6 +109,7 @@ export default function App() {
           <input
             type="file"
             accept="image/*"
+            disabled={busy}
             onChange={(e) => onFile(e.target.files?.[0] ?? null)}
           />
         </label>
@@ -126,14 +159,22 @@ export default function App() {
         </label>
 
         <label className="slider">
-          <span>Label boxes to protect and check (optional, JSON; add a category to check it)</span>
+          <span>Original labels (optional JSON)</span>
           <textarea
             aria-label="Boxes"
+            aria-describedby={boxError ? 'box-error' : 'box-help'}
+            aria-invalid={Boolean(boxError)}
+            disabled={!file || busy}
             rows={2}
             placeholder='[[x1, y1, x2, y2], {"box": [x1, y1, x2, y2], "category": "car"}, ...]'
             value={boxesText}
             onChange={(e) => setBoxesText(e.target.value)}
           />
+          {boxError ? (
+            <span id="box-error" className="error" role="alert">{boxError}</span>
+          ) : (
+            <span id="box-help" className="muted">Choose an image, then paste its labels.</span>
+          )}
         </label>
 
         <label className="check">
@@ -145,8 +186,18 @@ export default function App() {
           Use diffusion (needs GPU backend; off = fast physics-only preview)
         </label>
 
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={canVerify && verifyLabels}
+            disabled={!canVerify || busy}
+            onChange={(e) => setVerifyLabels(e.target.checked)}
+          />
+          Check supplied labels with YOLO
+        </label>
+
         <div className="actions">
-          <button onClick={onGenerate} disabled={!file || busy}>
+          <button onClick={onGenerate} disabled={!file || busy || Boolean(boxError)}>
             {busy ? 'Generating…' : 'Generate'}
           </button>
           <button className="secondary" onClick={() => setWeather(DEFAULT_WEATHER)}>
@@ -163,22 +214,41 @@ export default function App() {
       <section className="images">
         <figure>
           <figcaption>Original</figcaption>
-          {preview ? <img src={preview} alt="original" /> : <div className="empty">No image</div>}
+          {preview ? (
+            <ImageWithBoxes src={preview} alt="original" boxes={boxes} />
+          ) : (
+            <div className="empty">Choose an image</div>
+          )}
         </figure>
         <figure>
           <figcaption>Generated</figcaption>
-          {result ? (
-            <CheckedImage
-              src={`data:image/jpeg;base64,${result.image}`}
-              verification={result.verification}
-            />
+          {result && generatedSrc ? (
+            <>
+              <ImageWithBoxes
+                src={generatedSrc}
+                alt="generated"
+                boxes={result.boxes}
+                checkedObjects={verifiedObjects}
+              />
+              <div className="downloads">
+                <a href={generatedSrc} download={`${result.filename}.jpg`}>Download image</a>
+                {result.labelsJson && (
+                  <a
+                    href={`data:application/json;charset=utf-8,${encodeURIComponent(result.labelsJson)}`}
+                    download={`${result.filename}.boxes.json`}
+                  >
+                    Download labels
+                  </a>
+                )}
+              </div>
+            </>
           ) : (
-            <div className="empty">Not yet</div>
+            <div className="empty">{busy ? 'Generating…' : 'Your result will appear here'}</div>
           )}
         </figure>
       </section>
 
-      {result && (
+      {result?.checkedLabels && (
         <VerificationPanel
           verification={result.verification}
           error={result.verification_error}

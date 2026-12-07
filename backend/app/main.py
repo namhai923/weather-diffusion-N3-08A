@@ -73,13 +73,12 @@ _BOXES = TypeAdapter(list[Box | LabeledBox])
 
 class GenerateForm(WeatherParams):
     use_diffusion: bool = False
-    # check the result (label check + weather check); the image is returned either way
+    # Check labeled inputs when requested. Every request still returns its generated image.
     verify: bool = True
     # Ground-truth boxes to protect, as a JSON string (a multipart form field is text):
     # '[[x1, y1, x2, y2], {"box": [x1, y1, x2, y2], "category": "car"}, ...]'. Pinned during
     # diffusion; lamp removal, the sky mask, the rain prior and the winter snow cover skip them.
-    # Dusk and night relighting still change them. Boxes with a category are the labels the
-    # verification checks; without any, it checks what the detector finds on the original.
+    # Dusk and night relighting still change them. Boxes with a category can also be verified.
     boxes: str | None = None
     _labels: list[GTBox] = PrivateAttr(default_factory=list)
 
@@ -189,13 +188,13 @@ def generate(
             protected_boxes=form.protected_boxes,
             models=models,
         )
-        if form.verify:
+        if not form.verify:
+            verification_error = "not requested (verify=false)"
+        elif any(label.category for label in form.labels):
             try:
                 verification = verifier.check(img, out, weather, form.labels)
             except VerifierUnavailable as e:
                 verification_error = f"check unavailable: {e}"
-        else:
-            verification_error = "not requested (verify=false)"
     buf = io.BytesIO()
     out.save(buf, format="JPEG", quality=92)
     return {

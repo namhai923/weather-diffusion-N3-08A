@@ -43,24 +43,41 @@ npm install
 npm run dev                     # http://localhost:3000
 ```
 
-The frontend is deployed on Vercel with `frontend` as the root directory.
+The frontend is deployed on Vercel with `frontend` as the root directory. To deploy your own
+copy, push this repository to your own GitHub repository and import it into a new Vercel
+project. Use the Vercel domain in the Modal secret below, then set `VITE_API_URL` to your
+Modal URL and redeploy the frontend.
+
+## Work with labeled images
+
+Choose an image, then paste a JSON array of boxes into **Original labels**. The editor accepts
+`{"box": [x1, y1, x2, y2], "category": "car"}` and plain `[x1, y1, x2, y2]` coordinates.
+The app draws those boxes on the original image as you edit and uses the submitted boxes on
+the generated image. **Download labels** saves the submitted JSON with the same base name as
+**Download image**. Selecting another image clears the label input.
+
+**Check supplied labels with YOLO** is optional and starts off in the web app. It is available
+for boxes with a category. The report can flag detections to review while the downloadable
+labels stay exactly as submitted. An image with no supplied boxes only gets the weather edit.
 
 ## Deploy the backend on Modal
 
 `backend/modal_app.py` serves the same FastAPI app on a Modal GPU container (T4 by default).
 Each container runs one request at a time, loads all models when it starts, and stops after
-5 idle minutes. Model weights are kept on the Modal Volume `weather-diffusion-cache`, so
-only the first start downloads them (~6 GB).
+5 idle minutes. The personal copy uses a Modal app and secret named
+`weather-diffusion-personal` and the Volume `weather-diffusion-personal-cache`. Generator
+weights load at startup. YOLO and OpenCLIP load on the first request that checks labels.
 
 ```bash
 cd backend
 pip install modal
 modal setup                                   # log in once
-modal secret create weather-diffusion ALLOWED_ORIGINS=https://<frontend>.vercel.app
+modal secret create weather-diffusion-personal 'ALLOWED_ORIGINS=https://weather-diffusion-personal.vercel.app'
 modal serve modal_app.py                      # temporary URL for testing, reloads on edits
 modal deploy modal_app.py                     # permanent URL
 ```
 
+Use your project's production domain for `ALLOWED_ORIGINS` in the command above.
 Set `VITE_API_URL` in Vercel to the URL that `modal deploy` prints (ending in
 `-weatherapi-web.modal.run`), then redeploy the frontend. To change the allowed origins
 later, recreate the secret with `--force` and redeploy.
@@ -111,19 +128,18 @@ and writes `/kaggle/working/verify_out.zip`. 50 images x 5 conditions take about
 
 ### The check in the API
 
-`POST /api/generate` checks every result unless `verify=false` and returns it next to the
-image (the image is returned whatever the decision):
+`POST /api/generate` checks results when the request has at least one box with a category
+and `verify` is enabled. The image is returned in every case:
 
 - `verification`: `decision` (pass / review / reject), `reasons` (why not pass),
   `label_source`, kept / baseline counts, `objects` (each reference box with `kept`),
   `invented_objects`, `layout_ssim`, `weather_agreement` and `target_text`;
-- `verification_error`: why there is no verification (`verify=false`, or the detector
-  could not be loaded); `verification` is then null.
+- `verification_error`: a check was disabled with `verify=false` or could not be run. Both
+  verification fields are null when `verify` is enabled and there are no categorized boxes.
 
 Reference boxes: the request's `boxes` that carry a category, e.g.
 `[{"box": [x1, y1, x2, y2], "category": "car"}]` (BDD names; plain `[x1, y1, x2, y2]` boxes
-are pinned but not checked). Without any category the confident detections (>= 0.5) on the
-original are the reference (`label_source: "detector"`). The weather target text follows the
+are pinned but not checked). The weather target text follows the
 sliders (`verify.target_text`, e.g. "a photo of a street at night in heavy rain"); a clear-day
 request has nothing to check, so it ends in review. The Modal image includes the check
 (`requirements-verify.txt`); the YOLO weights are kept on the Volume (`VERIFY_DETECTOR`).

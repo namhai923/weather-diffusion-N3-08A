@@ -9,7 +9,7 @@ verification) live on a Modal Volume, so only the first container ever downloads
 
 Setup and deploy (from the backend/ folder), see docs/DEVELOPMENT.md:
     pip install modal && modal setup
-    modal secret create weather-diffusion ALLOWED_ORIGINS=https://<frontend>.vercel.app
+    modal secret create weather-diffusion-personal 'ALLOWED_ORIGINS=https://weather-diffusion-personal.vercel.app'
     modal serve modal_app.py      # temporary URL, reloads on file changes
     modal deploy modal_app.py     # permanent URL
 """
@@ -22,6 +22,7 @@ GPU = "T4"  # 16 GB: runs the 1024x576 work size. "L4" / "A10G" are faster and c
 MAX_CONTAINERS = 2
 SCALEDOWN_S = 300  # idle seconds before a container stops (the next request cold-starts)
 CACHE = "/cache"
+APP_NAME = "weather-diffusion-personal"
 
 HERE = Path(__file__).parent
 
@@ -60,15 +61,15 @@ image = (
     .add_local_python_source("weather_gen", "verify", "app")
 )
 
-cache = modal.Volume.from_name("weather-diffusion-cache", create_if_missing=True)
-app = modal.App("weather-diffusion")
+cache = modal.Volume.from_name(f"{APP_NAME}-cache", create_if_missing=True)
+app = modal.App(APP_NAME)
 
 
 @app.cls(
     image=image,
     gpu=GPU,
     volumes={CACHE: cache},
-    secrets=[modal.Secret.from_name("weather-diffusion")],  # ALLOWED_ORIGINS
+    secrets=[modal.Secret.from_name(APP_NAME)],  # ALLOWED_ORIGINS
     max_containers=MAX_CONTAINERS,
     scaledown_window=SCALEDOWN_S,
     timeout=600,
@@ -76,7 +77,7 @@ app = modal.App("weather-diffusion")
 class WeatherAPI:
     @modal.enter()
     def load_models(self):
-        """Load every model once per container, before the first request."""
+        """Load the generator once per container. Verification loads on demand."""
         import os
 
         # yes/no only, never the value: without a token Hugging Face downloads are rate-limited
@@ -89,12 +90,6 @@ class WeatherAPI:
         # the bundle app.main uses; a missing SegFormer is printed, not raised (meta reports it)
         wg.shared_models().preload(device="cuda")
 
-        from verify import VerifierUnavailable, shared_verifier
-
-        try:  # the label and weather check; without it responses say why (verification_error)
-            shared_verifier().preload()
-        except VerifierUnavailable as e:
-            print(f"[modal_app] verification unavailable: {e}")
         cache.commit()  # keep downloaded weights for the next container
 
     @modal.asgi_app()

@@ -107,6 +107,7 @@ export function parseBoxes(text: string): (Box | LabeledBox)[] {
 
 export type GenerateOptions = {
   useDiffusion?: boolean // false: CPU physics-only preview
+  verify?: boolean // request a check of the submitted labels
   boxes?: (Box | LabeledBox)[] // label boxes to pin during diffusion (and check, with a category)
   baseUrl?: string // defaults to VITE_API_URL
 }
@@ -114,12 +115,13 @@ export type GenerateOptions = {
 export async function generate(
   image: File,
   weather: Weather,
-  { useDiffusion = false, boxes = [], baseUrl = API_URL }: GenerateOptions = {},
+  { useDiffusion = false, verify = false, boxes = [], baseUrl = API_URL }: GenerateOptions = {},
 ): Promise<GenerateResult> {
   const form = new FormData()
   form.append('image', image)
   for (const [k, v] of Object.entries(weather)) form.append(k, String(v))
   form.append('use_diffusion', String(useDiffusion))
+  form.append('verify', String(verify))
   if (boxes.length > 0) form.append('boxes', JSON.stringify(boxes))
 
   const res = await fetch(`${baseUrl}/api/generate`, { method: 'POST', body: form })

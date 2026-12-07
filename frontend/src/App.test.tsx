@@ -1,10 +1,24 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { parseBoxes } from './api'
 
 afterEach(() => vi.restoreAllMocks())
+
+const carLabel = '[{"box":[10,20,30,40],"category":"car"}]'
+
+async function pasteCarLabel() {
+  await userEvent.click(screen.getByLabelText('Boxes'))
+  await userEvent.paste(carLabel)
+}
+
+function loadImage(alt: string) {
+  const image = screen.getByAltText(alt)
+  Object.defineProperties(image, { naturalWidth: { value: 320 }, naturalHeight: { value: 180 } })
+  fireEvent.load(image)
+  return image.closest('figure')
+}
 
 describe('App', () => {
   it('disables Generate until an image is chosen', () => {
@@ -28,6 +42,42 @@ describe('App', () => {
     const body = fetchMock.mock.calls[0][1]?.body as FormData
     expect(body.get('sun_altitude_angle')).toBe('45')
     expect(body.get('use_diffusion')).toBe('false')
+    expect(body.get('verify')).toBe('false')
+    expect(body.has('boxes')).toBe(false)
+    expect(loadImage('generated')?.querySelector('svg')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Download labels' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Verification' })).not.toBeInTheDocument()
+  })
+
+  it('shows the original labels on both images and exports the supplied JSON', async () => {
+    URL.createObjectURL = vi.fn((file: Blob) => `blob:${(file as File).name}`)
+    URL.revokeObjectURL = vi.fn()
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ image: 'AAAA', meta: {} }), { status: 200 }),
+    )
+    render(<App />)
+    await userEvent.upload(screen.getByLabelText('Image'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
+    await pasteCarLabel()
+    expect(loadImage('original')?.querySelector('text')).toHaveTextContent('car')
+    await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    await screen.findByAltText('generated')
+
+    const rectangle = loadImage('generated')?.querySelector('rect')
+    expect(rectangle).toHaveAttribute('x', '10')
+    expect(rectangle).toHaveAttribute('y', '20')
+    expect(rectangle).toHaveAttribute('width', '20')
+    expect(rectangle).toHaveAttribute('height', '20')
+    const request = fetchMock.mock.calls[0][1]?.body as FormData
+    expect(request.get('boxes')).toBe(carLabel)
+    expect(request.get('verify')).toBe('false')
+    expect(screen.getByRole('link', { name: 'Download image' })).toHaveAttribute('download', 'a-weather.jpg')
+    const download = screen.getByRole('link', { name: 'Download labels' })
+    expect(download).toHaveAttribute('download', 'a-weather.boxes.json')
+    expect(download).toHaveAttribute('href', `data:application/json;charset=utf-8,${encodeURIComponent(carLabel)}`)
+
+    await userEvent.upload(screen.getByLabelText('Image'), new File(['y'], 'b.jpg', { type: 'image/jpeg' }))
+    expect(screen.getByLabelText('Boxes')).toHaveValue('')
+    expect(screen.queryByAltText('generated')).not.toBeInTheDocument()
   })
 
   it('sends label boxes as JSON and rejects malformed ones', async () => {
@@ -69,25 +119,30 @@ describe('App', () => {
       kept: 1,
       kept_rate: 0.5,
       large_lost: 1,
-      invented: 0,
+      invented: 1,
       layout_ssim: 0.8,
       weather_agreement: 0.9,
       weather_ok: true,
       target_text: 'a photo of a street at night',
       objects: [],
-      invented_objects: [],
+      invented_objects: [{ box: [60, 60, 80, 80], label: 'bus', score: 0.95 }],
     }
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ image: 'AAAA', meta: {}, verification }), { status: 200 }),
     )
     render(<App />)
     await userEvent.upload(screen.getByLabelText('Image'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
+    await pasteCarLabel()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Check supplied labels with YOLO' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     const panel = await screen.findByRole('region', { name: 'Verification' })
     expect(panel).toHaveTextContent('Rejected')
     expect(panel).toHaveTextContent('1 of 2 labeled objects kept')
     expect(panel).toHaveTextContent('large car lost (box 0)')
-    expect(screen.getByAltText('generated')).toBeInTheDocument() // image shown anyway
+    expect(panel).toHaveTextContent('YOLO flagged 1 additional detection')
+    expect(loadImage('generated')?.querySelectorAll('rect')).toHaveLength(1)
+    const request = fetchMock.mock.calls[0][1]?.body as FormData
+    expect(request.get('verify')).toBe('true')
   })
 
   it('says why there is no verification', async () => {
@@ -106,6 +161,8 @@ describe('App', () => {
     )
     render(<App />)
     await userEvent.upload(screen.getByLabelText('Image'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
+    await pasteCarLabel()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Check supplied labels with YOLO' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     const panel = await screen.findByRole('region', { name: 'Verification' })
     expect(panel).toHaveTextContent('Not checked: check unavailable')
