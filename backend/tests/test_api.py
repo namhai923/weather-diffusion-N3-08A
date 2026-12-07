@@ -47,7 +47,7 @@ class TunnelSegmentation(wg.NoSegmentation):
     """Segmentation stand-in that classifies every image as a road tunnel."""
 
     def segment(self, img, *, daylight_source=False):
-        return {**super().segment(img, daylight_source=daylight_source), "scene": "tunnel"}
+        return replace(super().segment(img, daylight_source=daylight_source), scene="tunnel")
 
 
 @pytest.fixture
@@ -134,7 +134,7 @@ def test_rain_prior_leaves_boxes_untouched_by_reflections():
     px[: h // 2] = (120, 160, 220)
     road = np.zeros((h, w), np.uint8)
     road[h // 2 :] = 1
-    seg = {"road_mask": road, "fg_object_mask": np.zeros((h, w), np.uint8)}
+    seg = replace(wg.SceneSegmentation.unavailable((w, h), "test"), road_mask=road)
     out, wet_road = _rain_prior(px, wg.Weather(precipitation=70), seg, [(120, 70, 160, 110)])
     assert wet_road
     box = out[75:105, 125:155]
@@ -202,7 +202,8 @@ def test_segmentation_failure_is_not_retried():
     assert len(calls) == 1
     # segment() still answers, with empty masks and the reason
     scene = seg.segment(Image.new("RGB", (32, 18)))
-    assert scene["available"] is False and "network unreachable" in scene["error"]
+    assert not scene.available and "network unreachable" in scene.error
+    assert scene.road_mask.shape == (18, 32) and scene.vehicle_mask is None and scene.scene is None
 
 
 def test_preview_falls_back_to_ramp_when_depth_model_is_offline(offline):

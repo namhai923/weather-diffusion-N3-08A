@@ -14,6 +14,7 @@ from .boxes import box_slices
 from .imaging import LUMA_WEIGHTS, adjust_exposure
 from .models import Models, shared_models
 from .plan import EditPlan
+from .segmentation import SceneSegmentation
 from .sky import sky_mask
 from .weather import Weather
 
@@ -21,12 +22,40 @@ from .weather import Weather
 @dataclass
 class SceneMasks:
     """Per-image maps from precondition_scene(), shared by the control maps, diffusion and the
-    detail restore. clean_source: the source after night lamp removal (or the source itself)."""
+    detail restore. clean_source: the source after night lamp removal (or the source itself).
+    segmentation: None when no scene prior ran (generate(..., precondition=False))."""
 
     clean_source: Optional[Image.Image] = None
     halo_mask: Optional[np.ndarray] = None
     sky_alpha: Optional[np.ndarray] = None
-    seg_info: Optional[dict] = None
+    segmentation: Optional[SceneSegmentation] = None
+
+
+
+@dataclass(frozen=True)
+class PreconditionInfo:
+    """What the scene priors did (reported in generate()'s meta, in this order)."""
+
+    target_timeofday: str
+    source_timeofday: Optional[str]
+    exposure_ev: float  # exposure change applied; 0 on paths relit by their own model
+    sky_status: str  # "not_applicable", "no_sky", "applied" or "weather_overcast_applied"
+    sky_coverage_percent: float
+    relighting: str  # "exposure", "retinex_daylight", "physics_night_headlight_taillight", "dusk_twilight_grade"
+    shadow_cleanup: bool
+    wet_darkening: bool  # preview only: diffusion paints wet roads itself
+    rain_prior: str  # "off", "grade" or "grade+wet_road"
+
+
+@dataclass(frozen=True)
+class Precondition:
+    """Result of precondition_scene(): the image diffusion starts from, what was done, the
+    masks later steps share, and the plan with the scene class segmentation found."""
+
+    image: Image.Image
+    info: PreconditionInfo
+    masks: SceneMasks
+    plan: EditPlan
 
 
 def suppress_night_point_lamps(
@@ -120,7 +149,7 @@ def _retinex_night_to_day_tone(
 def _physics_day_to_night_relight(
     source_pixels: np.ndarray,
     disparity: Optional[np.ndarray],
-    seg_info: dict,
+    seg: SceneSegmentation,
     sky_alpha: np.ndarray,
     *,
     cloud: float = 0.0,
@@ -147,8 +176,8 @@ def _physics_day_to_night_relight(
     yy = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
     xx = np.linspace(-1.0, 1.0, w, dtype=np.float32)[None, :]
 
-    road_prob = cv2.GaussianBlur(seg_info["road_mask"].astype(np.float32), (0, 0), 15.0)
-    fg_prob = cv2.GaussianBlur(seg_info["fg_object_mask"].astype(np.float32), (0, 0), 7.0)
+    road_prob = cv2.GaussianBlur(seg.road_mask.astype(np.float32), (0, 0), 15.0)
+    fg_prob = cv2.GaussianBlur(seg.fg_object_mask.astype(np.float32), (0, 0), 7.0)
     near_w = np.clip(disp, 0.0, 1.0) ** 0.75
 
     L_norm = np.clip(L_orig / 255.0, 0.0, 1.0)
@@ -186,7 +215,7 @@ def _physics_day_to_night_relight(
     out = cv2.cvtColor(lab_night.astype(np.uint8), cv2.COLOR_LAB2RGB).astype(np.float32) / 255.0
 
     # Subtle warm streetlamp bulbs on detected highway light poles (ADE20K class 87)
-    sl_mask = seg_info.get("streetlight_mask")
+    sl_mask = seg.streetlight_mask
     if sl_mask is not None and sl_mask.any():
         n_s, _, s_stats, _ = cv2.connectedComponentsWithStats(sl_mask)
         lamp_emit = np.zeros((h, w), dtype=np.float32)
@@ -210,7 +239,7 @@ def _physics_day_to_night_relight(
 
     # Surgical compact red taillight glow on visible vehicles
     veh_mask = np.zeros((h, w), dtype=np.uint8)
-    semantic_vehicles = seg_info.get("vehicle_mask")
+    semantic_vehicles = seg.vehicle_mask
     if semantic_vehicles is not None:
         veh_mask = semantic_vehicles.copy()
         veh_mask[: int(h * 0.38)] = 0
@@ -324,7 +353,7 @@ def _winter_prior(
     pixels: np.ndarray,
     w: Weather,
     disparity: Optional[np.ndarray],
-    seg_info: dict,
+    seg: SceneSegmentation,
     sky_alpha: np.ndarray,
     protected_boxes,
 ) -> np.ndarray:
@@ -334,13 +363,13 @@ def _winter_prior(
     rows = np.linspace(0, 1, h, dtype=np.float32)[:, None]
     distance = 1.0 - disparity if disparity is not None else np.broadcast_to(1.0 - rows, (h, width))
 
-    surface = seg_info.get("snow_surface_mask")
+    surface = seg.snow_surface_mask
     if surface is None:
         # Only approximate exposed ground where its color indicates vegetation or soil.
         red, green, blue = np.moveaxis(pixels, -1, 0)
         surface = (rows > 0.48) & (green > blue + 9) & (red > blue)
 
-    protected = (seg_info["fg_object_mask"] > 0) | (seg_info["road_mask"] > 0)
+    protected = (seg.fg_object_mask > 0) | (seg.road_mask > 0)
     for box in protected_boxes or ():
         region = box_slices(box, protected.shape)
         if region:
@@ -358,7 +387,7 @@ def _winter_prior(
     snow_color = np.float32([78, 86, 101] if night else [226, 232, 239])
     airlight = np.float32([42, 49, 61] if night else [208, 216, 226])
     grade = 1.0 + amount * np.float32([-0.06, -0.03, 0.05])
-    foreground = seg_info["fg_object_mask"] > 0
+    foreground = seg.fg_object_mask > 0
     out = pixels * (1.0 + (grade - 1.0) * (1.0 - 0.8 * foreground[..., None]))
     out = out * (1.0 - alpha) + snow_color * alpha
     mist = (1.0 - np.exp(-0.65 * amount**2 * np.clip(distance, 0.0, 1.0))) * (1.0 - 0.75 * foreground)
@@ -410,7 +439,7 @@ def _dusk_relight(
 def _rain_prior(
     pixels: np.ndarray,
     w: Weather,
-    seg_info: dict,
+    seg: SceneSegmentation,
     protected_boxes=(),
 ) -> tuple[np.ndarray, bool]:
     """Rain grade before diffusion.
@@ -432,10 +461,10 @@ def _rain_prior(
     x = x * (1.0 - 0.15 * amount)
     x = x * (1.0 + amount * (np.float32([0.96, 0.99, 1.04]) - 1.0))
 
-    road = seg_info.get("road_mask") if seg_info else None
+    road = seg.road_mask if seg is not None else None
     if road is None or road.shape != (h, w_px) or float(road.mean()) < 0.02:
         return np.clip(x, 0.0, 255.0), False
-    keep_off = seg_info.get("fg_object_mask", np.zeros((h, w_px), np.uint8)).astype(np.uint8).copy()
+    keep_off = seg.fg_object_mask.astype(np.uint8).copy()
     for box in protected_boxes or ():
         region = box_slices(box, keep_off.shape, pad=4)
         if region:
@@ -471,9 +500,8 @@ def precondition_scene(
     sky_region=None,
     disparity: Optional[np.ndarray] = None,
     for_diffusion: bool = True,
-    return_masks: bool = False,
     models: Optional[Models] = None,
-):
+) -> "Precondition":
     """Physics start for the plan's target condition (relight, sky, winter, rain), before diffusion.
     plan: EditPlan.for_image(w, img). models: segmentation comes from models.segmentation
     (default shared_models())."""
@@ -494,14 +522,14 @@ def precondition_scene(
         working_img, halo_mask = suppress_night_point_lamps(
             raw_rgb_img,
             disparity=disparity,
-            fg_object_mask=init_seg["fg_object_mask"],
+            fg_object_mask=init_seg.fg_object_mask,
             protected_boxes=protected_boxes,
         )
         # Re-run SegFormer on lamp-free image so rows of overhead lamps don't read as roof arches.
-        seg_info = segmenter.segment(working_img, daylight_source=False)
+        seg = segmenter.segment(working_img, daylight_source=False)
     else:
-        seg_info = segmenter.segment(raw_rgb_img, daylight_source=(plan.source_time == "daytime"))
-    plan = plan.with_scene(seg_info.get("scene"))
+        seg = segmenter.segment(raw_rgb_img, daylight_source=(plan.source_time == "daytime"))
+    plan = plan.with_scene(seg.scene)
 
     cloud = float(np.clip(w.cloudiness, 0, 100) / 100.0)
     sky_status = "not_applicable"
@@ -515,7 +543,7 @@ def precondition_scene(
             region=sky_region,
             daylight_source=(plan.source_time == "daytime"),
             disparity=disparity,
-            seg_info=seg_info,
+            seg=seg,
         )
 
     relighting = "exposure"
@@ -527,7 +555,7 @@ def precondition_scene(
         pixels = _physics_day_to_night_relight(
             source_pixels,
             disparity,
-            seg_info,
+            seg,
             sky_alpha,
             cloud=cloud,
             protected_boxes=protected_boxes,
@@ -565,11 +593,11 @@ def precondition_scene(
         sky_status = "weather_overcast_applied"
 
     if plan.snow_cover:
-        pixels = _winter_prior(pixels, w, disparity, seg_info, sky_alpha, protected_boxes)
+        pixels = _winter_prior(pixels, w, disparity, seg, sky_alpha, protected_boxes)
 
     rain_prior = "off"
     if for_diffusion and plan.rain_prior:
-        pixels, wet_road = _rain_prior(pixels, w, seg_info, protected_boxes)
+        pixels, wet_road = _rain_prior(pixels, w, seg, protected_boxes)
         rain_prior = "grade+wet_road" if wet_road else "grade"
 
     rows = np.linspace(0, 1, img.height, dtype=np.float32)[:, None]
@@ -579,18 +607,20 @@ def precondition_scene(
         foreground = np.clip((rows - 0.45) / 0.55, 0, 1)
         pixels *= (1.0 - 0.22 * wetness * foreground)[..., None]
 
-    out_img = Image.fromarray(np.clip(np.rint(pixels), 0, 255).astype(np.uint8))
-    info = {
-        "target_timeofday": target_time,
-        "source_timeofday": plan.source_time,
-        "exposure_ev": exposure_ev,
-        "sky_status": sky_status,
-        "sky_coverage_percent": sky_coverage,
-        "relighting": relighting,
-        "shadow_cleanup": night_to_day,
-        "wet_darkening": wet_darkening,
-        "rain_prior": rain_prior,  # "off", "grade" or "grade+wet_road"
-    }
-    if not return_masks:
-        return out_img, info
-    return out_img, info, SceneMasks(working_img, halo_mask, sky_alpha, seg_info)
+    info = PreconditionInfo(
+        target_timeofday=target_time,
+        source_timeofday=plan.source_time,
+        exposure_ev=exposure_ev,
+        sky_status=sky_status,
+        sky_coverage_percent=sky_coverage,
+        relighting=relighting,
+        shadow_cleanup=night_to_day,
+        wet_darkening=wet_darkening,
+        rain_prior=rain_prior,
+    )
+    return Precondition(
+        image=Image.fromarray(np.clip(np.rint(pixels), 0, 255).astype(np.uint8)),
+        info=info,
+        masks=SceneMasks(working_img, halo_mask, sky_alpha, seg),
+        plan=plan,
+    )

@@ -15,7 +15,7 @@ from PIL import Image
 from .controlnet import ControlNetPipeline, LoadedPipeline
 from .depth import DepthAnything, RampDepth
 from .device import detect_device
-from .segmentation import SEG_LOAD_ERRORS, NoSegmentation, SegFormer
+from .segmentation import SEG_LOAD_ERRORS, NoSegmentation, SceneSegmentation, SegFormer
 
 
 class DepthAdapter(Protocol):
@@ -33,7 +33,7 @@ class SegmentationAdapter(Protocol):
 
     def load(self): ...
 
-    def segment(self, img: Image.Image, *, daylight_source: bool = False) -> dict: ...
+    def segment(self, img: Image.Image, *, daylight_source: bool = False) -> SceneSegmentation: ...
 
 
 class DiffusionAdapter(Protocol):

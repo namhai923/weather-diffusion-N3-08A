@@ -38,8 +38,8 @@ from .physics import PhysicsScales, apply_fog, apply_rain, apply_snow, apply_sun
 from .pipeline import generate, strength_sweep
 from .plan import EditPath, EditPlan
 from .prompt import build_prompt
-from .scene import SceneMasks, precondition_scene
-from .segmentation import NoSegmentation, SegFormer, SegModelUnavailable
+from .scene import Precondition, PreconditionInfo, SceneMasks, precondition_scene
+from .segmentation import NoSegmentation, SceneSegmentation, SegFormer, SegModelUnavailable
 from .weather import (
     TARGET_ALTITUDES,
     TIME_LABELS,
@@ -58,8 +58,11 @@ __all__ = [
     "Models",
     "NoSegmentation",
     "PhysicsScales",
+    "Precondition",
+    "PreconditionInfo",
     "RampDepth",
     "SceneMasks",
+    "SceneSegmentation",
     "SegFormer",
     "SegModelUnavailable",
     "TARGET_ALTITUDES",
