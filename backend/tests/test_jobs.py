@@ -187,6 +187,18 @@ def test_progress_reports_reach_only_the_listening_thread():
     assert seen == [] and not progress.active()
 
 
+def test_a_diffusion_step_reports_its_own_step_number():
+    # runs without torch: step 2 of 30 makes no latent preview
+    from types import SimpleNamespace
+
+    from weather_gen.diffusion import _progress_callback
+
+    seen = []
+    with progress.reporting(lambda step, data: seen.append((step, data))):
+        _progress_callback()(SimpleNamespace(_num_timesteps=30), 1, 0, {"latents": None})
+    assert seen == [("diffusion", {"step": 2, "steps": 30})]
+
+
 def test_diffusion_steps_are_reported_after_box_pinning():
     torch = pytest.importorskip("torch")  # GPU hosts only; CI has no torch
     from types import SimpleNamespace

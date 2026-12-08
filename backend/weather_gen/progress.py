@@ -47,7 +47,8 @@ def active() -> bool:
     return _listener.get() is not None
 
 
-def report(step: str, **data: Any) -> None:
+def report(step: str, /, **data: Any) -> None:
+    # step is positional-only: the diffusion step reports its own step=N in data
     listener = _listener.get()
     if listener is not None:
         listener(step, data)
