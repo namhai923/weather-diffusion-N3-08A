@@ -1,0 +1,420 @@
+/* Single photo: the photo card, the result card and the step view ("How it was made"). */
+.corner-arrow {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  color: #5b5b66;
+  border-radius: 50%;
+}
+
+.compare figure {
+  margin: 0;
+}
+
+.compare figcaption {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.meta summary {
+  cursor: pointer;
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+.meta pre {
+  max-width: min(480px, 80vw);
+  max-height: 320px;
+  overflow: auto;
+  font-size: 12px;
+  background: #f7f7f8;
+  border-radius: 12px;
+  padding: 10px;
+}
+
+/* the uploaded photo's detected look, under the result */
+.source-note {
+  position: relative;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.source-note b {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.source-note.warn {
+  color: var(--review);
+}
+
+/* Processing view: one card per pipeline step */
+.processing {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.step-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-areas:
+    'depth scene controls'
+    'diffusion diffusion prompt'
+    'diffusion diffusion physics'
+    'diffusion diffusion check';
+  /* cards in one row share its height, so the row below starts on one line */
+  align-items: stretch;
+  gap: 14px;
+}
+
+.step-grid.with-input {
+  grid-template-areas:
+    'input depth scene'
+    'diffusion diffusion controls'
+    'diffusion diffusion prompt'
+    'diffusion diffusion physics'
+    'check check check';
+}
+
+.area-input {
+  grid-area: input;
+}
+
+.area-depth {
+  grid-area: depth;
+}
+
+.area-scene {
+  grid-area: scene;
+}
+
+.area-controls {
+  grid-area: controls;
+}
+
+.area-prompt {
+  grid-area: prompt;
+}
+
+.area-diffusion {
+  grid-area: diffusion;
+}
+
+.area-physics {
+  grid-area: physics;
+}
+
+.area-check {
+  grid-area: check;
+}
+
+.step-number {
+  margin-right: -4px;
+}
+
+/* the weather spinner, small, in the output area of the running step */
+.step-img.step-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--cream-soft);
+  color: var(--ink);
+  border: 1.5px dashed var(--orange);
+  box-sizing: border-box;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  padding: 6px;
+}
+
+.step-img.step-loading.short {
+  text-align: left;
+  aspect-ratio: auto;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+}
+
+.progress-card .step-loading {
+  margin-top: 14px;
+}
+
+/* the finished steps under the result */
+.how-made > summary {
+  width: fit-content;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.how-made > summary span {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.how-made[open] > summary {
+  margin-bottom: 14px;
+}
+
+.segment-keys {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.segment-keys li::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 3px;
+  vertical-align: -1px;
+  border: 1px solid rgba(0, 0, 0, 0.3);
+}
+
+.seg-sky::before {
+  background: #60a5fa;
+}
+
+.seg-road::before {
+  background: #a78bfa;
+}
+
+.seg-ground::before {
+  background: #86efac;
+}
+
+.seg-vehicle::before {
+  background: #fb923c;
+}
+
+.seg-light::before {
+  background: #facc15;
+}
+
+.diffusion-card .step-img {
+  order: -1;
+}
+
+.skipped-card {
+  align-self: stretch;
+}
+
+.step-card {
+  border: var(--outline);
+  border-radius: 22px;
+  box-shadow: var(--card-shadow);
+  background: var(--surface);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.step-card.running {
+  border: 2px solid var(--orange);
+  background: var(--cream-soft);
+}
+
+.step-card.waiting,
+.step-card.skipped {
+  border: 1.5px dashed #8a8a94;
+  box-shadow: none;
+  color: var(--muted);
+}
+
+.step-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.step-dot {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1.5px solid #8a8a94;
+  box-sizing: border-box;
+}
+
+.done .step-dot {
+  background: var(--pass);
+  border: 0;
+}
+
+.running .step-dot {
+  background: var(--orange);
+  border: 0;
+  color: #fff;
+}
+
+.step-note {
+  margin-top: auto; /* the note sits at the bottom of a stretched card */
+  font-size: 13px;
+  color: #3a3a44;
+}
+
+.step-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #111;
+}
+
+.step-img.blurry {
+  filter: blur(1.5px);
+}
+
+.empty-img {
+  background: #f2f2f4;
+}
+
+.empty-img.short {
+  aspect-ratio: 16 / 6;
+}
+
+.chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chips li {
+  background: var(--tile-rain);
+  border-radius: 99px;
+  padding: 3px 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.chips li.dropped {
+  background: #f2f2f4;
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.mono {
+  font: 12px/1.4 ui-monospace, Consolas, monospace;
+  background: #f7f7f8;
+  border-radius: 10px;
+  padding: 8px;
+}
+
+.big {
+  font-size: 34px;
+  font-weight: 700;
+}
+
+.big span {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+/* Single: the photo card (photo + labels, files can be dropped on it) and the result card */
+.single-import,
+.result-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.single-import .card-head,
+.result-card .card-head {
+  margin: 0;
+}
+
+.result-card .card-head {
+  margin-right: 44px;
+}
+
+.single-import .before:has(.photo-frame) {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.single-import .photo-frame img {
+  width: auto;
+  max-width: 100%;
+  max-height: 42svh;
+}
+
+.result-card {
+  scroll-margin-top: 16px;
+}
+
+/* Before: the photo with a "Change photo" button */
+.photo-frame {
+  position: relative;
+}
+
+.change-photo {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  border: var(--outline);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.before:has(input:focus-visible) .change-photo,
+.before:has(input:focus-visible) .empty.pick {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.file-name {
+  font-weight: 400;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1101px) and (max-height: 920px) {
+  .single-import .photo-frame img {
+    max-height: 33svh;
+  }
+}
+
+@media (max-width: 760px) {
+  .step-grid {
+    grid-template-columns: 1fr;
+    grid-template-areas: none;
+  }
+  .step-grid > .step-card {
+    grid-area: auto;
+  }
+}
