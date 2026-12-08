@@ -8,6 +8,10 @@
     python -m verify run --images DIR --labels FILE   (the same from the command line)
     Verifier(detector, judge).check(original, generated, weather, labels)
         -> one API request's check as a dict (decision, reasons, per-object boxes)
+    describe_source(img, judge) / Verifier.describe_source(img)
+        -> SourceLook: the uploaded photo's time of day and weather (CLIP zero-shot)
+    python -m verify source --images DIR --labels FILE
+        -> accuracy of describe_source against BDD's weather / timeofday attributes
 
 Detector: Ultralytics YOLO (YoloDetector). Weather check: OpenCLIP (OpenClipJudge). Both load
 on first use (requirements-verify.txt); tests pass fakes with the same methods.
@@ -20,6 +24,7 @@ from .conditions import CONDITION_TAGS, Condition, condition, target_text
 from .labels import GTBox, LabeledImage, load_labels
 from .matching import BDD_TO_COCO, iou_matrix, match, size_bucket
 from .service import Verifier, VerifierUnavailable, shared_verifier
+from .source import SourceLook, describe_source
 
 __all__ = [
     "BASELINE_TEXT",
@@ -33,6 +38,7 @@ __all__ = [
     "ObjectResult",
     "OpenClipJudge",
     "Rules",
+    "SourceLook",
     "Verification",
     "Verifier",
     "VerifierUnavailable",
@@ -40,6 +46,7 @@ __all__ = [
     "YoloDetector",
     "condition",
     "decide",
+    "describe_source",
     "iou_matrix",
     "load_labels",
     "match",

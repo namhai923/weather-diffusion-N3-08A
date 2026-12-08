@@ -1,10 +1,13 @@
 """python -m verify run --images DIR --labels FILE [options]
+python -m verify source --images DIR --labels FILE [options]
 
-Generates every condition for the clear-day labeled images in DIR and checks that their
+run: generates every condition for the clear-day labeled images in DIR and checks that their
 ground-truth boxes survive. Writes images, meta, CSVs and a summary to --out.
+source: measures how well the photo description (time of day, weather) matches BDD's labels.
 """
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -13,6 +16,7 @@ from .batch import run_batch
 from .check import Rules
 from .conditions import CONDITION_TAGS, condition
 from .labels import load_labels
+from .source import evaluate
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -49,11 +53,47 @@ def _parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--pass-kept", type=float, default=Rules.pass_kept)
     run.add_argument("--reject-kept", type=float, default=Rules.reject_kept)
+
+    src = sub.add_parser("source", help="accuracy of the photo description vs BDD attributes")
+    src.add_argument("--images", type=Path, required=True, help="folder with the images")
+    src.add_argument("--labels", type=Path, required=True, help="BDD100K label JSON (2018/2020)")
+    src.add_argument("--limit", type=int, default=None, help="at most this many images")
+    src.add_argument(
+        "--out", type=Path, default=Path("verify_out/source.csv"), help="per-image CSV"
+    )
+    src.add_argument(
+        "--clip", default="ViT-B-32/laion2b_s34b_b79k", help="OpenCLIP model/pretrained"
+    )
+    src.add_argument("--device", default=None, help="CLIP device, e.g. cuda (default: auto)")
     return p
+
+
+def _clip(spec: str, device=None):
+    model, _, pretrained = spec.partition("/")
+    return OpenClipJudge(model, pretrained or "laion2b_s34b_b79k", device=device)
+
+
+def _source(args) -> int:
+    labeled = [li for li in load_labels(args.labels) if (args.images / li.name).is_file()]
+    if args.limit is not None:
+        labeled = labeled[: args.limit]
+    if not labeled:
+        print(f"no labeled images from {args.labels} found in {args.images}", file=sys.stderr)
+        return 1
+    print(f"{len(labeled)} images -> {args.out}")
+    result = evaluate(
+        ((args.images / li.name, li.weather, li.timeofday) for li in labeled),
+        _clip(args.clip, args.device),
+        args.out,
+    )
+    print(json.dumps(result, indent=2))
+    return 0
 
 
 def main(argv=None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "source":
+        return _source(args)
     tags = [t.strip() for t in args.conditions.split(",") if t.strip()]
     conditions = [condition(t, seed=args.seed) for t in tags]
 
@@ -68,8 +108,7 @@ def main(argv=None) -> int:
 
     judge = None
     if args.clip.lower() != "none":
-        model, _, pretrained = args.clip.partition("/")
-        judge = OpenClipJudge(model, pretrained or "laion2b_s34b_b79k")
+        judge = _clip(args.clip)
     summary = run_batch(
         pairs,
         conditions,

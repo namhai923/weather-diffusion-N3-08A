@@ -8,6 +8,7 @@ import numpy as np
 from PIL import Image
 
 from . import physics as physics_settings  # PREVIEW_SUN_SHADING, read at call time
+from . import progress
 from .depth import colorize_depth, ramp_disparity
 from .device import detect_device
 from .diffusion import DiffusionRun, control_maps, diffuse, diffusion_work_size
@@ -24,6 +25,7 @@ from .plan import EditPlan
 from .prompt import build_prompt
 from .restore import restore_visible_object_details
 from .scene import Precondition, SceneMasks, precondition_scene
+from .segmentation import colorize_segmentation
 from .weather import Weather
 
 
@@ -64,6 +66,8 @@ def generate(
 
     depth = _estimate_depth(img, plan, models, resolved_device, use_diffusion)
     distance = 1.0 - depth.disparity
+    if progress.active():
+        progress.report("depth", image=colorize_depth(depth.disparity, img.size))
 
     if use_diffusion and resolved_device == "mps":
         models.depth.release(resolved_device)
@@ -82,6 +86,14 @@ def generate(
         )
         masks, plan = pre.masks, pre.plan  # the plan now knows the scene class
     pre_img = pre.image if pre is not None else None
+    if progress.active():
+        seg = masks.segmentation
+        progress.report(
+            "scene",
+            scene=plan.scene,
+            image=colorize_segmentation(seg, img) if seg is not None else None,
+            error=seg.error if seg is not None else "scene priors are off",
+        )
 
     if use_diffusion:
         diffused_img, run = diffuse(
@@ -114,6 +126,15 @@ def generate(
         # The preview never runs the model: report the prompt it would use, but no strength.
         prompt, negative, _, _ = build_prompt(plan, preconditioned=pre_img is not None)
         run = DiffusionRun.preview(prompt, negative, diffusion_work_size(img.size, resolved_device, False))
+        progress.report(
+            "prompt",
+            prompt=prompt,
+            negative=negative,
+            dropped=[],
+            strength=None,
+            scales=None,
+            work_size=list(run.work_size),
+        )
         c_map, d_map = control_maps(
             img,
             plan,
@@ -122,9 +143,12 @@ def generate(
             masks=masks,
             protected_boxes=protected_boxes,
         )
+        progress.report("controls", canny=c_map, depth=d_map)
         scales = PhysicsScales()  # preview: the plain physics model
 
     final_img, physics_run = _apply_physics(base, plan, distance, scales, preview=not use_diffusion)
+    if progress.active():
+        progress.report("physics", image=final_img)
     meta = build_meta(plan, pre, masks, run, depth, physics_run, device=resolved_device, used_diffusion=use_diffusion)
 
     if not return_intermediates:

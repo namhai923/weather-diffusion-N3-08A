@@ -1,0 +1,46 @@
+/* The labels input (file or pasted JSON), single and batch. */
+.more.compact {
+  margin-top: 10px;
+  padding-top: 8px;
+}
+
+.labels-input {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.labels-input .file-row {
+  margin-top: 0;
+}
+
+.labels-input .placeholder {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.labels-input .more {
+  margin-top: 4px;
+}
+
+.file-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.file-row .secondary {
+  flex: none;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 6px 14px;
+}
+
+.file-row:has(input:focus-visible) .secondary {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}

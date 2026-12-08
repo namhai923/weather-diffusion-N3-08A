@@ -1,0 +1,91 @@
+/* Spinner A: one weather per turn. */
+/* scaled from 148 px; the negative margin gives back the space the scale frees */
+.step-loading .spinner {
+  flex: none;
+  transform: scale(0.42);
+  margin: -43px;
+}
+
+.step-loading.short .spinner {
+  transform: scale(0.3);
+  margin: -52px;
+}
+
+.diffusion-card .step-loading .spinner {
+  transform: scale(0.7);
+  margin: -22px;
+}
+
+/* Spinner A, one weather per turn */
+.spinner {
+  position: relative;
+  width: 148px;
+  height: 148px;
+}
+
+.spinner-ring {
+  position: absolute;
+  inset: 0;
+  animation: spinner-turn 1.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.spinner-track {
+  fill: var(--cream-soft);
+  stroke: var(--track);
+  stroke-width: 10;
+}
+
+.spinner-arc {
+  fill: none;
+  stroke: var(--orange);
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-dasharray: 90 312;
+}
+
+.spinner-bead {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.spinner-icon {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  animation: spinner-swap 8s ease-in-out infinite;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes spinner-swap {
+  0% {
+    opacity: 0;
+    transform: scale(0.55) rotate(-40deg);
+  }
+  5%,
+  17% {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+  22%,
+  100% {
+    opacity: 0;
+    transform: scale(0.55) rotate(40deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner-ring {
+    animation: none;
+  }
+  .spinner-icon {
+    animation-name: spinner-fade;
+  }
+}

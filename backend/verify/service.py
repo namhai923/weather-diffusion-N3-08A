@@ -10,7 +10,7 @@ human reviewer how it looks (pass / review / reject) and why. Reference boxes:
 import os
 import threading
 from dataclasses import asdict, dataclass, field
-from typing import Optional, Sequence
+from typing import Optional, Protocol, Sequence
 
 from PIL import Image
 
@@ -20,6 +20,7 @@ from .adapters import Detector, OpenClipJudge, WeatherJudge, YoloDetector
 from .check import Rules, _checked, verify_pair
 from .conditions import target_text
 from .labels import GTBox
+from .source import SourceLook, describe_source
 
 # errors that mean "the check cannot run here" (packages or weights missing); others propagate
 UNAVAILABLE_ERRORS = (ImportError, OSError)
@@ -27,6 +28,23 @@ UNAVAILABLE_ERRORS = (ImportError, OSError)
 
 class VerifierUnavailable(RuntimeError):
     """The detector or the weather judge could not be loaded (the reason is the message)."""
+
+
+class PhotoChecker(Protocol):
+    """What a generation needs from the check: describe the photo, check the result.
+
+    Verifier is the real one; tests pass small fakes.
+    """
+
+    def describe_source(self, original: Image.Image) -> SourceLook: ...
+
+    def check(
+        self,
+        original: Image.Image,
+        generated: Image.Image,
+        weather: wg.Weather,
+        labels: Sequence[GTBox] = (),
+    ) -> dict: ...
 
 
 @dataclass
@@ -85,6 +103,16 @@ class Verifier:
             gt_noun=noun,
         )
         return {"label_source": source, **asdict(ver)}
+
+    def describe_source(self, original: Image.Image) -> SourceLook:
+        """Time of day and weather of the uploaded photo (CLIP; brightness rule without it)."""
+        try:
+            self.preload()
+        except VerifierUnavailable as e:
+            look = describe_source(original, None)
+            look.error = f"check unavailable: {e}"
+            return look
+        return describe_source(original, self.judge)
 
 
 _shared: Optional[Verifier] = None

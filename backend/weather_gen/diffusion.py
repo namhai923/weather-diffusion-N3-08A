@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from . import progress
 from .boxes import box_slices, box_xyxy
 from .depth import prepare_depth_input
 from .device import compute_work_size, detect_device, make_generator, select_optimal_max_side
@@ -183,6 +184,23 @@ def _pin_callback(pipe, work_init: Image.Image, pin_mask: np.ndarray, seed: int,
     return reset_pinned_latents
 
 
+def _progress_callback(inner=None):
+    """callback_on_step_end that runs inner (box pinning) first, then reports the step and,
+    every few steps, a rough preview of the latents (weather_gen.progress)."""
+
+    def report_step(p, step, timestep, tensors):
+        if inner is not None:
+            tensors = inner(p, step, timestep, tensors)
+        total = int(getattr(p, "_num_timesteps", 0) or 0)
+        data = {"step": step + 1, "steps": total}
+        if step % progress.PREVIEW_EVERY == 0 or step + 1 == total:
+            data["preview"] = progress.latent_preview(tensors["latents"])
+        progress.report("diffusion", **data)
+        return tensors
+
+    return report_step
+
+
 def diffusion_work_size(img_size: tuple[int, int], device: str, lcm: bool) -> tuple[int, int]:
     """Diffusion working resolution: 768 px long side for LCM, else by device memory."""
     max_side = 768 if lcm else select_optimal_max_side(device)
@@ -271,6 +289,7 @@ def diffuse(
         protected_boxes=protected_boxes,
         edge_weight=edge_weight,
     )
+    progress.report("controls", canny=c_map, depth=d_map)
 
     canny_scale = CANNY_WEIGHT * control_scale
     depth_scale = DEPTH_WEIGHT * control_scale
@@ -299,6 +318,16 @@ def diffuse(
         guidance_starts = [0.0, 0.0]
         guidance_ends = [0.92, 0.96]
 
+    progress.report(
+        "prompt",
+        prompt=prompt,
+        negative=negative,
+        dropped=list(dropped_prompt),
+        strength=float(strength),
+        scales=scales,
+        work_size=list(work_size),
+    )
+
     num_steps = steps if steps is not None else (6 if active_lcm else 30)
     effective_steps = max(num_steps, ceil(5.0 / max(strength, 0.1)))
     guidance = 1.8 if active_lcm else 6.5
@@ -324,6 +353,10 @@ def diffuse(
             extra["callback_on_step_end_tensor_inputs"] = ["latents"]
         else:
             box_pin_skipped = "no usable boxes"  # no box had coordinates, or all were too small
+    if progress.active():
+        # chain after the pin callback (if any): report each step with a rough latent preview
+        extra["callback_on_step_end"] = _progress_callback(extra.get("callback_on_step_end"))
+        extra["callback_on_step_end_tensor_inputs"] = ["latents"]
 
     out = pipe(
         prompt=prompt,

@@ -7,13 +7,15 @@ project does and how it was developed, see the [README](../README.md).
 
 | Path | What |
 |---|---|
-| `backend/weather_gen/` | The generator package: `generate(img, Weather(...), protected_boxes=boxes)`. One module per step (`weather`, `plan`, `prompt`, `depth`, `segmentation`, `sky`, `scene`, `diffusion`, `restore`, `physics`, `pipeline`); `models` bundles the depth, segmentation and diffusion models (`Models.offline()` runs without any model) |
-| `backend/app/main.py` | FastAPI service: `GET /api/health`, `POST /api/generate` |
+| `backend/weather_gen/` | The generator package: `generate(img, Weather(...), protected_boxes=boxes)`. One module per step (`weather`, `plan`, `prompt`, `depth`, `segmentation`, `sky`, `scene`, `diffusion`, `restore`, `physics`, `pipeline`); `models` bundles the depth, segmentation and diffusion models (`Models.offline()` runs without any model); `progress` passes step-by-step reports to a listener (`progress.reporting(listener)`) |
+| `backend/app/main.py` | FastAPI service: `GET /api/health`, `POST /api/generate`, `POST /api/jobs`, `GET /api/jobs/{id}` |
+| `backend/app/generation.py` | One checked generation (`generate_and_check`): describe the photo, generate, check; the error policy (only the generation itself can fail a request) |
+| `backend/app/jobs.py` | Generation jobs: one worker thread, progress per step, small pictures of the work, time estimate |
 | `backend/verify/` | Verification pipeline: checks that generated images keep their labels (YOLO detector, OpenCLIP weather check), batch CLI `python -m verify run`, and the per-request check of the API (`verify.service`) |
 | `backend/modal_app.py` | Modal deployment: serves the FastAPI app on a GPU container |
 | `backend/tests/` | API and physics tests (CPU only, depth model stubbed) |
 | `backend/requirements*.txt` | `requirements.txt` (CPU preview), `requirements-gpu.txt` (diffusion), `requirements-verify.txt` (verification: YOLO, OpenCLIP), `requirements-dev.txt` (tests and lint) |
-| `frontend/` | React + Vite + TypeScript web app (sliders, upload, label boxes, before/after, verification decision with its reasons and kept / lost / new boxes drawn on the result) |
+| `frontend/` | WeatherGen, the React + Vite + TypeScript web app: weather and time-of-day chips (shared by single and batch) with fine-tune sliders, photo chosen or dropped on Before, labels from a BDD100K file or pasted boxes, a step-by-step view while a job runs (depth map, Canny edges, prompt, diffusion preview), before/after with the label check (decision, reasons, kept / lost / new boxes); batch mode (`#/batch`): many photos × chosen weathers × times of day, optional BDD100K label file, live pass/review/reject counts, zip export with `results.csv`; review queue (`#/review`): the human's last call per image (keep as is, keep with fixed labels, regenerate, dump), label editor, saved in the browser, zip export with `decisions.csv` |
 | `notebooks/kaggle_verify.ipynb` | Kaggle notebook: runs `python -m verify run` with diffusion on BDD100K val (T4 x2) |
 | `.github/workflows/ci.yml` | CI: frontend lint/typecheck/test/build, backend ruff/pytest |
 | `.github/workflows/deploy-backend.yml` | CD: deploys the backend to Modal on pushes to `main` |
@@ -45,11 +47,46 @@ npm run dev                     # http://localhost:3000
 
 The frontend is deployed on Vercel with `frontend` as the root directory.
 
+### Frontend layout
+
+`frontend/src` is organised by feature. `src/architecture.test.ts` checks the import rules on every test run.
+
+```text
+src/
+├── main.tsx
+├── app/        App shell (react-router HashRouter, route table in routes.ts; batch and review are lazy-loaded on their
+│               first visit, then stay mounted), Sidebar/Topbar (Layout.tsx), App.css, index.css
+├── features/
+│   ├── single/   SingleView, Processing (step view)
+│   ├── batch/    BatchView (screen only); model/ batch.ts (items, CSV, zip), batchRun.ts (Batch run)
+│   └── review/   ReviewView, LabelEditor; model/ review.ts, reviewQueue.ts
+└── shared/
+    ├── api/      client.ts (types, request, ApiError, jobs), run.ts (Generation run)
+    ├── lib/      export.ts, labels.ts, presets.ts, runTiming.ts (no React)
+    └── ui/       building blocks: icons, Spinner, Dialog, FilterGroup, useFileDrop
+        ├── weather/  WeatherSettings (the Weather card)
+        ├── run/      RunCard, useRunTiming
+        └── labels/   LabelsInput, useLabels, LabelCheck (the label check and box overlay)
+```
+
+- `app/` imports `features/` and `shared/`. A feature imports `shared/` only, never another feature or `app/`. `shared/` imports neither.
+- From outside a feature, import only its `index.ts` (public API) or `page.ts` (its lazily loaded page; review has one so the queue provider can load with the shell while the page is split out).
+- Routes (`app/routes.ts`): `#/` single, `#/batch`, `#/batch/:key` (the item dialog), `#/review`, `#/review/:id` (the item shown). Old `#batch` / `#review` links still work; any other address goes to `#/`. Only `app/` uses react-router: features get the open item and a callback as props (`openKey` / `onOpenItem`, `currentId` / `onSelect`) and work without them. Views stay mounted once visited (hidden when not shown), so Single keeps its photo and result and a batch keeps running. Navigation replaces the history entry, as before.
+- No other `index.ts` barrels, and no top-level `utils/`, `hooks/` or `types/` folders.
+- `shared/ui` root holds building blocks with no domain knowledge (Dialog: focus, Escape, backdrop, focus back on close; FilterGroup: pill filters with `aria-pressed`). Domain widgets used by two features go in a sub-folder by subject. Buttons, cards and the switch stay plain markup with shared classes (`primary`, `secondary`, `card`, `switch` in `app/App.css`): a wrapper would only pass a class name on. `shared/lib` imports nothing from `shared/ui` (checked).
+- Single and batch send results to the review queue through the shell: `App.tsx` passes `onSendToReview`, which calls the review feature's `toReviewItem` and the review queue's `add`.
+- Tests sit next to the code they test. Whole-app journeys live in `app/`: `single.journey.test.tsx` and `batch.journey.test.tsx` (through to the review queue); `App.test.tsx` covers the shell (sidebar, routes, the shared run timing). Tests that fake the server use `shared/api/fakeServer.ts` (`json`, `job`, `verification`, `answerJobs`), so a change in the API's shapes is fixed in one place; only tests import it.
+- No server-state cache library: the only server state is a job being polled, and it belongs to the Generation run that started it. Review queue items are client data kept in IndexedDB. See [ADR 1](adr/0001-no-server-state-cache-in-frontend.md).
+- `shared/api/client.ts` stays one module that mirrors `backend/app/main.py`: see [ADR 2](adr/0002-api-client-is-one-module.md).
+- Styles sit next to their owner: `app/App.css` holds the shell and the pieces every feature uses (cards, buttons, chips, the switch, fields) and is imported first, in `main.tsx`; each feature imports its own stylesheet (`features/<f>/<f>.css`, so batch and review CSS load with their lazy chunks) and each shared widget its own (`shared/ui/**/<Widget>.css`). A rule used by two features goes in `app/App.css`.
+
 ## Deploy the backend on Modal
 
 `backend/modal_app.py` serves the same FastAPI app on a Modal GPU container (T4 by default).
-Each container runs one request at a time, loads all models when it starts, and stops after
-5 idle minutes. Model weights are kept on the Modal Volume `weather-diffusion-cache`, so
+One container serves all requests: it loads all models when it starts, runs generations one
+at a time and answers job polls meanwhile (`MAX_INPUTS`), and stops after 5 idle minutes.
+Jobs are kept in the container's memory, so `MAX_CONTAINERS` is 1: a poll must reach the
+container that runs its job. Model weights are kept on the Modal Volume `weather-diffusion-cache`, so
 only the first start downloads them (~6 GB).
 
 ```bash
@@ -71,7 +108,95 @@ Costs and timing:
 - After an idle period the first request waits for a cold start: the container loads
   the models from the Volume (tens of seconds; the very first start also downloads them).
 - `GPU`, `MAX_CONTAINERS` and `SCALEDOWN_S` at the top of `modal_app.py` control speed
-  and cost.
+  and cost. More than one container needs a shared job store first (e.g. a `modal.Dict`).
+
+### Jobs: progress while it runs
+
+The web app starts a job instead of waiting on one long request:
+
+- `POST /api/jobs` takes the same form as `/api/generate`, checks the input (422 / 413 /
+  503 like `/api/generate`) and returns at once (202) with the job.
+- `GET /api/jobs/{id}` returns `status` (queued / running / done / failed),
+  `queue_position`, `elapsed_s`, `eta_s`, `steps` (source, depth, scene, controls,
+  prompt, diffusion, physics, check; each waiting / running / done / skipped), `diffusion`
+  (`step` of `steps`), `artifacts` (`source`: the photo's look, timeofday / weather /
+  method; base64 JPEG thumbnails `depth`, `segmentation` (the
+  photo dimmed, with sky, road, snow ground, cars and street lights painted in; absent
+  when SegFormer is off, `segmentation_error` says why), `canny`, `preview` (a rough decode
+  of the latents every 3 diffusion steps) and `physics` (the picture after the weather
+  layer), the `prompt` with its dropped phrases, strength, ControlNet scales and
+  `work_size`, and the `scene`), and once done `result`: the same body as
+  `/api/generate`. A failed job has `error`.
+
+The Generate page shows the job as the processing view (`features/single/components/Processing.tsx`): one card per
+step, laid out as in the design board (depth / scene / edges on top, the big diffusion
+preview below, prompt / weather / check beside it). Each card shows its step's output as
+soon as it arrives; the running step shows a small weather spinner with what it is doing.
+The view shows from the click: while the job starts or waits in line the spinner sits in the
+progress card. When the result is in, the finished steps stay under it ("How it was made").
+An older server without the job API shows the progress card only and says so.
+
+The server owns the step list (`app/jobs.py` `STEPS`, `SKIPPED_BY_MODE`): ids, labels,
+order and which steps a mode skips come with every job, and the frontend draws a card only
+for the steps it receives. A step is done when the work reports it through
+`weather_gen.progress`: the generator reports depth to physics, `app/generation.py` reports
+`source` and `check`, or reports them with `skipped=True` when they do not run. A new step
+= one entry in `STEPS`, one `progress.report` call, and a card in `StepGrid` if it has
+something to show.
+
+Jobs run one at a time and share the lock of `/api/generate`. Finished jobs are forgotten
+after an hour (at most 100 kept). The time estimate uses the last five runs of the same mode
+(diffusion or preview), and during diffusion the measured time per step. The web app falls
+back to `/api/generate` when the backend has no job API (404).
+
+### Batch mode (frontend)
+
+Batch mode runs in the browser on top of the job API; there is no batch endpoint. It sends
+every photo once, all in one weather (the same Weather card as single mode: weather, time of
+day, Fine-tune), as its own job, at most two at a time (the
+backend still generates one at a time, so the second one waits in its queue). Each job
+returns the image and its label check, exactly like single mode.
+
+- Labels: an optional BDD100K label file (2018 `bdd100k_labels_images_*.json` or 2020
+  `det_*.json`), or the same JSON pasted instead (pasted wins over the file; bad JSON in either shows an error and disables Generate, `frontend/src/shared/lib/labels.ts`). Boxes are matched to photos by file name without the extension and sent as
+  `boxes`; photos without labels are checked against the detections on the original.
+- Photos: added by picking or dropping (appended; photos already in the batch are skipped), removed one by one or all at once.
+- Limits: 200 photos per batch. Photos stay in the browser; nothing is stored on the server.
+- One weather per batch: for another weather, start a new batch. Clear by day shows a warning
+  (it changes nothing).
+- Estimate: photos × the time per image (measured on the last batch in the same
+  mode, else 15 s diffusion / 3 s preview). While it runs, time left uses the real pace.
+- Pause stops new jobs (running ones finish); "Cancel the rest" drops the waiting ones.
+- "Download results (.zip)": `{stem}_{weather}_s{seed}.jpg`, `.json` (meta, the check, the
+  source file) and `results.csv` (one row per image, columns like `python -m verify run`,
+  plus `output`, the generated file's name).
+- Both zips name images the same way (`shared/lib/export.ts` `outputName`) and share the check columns
+  (`CHECK_COLUMNS`: kept ... `label_source`, `source_timeofday`, `source_weather`, `reasons`),
+  so a batch file and its review decision line up.
+
+### Review queue (frontend)
+
+The human makes the last call on every generated image; the check only sorts the queue.
+
+- What lands there: every finished batch image, and single results sent with "Send to
+  review". Images the check passed stay out of the queue unless "+ Passed" is on (or the
+  image was sent or regenerated on purpose). Order: rejects, then reviews, oldest first.
+- Decisions: **Keep as is** (K; counts for the graded labels-kept metric), **Keep with fixed
+  labels** (F; only after a label change), **Regenerate** (R; next seed, original labels;
+  replaces the image and clears the call), **Dump** (D). Arrows move, Space shows the original.
+- Label editor (`features/review/components/LabelEditor.tsx`): select and move or resize a box, draw one (B), delete
+  (Del), change its BDD category, undo (Ctrl+Z), click a dotted "new object" to add it as a
+  label. Boxes equal to a starting label keep the check's colour; changed ones are orange; a
+  lost label moved away stays as a red "lost here" ghost. Images checked against the detector
+  (no labels sent) start from the detections on the original.
+- Storage: IndexedDB in this browser (`features/review/model/review.ts`, database `weathergen`, store `review`;
+  the photo is kept as a Blob), so a reload keeps the work. Nothing goes to the server.
+  "Clear reviewed from this browser" deletes the decided items after a confirmation.
+- "Download decisions (.zip)": `images/{stem}_{weather}_s{seed}.jpg` for kept images,
+  `labels.json` (BDD100K format, `attributes.labels_fixed`) and `decisions.csv` (human
+  decision next to the check's numbers; use it to tune the pass/reject thresholds). The page
+  also shows how often the check agreed with the reviewer on its clear calls (pass = kept as
+  is, reject = not kept as is).
 
 ## Verify generated images
 
@@ -104,6 +229,29 @@ so seconds per image is generation time only. Label files: BDD100K 2018 or 2020 
 `[{"file", "boxes": [[x1, y1, x2, y2], ...], "labels": [...]}]`. BDD traffic signs are not
 a COCO class and are left out of the kept rate.
 
+### Photo description (source look)
+
+Before generating, the API describes the uploaded photo with OpenCLIP zero-shot
+(`verify.source`): time of day (day / dusk / night) and weather (clear / overcast / rainy /
+foggy / snowy). With `source_timeofday=auto` (the web app's default, "Auto-detect" under
+Fine-tune) the detected time of day is what the generator assumes, so a night photo turned
+into clear day takes the night -> day path. Every response carries it as `source`
+(`timeofday`, `weather`, scores, `method`, `not_clear`, `used_timeofday`); the web app shows
+it under the result and warns when the original is rainy, foggy or snowy (the generator
+expects clear photos). Without CLIP the time of day falls back to the brightness rule
+(`method: "brightness"`, weather unknown).
+
+Measure its accuracy against BDD's `weather` / `timeofday` attributes (partly cloudy counts
+as clear, undefined is skipped):
+
+```bash
+python -m verify source --images /path/to/bdd/images/100k/val --labels /path/to/bdd100k_labels_images_val.json --limit 500 --out verify_out/source.csv
+```
+
+It prints the accuracy and the confusion counts per attribute and writes one CSV row per
+image. Checked so far only on 10 clear-day BDD images on CPU (all day + clear, ~0.9 s per
+image on CPU); night, rain and fog accuracy is not measured yet.
+
 On Kaggle, import `notebooks/kaggle_verify.ipynb` (File > Import notebook), set GPU T4 x2
 and Internet on, add the dataset `solesensei/solesensei_bdd100k`, then Save Version > Save &
 Run All. It clones the repo (`BRANCH` in the first cell), installs `requirements-verify.txt`
@@ -117,8 +265,13 @@ image (the image is returned whatever the decision):
 - `verification`: `decision` (pass / review / reject), `reasons` (why not pass),
   `label_source`, kept / baseline counts, `objects` (each reference box with `kept`),
   `invented_objects`, `layout_ssim`, `weather_agreement` and `target_text`;
-- `verification_error`: why there is no verification (`verify=false`, or the detector
-  could not be loaded); `verification` is then null.
+- `verification_error`: why there is no verification (`not requested (verify=false)`,
+  `check unavailable: …` when the detector could not be loaded, or `check failed: …` when
+  the check crashed; the traceback goes to the log); `verification` is then null.
+
+Error policy (`app/generation.py`): only the generation itself fails a request or a job. A
+crashing check becomes `verification_error`; a crashing photo description falls back to the
+brightness rule (`source.method: "brightness"`, the reason in `source.error`).
 
 Reference boxes: the request's `boxes` that carry a category, e.g.
 `[{"box": [x1, y1, x2, y2], "category": "car"}]` (BDD names; plain `[x1, y1, x2, y2]` boxes

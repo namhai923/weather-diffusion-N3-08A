@@ -1,0 +1,267 @@
+/* Batch: the photo grid, the run progress, the queue table and the item dialog. Loaded with the batch chunk. */
+.compare-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.source-tag {
+  color: var(--review);
+  font-weight: 500;
+}
+
+.batch-import {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.batch-import .card-head {
+  position: relative;
+  margin: 0;
+}
+
+.import-count {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.import-count b {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.batch-import:has(.import-drop input:focus-visible) .import-drop {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.photo-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo-thumb {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.photo-thumb img,
+.thumb-blank {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 10px;
+  background: var(--cream-soft);
+}
+
+.thumb-remove {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.thumb-remove:hover {
+  background: #fde2e2;
+  color: var(--reject);
+}
+
+.thumb-remove:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* the last tile of the grid adds more photos */
+.photo-add label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  aspect-ratio: 16 / 9;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--muted);
+  border-radius: 10px;
+  background: var(--cream-soft);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.photo-add label span {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.photo-add label:hover {
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.photo-add label:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.import-count .text-button.small {
+  margin-left: 12px;
+}
+
+.thumb-name {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thumb-tag {
+  position: absolute;
+  top: 9px; /* same centre line as the remove button (top 5px, 26px tall) */
+  left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.thumb-tag.ok {
+  color: var(--pass);
+}
+
+.batch-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.summary-tile {
+  border: var(--outline);
+  border-radius: 20px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  font-weight: 500;
+}
+
+.summary-tile b {
+  font-size: 32px;
+  line-height: 1.1;
+}
+
+.summary-tile small {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.tone-review {
+  background: var(--bubble);
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.queue .num {
+  text-align: right;
+}
+
+/* the batch's weather next to its progress */
+.batch-look {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 6px;
+  margin-left: 12px;
+  padding: 2px 10px 2px 6px;
+  border-radius: 99px;
+  background: var(--cream-soft);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.status-pill.running {
+  color: var(--ink);
+  background: var(--track);
+  border: 1.5px solid var(--orange);
+}
+
+.status-pill.failed {
+  color: var(--reject);
+  border: 1.5px solid var(--reject);
+}
+
+.no-labels {
+  color: var(--muted);
+}
+
+.empty-rows {
+  padding: 12px 10px;
+}
+
+.item-dialog {
+  width: min(1100px, 100%);
+  max-height: calc(100svh - 48px);
+  overflow: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.item-dialog .card-head {
+  margin-right: 0;
+  align-items: center;
+}
+
+.item-dialog img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 16px;
+  background: #f4f4f5;
+}
+
+.item-dialog figure {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .compare-grid {
+    grid-template-columns: 1fr;
+  }
+  .queue .wide-only {
+    display: none;
+  }
+  .no-labels {
+    display: block;
+  }
+}
