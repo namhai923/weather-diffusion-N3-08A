@@ -2,7 +2,7 @@
 
 ## Vì sao cần QC
 
-Ảnh mưa, đêm hoặc tuyết được sinh từ ảnh BDD100K và kế thừa các bounding box gốc. Sau khi đổi thời tiết, vật thể có thể bị che, biến dạng hoặc dịch vị trí. Nếu box cũ không còn khớp, YOLO sẽ học từ nhãn sai.
+Các biến thể thời tiết và ánh sáng được sinh từ ảnh BDD100K và kế thừa các bounding box gốc. Sau khi đổi thời tiết, vật thể có thể bị che, biến dạng hoặc dịch vị trí. Nếu box cũ không còn khớp, YOLO sẽ học từ nhãn sai.
 
 QC xác nhận ảnh nào dùng được, box nào cần sửa và ảnh nào cần loại. Kết quả cho biết **cần bao nhiêu công duyệt** và **dữ liệu đã QC ảnh hưởng thế nào đến khả năng nhận diện trên ảnh thời tiết thật**.
 
@@ -18,7 +18,18 @@ QC xác nhận ảnh nào dùng được, box nào cần sửa và ảnh nào c�
 | **03 Tuyết ngày và đêm** | 30 | Cùng 30 ảnh chạy **Snowy + Day** và **Snowy + Night** | **60** |
 | **04 Mây và sương mù** | 10 | Cùng 10 ảnh chạy **Cloudy + Day** và **Foggy + Day** | **20** |
 
-Lượt 03–04 chạy sau MVP mưa/đêm. Tuyết cần rà box bị che ở cả ngày và đêm. Cloudy dùng **Day**, đặt **Cloudiness 80** và tắt mưa, sương, tuyết. Với **Foggy + Day**, ưu tiên rà vật thể xa. Lưu ZIP và số liệu QC riêng cho từng điều kiện. Mưa đêm có thể chạy một batch riêng nếu cần.
+### Cách sinh và QC tuyết, sương mù và nhiều mây
+
+Chạy các batch này sau MVP mưa/đêm. Giữ cùng ảnh nguồn cho hai biến thể trong mỗi lượt và lưu Batch ZIP cùng số liệu QC riêng theo điều kiện.
+
+| Điều kiện | Cấu hình sinh | Cần rà khi QC | Ảnh BDD100K thật để đánh giá |
+| --- | --- | --- | --- |
+| **Tuyết ban ngày** | **Snowy + Day**, Snow 80, góc nắng +45° | Rà ranh giới xe và người khi nền tuyết sáng. Kiểm tra biển báo hoặc vật thể bị tuyết che. | `snowy + daytime` |
+| **Tuyết ban đêm** | **Snowy + Night**, Snow 80, góc nắng −25° | Rà vật thể xa, vùng tối và box quanh đèn xe. Loại ảnh nếu quầng đèn hoặc tuyết làm vật thể không còn nhận dạng được. | `snowy + night` |
+| **Sương mù ban ngày** | **Foggy + Day**, Fog density 80, góc nắng +45° | Rà xe và người ở xa vì tương phản giảm theo khoảng cách. Kiểm tra trực tiếp những box YOLO báo mất. | `foggy + daytime` |
+| **Trời nhiều mây ban ngày** | **Clear + Day**, chỉnh **Cloudiness 80**. Giữ mưa, sương, tuyết và độ ướt ở 0. | Kiểm trời nhiều mây, bóng dịu và mặt đường khô. Rà xem vị trí và ranh giới vật thể còn khớp box nguồn. | `overcast + daytime` |
+
+Chạy một ảnh thử cho mỗi cấu hình trước khi sinh cả batch. Báo số ảnh giữ, sửa và loại riêng cho từng điều kiện, cùng với số ảnh thật có nhãn khi chấm YOLO.
 
 ## Duyệt Xanh Vàng Đỏ và lưu kết quả
 
