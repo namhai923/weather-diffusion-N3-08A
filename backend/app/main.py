@@ -7,10 +7,22 @@ Endpoints
                            pixels, each [x1, y1, x2, y2] or {"box": [x1, y1, x2, y2],
                            "category": "car"}; pinned during diffusion so labels stay valid)
                            returns {"image": base64 JPEG, "meta": {...},
-                                    "verification": {...} | null, "verification_error": str | null}
+                                    "verification": {...} | null, "verification_error": str | null,
+                                    "source": {"timeofday", "weather", "method", scores...,
+                                               "not_clear", "used_timeofday"} | null}
+                           source_timeofday="auto" uses the detected time of day (CLIP, or
+                           brightness without it); the source is described whenever verify is on
+    POST /api/jobs      -> same form as /api/generate; starts the generation and returns at once
+                           (202) with the job as GET /api/jobs/{id} shows it
+    GET  /api/jobs/{id} -> {"id", "status": queued|running|done|failed, "mode", "queue_position",
+                            "elapsed_s", "eta_s", "steps": [{"id", "label", "state", "seconds"}],
+                            "diffusion": {"step", "steps"} | null, "artifacts": {"depth", "canny",
+                            "preview" (base64 JPEG), "prompt": {...}, "scene"}, "result": same as
+                            /api/generate once done | null, "error": str | null}  (see app.jobs)
 
-The image is always returned. The verification (verify.service) only reports how it looks:
-pass / review / reject with the reasons; a human makes the final call.
+The image is always returned, even when the check fails (app.generation has the order and the
+error policy). The verification (verify.service) only reports how it looks: pass / review /
+reject with the reasons; a human makes the final call.
 
 Run locally:
     uvicorn app.main:app --reload --port 8000      (from the backend/ folder)
@@ -28,8 +40,10 @@ from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, PrivateAttr, TypeAdapter, ValidationError, model_validator
 
 import weather_gen as wg
+from app.generation import generate_and_check
+from app.jobs import JobQueue
 from verify.labels import GTBox
-from verify.service import Verifier, VerifierUnavailable, shared_verifier
+from verify.service import PhotoChecker, shared_verifier
 
 MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "10")) * 1024 * 1024
 ALLOWED_ORIGINS = [
@@ -56,7 +70,8 @@ class WeatherParams(BaseModel):
     sun_altitude_angle: float = Field(45, ge=-90, le=90)
     sun_azimuth_angle: float = Field(0, ge=0, le=360)
     seed: int = Field(42, ge=0)
-    # Time of day of the uploaded photo. "auto" guesses it from brightness (less reliable).
+    # Time of day of the uploaded photo. "auto": detected by CLIP (verify.source), brightness
+    # rule when CLIP is unavailable.
     source_timeofday: wg.TimeOfDay | Literal["auto"] = "daytime"
 
 
@@ -128,6 +143,8 @@ class GenerateForm(WeatherParams):
 # One generation at a time. All requests share one Models bundle: two runs at once would share
 # its diffusion scheduler state (wrong images) and could load the models twice (OOM).
 _generate_lock = threading.Lock()
+# Jobs run on one worker thread and take the same lock, so they queue with /api/generate.
+jobs = JobQueue(lock=_generate_lock)
 
 
 def get_models() -> wg.Models:
@@ -135,7 +152,7 @@ def get_models() -> wg.Models:
     return wg.shared_models()
 
 
-def get_verifier() -> Verifier:
+def get_verifier() -> PhotoChecker:
     """The label and weather check (tests override it with fake detectors)."""
     return shared_verifier()
 
@@ -146,15 +163,8 @@ def health():
     return {"status": "ok", "gpu": wg.detect_device() != "cpu"}
 
 
-@app.post("/api/generate")
-def generate(
-    form: Annotated[GenerateForm, Form()],
-    models: Annotated[wg.Models, Depends(get_models)],
-    verifier: Annotated[Verifier, Depends(get_verifier)],
-    image: UploadFile = File(...),
-):
-    # A plain def: FastAPI runs it in a worker thread, so a slow generation does not block
-    # the event loop (health checks keep answering). _generate_lock queues the generations.
+def _read_image(form: GenerateForm, image: UploadFile) -> Image.Image:
+    """The uploaded image, after the checks every generation needs (size, boxes, GPU)."""
     data = image.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, f"image larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB")
@@ -178,29 +188,70 @@ def generate(
             503,
             "diffusion needs a GPU; retry with use_diffusion=false for the physics-only preview",
         )
+    return img
 
-    weather = form.weather()
-    verification = verification_error = None
-    with _generate_lock:  # the verifier's models are shared too
-        out, meta = wg.generate(
-            img,
-            weather,
-            use_diffusion=form.use_diffusion,
-            protected_boxes=form.protected_boxes,
-            models=models,
-        )
-        if form.verify:
-            try:
-                verification = verifier.check(img, out, weather, form.labels)
-            except VerifierUnavailable as e:
-                verification_error = f"check unavailable: {e}"
-        else:
-            verification_error = "not requested (verify=false)"
+
+def _generate(
+    img: Image.Image, form: GenerateForm, models: wg.Models, checker: PhotoChecker
+) -> dict:
+    """Generate and check (app.generation), then build the response body.
+
+    The caller holds _generate_lock.
+    """
+    run = generate_and_check(
+        img,
+        form.weather(),
+        auto_source=form.source_timeofday == "auto",
+        use_diffusion=form.use_diffusion,
+        labels=form.labels,
+        verify=form.verify,
+        models=models,
+        checker=checker,
+    )
     buf = io.BytesIO()
-    out.save(buf, format="JPEG", quality=92)
+    run.image.save(buf, format="JPEG", quality=92)
     return {
         "image": base64.b64encode(buf.getvalue()).decode("ascii"),
-        "meta": meta,
-        "verification": verification,
-        "verification_error": verification_error,
+        "meta": run.meta,
+        "verification": run.verification,
+        "verification_error": run.verification_error,
+        "source": run.source,
     }
+
+
+@app.post("/api/generate")
+def generate(
+    form: Annotated[GenerateForm, Form()],
+    models: Annotated[wg.Models, Depends(get_models)],
+    verifier: Annotated[PhotoChecker, Depends(get_verifier)],
+    image: UploadFile = File(...),
+):
+    # A plain def: FastAPI runs it in a worker thread, so a slow generation does not block
+    # the event loop (health checks keep answering). _generate_lock queues the generations.
+    img = _read_image(form, image)
+    with _generate_lock:  # the verifier's models are shared too
+        return _generate(img, form, models, verifier)
+
+
+@app.post("/api/jobs", status_code=202)
+def start_job(
+    form: Annotated[GenerateForm, Form()],
+    models: Annotated[wg.Models, Depends(get_models)],
+    verifier: Annotated[PhotoChecker, Depends(get_verifier)],
+    image: UploadFile = File(...),
+):
+    """Start a generation and return at once; poll GET /api/jobs/{id} for progress."""
+    img = _read_image(form, image)  # bad input fails here, before the job exists
+    job = jobs.submit(
+        lambda: _generate(img, form, models, verifier),
+        mode="diffusion" if form.use_diffusion else "preview",
+    )
+    return jobs.snapshot(job)
+
+
+@app.get("/api/jobs/{job_id}")
+def get_job(job_id: str):
+    job = jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "no such job (finished jobs are kept for an hour)")
+    return jobs.snapshot(job)

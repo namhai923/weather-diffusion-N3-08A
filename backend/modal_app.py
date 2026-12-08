@@ -1,8 +1,10 @@
 """Serve the FastAPI app (app/main.py) on a Modal GPU container.
 
-One container runs one request at a time: all requests share one weather_gen Models bundle,
-so concurrent requests would share its diffusion scheduler state. Modal starts more
-containers under load (up to MAX_CONTAINERS) and stops them after SCALEDOWN_S idle seconds.
+One container serves every request: generations run one at a time inside it (app.main's
+lock and job queue; all of them share one weather_gen Models bundle), while other requests
+(job polls, health) are answered at the same time (MAX_INPUTS). Jobs live in the container's
+memory, so a poll must reach the container that runs the job: hence one container. Modal
+stops it after SCALEDOWN_S idle seconds.
 
 Model weights (Hugging Face cache, the SegFormer ONNX file and the YOLO weights of the
 verification) live on a Modal Volume, so only the first container ever downloads them (~6 GB).
@@ -19,7 +21,8 @@ from pathlib import Path
 import modal
 
 GPU = "T4"  # 16 GB: runs the 1024x576 work size. "L4" / "A10G" are faster and cost more.
-MAX_CONTAINERS = 2
+MAX_CONTAINERS = 1  # jobs are kept in memory: polls must reach the container running them
+MAX_INPUTS = 16  # requests one container takes at once (polls); generations still queue
 SCALEDOWN_S = 300  # idle seconds before a container stops (the next request cold-starts)
 CACHE = "/cache"
 
@@ -73,6 +76,7 @@ app = modal.App("weather-diffusion")
     scaledown_window=SCALEDOWN_S,
     timeout=600,
 )
+@modal.concurrent(max_inputs=MAX_INPUTS)
 class WeatherAPI:
     @modal.enter()
     def load_models(self):

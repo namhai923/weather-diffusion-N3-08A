@@ -108,6 +108,41 @@ class SceneSegmentation:
         )
 
 
+# Overlay colours (RGB) for colorize_segmentation, drawn in this order.
+SEGMENTATION_COLOURS = (
+    ("sky", (96, 165, 250)),
+    ("road", (167, 139, 250)),
+    ("snow_surface", (134, 239, 172)),
+    ("vehicle", (251, 146, 60)),
+    ("streetlight", (250, 204, 21)),
+)
+
+
+def colorize_segmentation(seg: SceneSegmentation, img: Image.Image) -> Optional[Image.Image]:
+    """The photo, dimmed, with what segmentation found painted on top (sky blue, road violet,
+    snow-ready ground green, vehicles and other foreground objects orange, street lights
+    yellow). None when segmentation did not run."""
+    if not seg.available:
+        return None
+    base = np.asarray(img.convert("RGB"), dtype=np.float32) * 0.45
+    h, w = base.shape[:2]
+    masks = {
+        "sky": seg.sky_margin > 0,
+        "road": seg.road_mask > 0,
+        "snow_surface": seg.snow_surface_mask > 0 if seg.snow_surface_mask is not None else None,
+        "vehicle": (seg.vehicle_mask if seg.vehicle_mask is not None else seg.fg_object_mask) > 0,
+        "streetlight": seg.streetlight_mask > 0,
+    }
+    for name, colour in SEGMENTATION_COLOURS:
+        mask = masks[name]
+        if mask is None:
+            continue
+        if mask.shape != (h, w):
+            mask = cv2.resize(mask.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST) > 0
+        base[mask] = base[mask] * 0.35 + np.asarray(colour, dtype=np.float32) * 0.65
+    return Image.fromarray(np.clip(base, 0, 255).astype(np.uint8))
+
+
 class SegFormer:
     """SegFormer-B0 ADE20K (ONNX, CPU). Loaded once on first use; a failed load is remembered
     (error) and re-raised without retrying the 30 s download on every image. Set error to

@@ -328,3 +328,45 @@ def test_run_batch_writes_images_meta_csvs_and_summary(tmp_path):
     assert list(summary) == ["fog", "night", "all"]
     assert summary["all"]["pass"] == 2 and summary["all"]["kept_rate_by_size"]["medium"] == 1.0
     assert "| fog |" in (out / "summary.md").read_text()
+
+
+class FixedClip:
+    """Zero-shot stand-in: always picks the class at `pick[len(texts)]`."""
+
+    def __init__(self, pick):
+        self.pick = pick
+
+    def classify(self, img, texts):
+        k = self.pick[len(texts)]
+        return [0.9 if i == k else 0.1 / (len(texts) - 1) for i in range(len(texts))]
+
+
+def test_describe_source_picks_the_best_class():
+    look = vf.describe_source(solid(200), FixedClip({3: 0, 5: 3}))
+    assert (look.timeofday, look.weather, look.method) == ("daytime", "foggy", "clip")
+    assert look.not_clear and look.to_dict()["not_clear"] is True
+
+
+def test_describe_source_without_clip_uses_brightness():
+    look = vf.describe_source(solid(5), None)
+    assert (look.timeofday, look.weather, look.method) == ("night", None, "brightness")
+
+
+def test_source_accuracy_against_bdd_attributes(tmp_path):
+    from verify.source import evaluate
+
+    paths = []
+    for name in ("a", "b", "c"):
+        solid(200).save(tmp_path / f"{name}.jpg")
+        paths.append(tmp_path / f"{name}.jpg")
+    items = [
+        (paths[0], "clear", "daytime"),
+        (paths[1], "partly cloudy", "night"),  # partly cloudy counts as clear
+        (paths[2], "undefined", "daytime"),  # undefined weather: not compared
+    ]
+    result = evaluate(items, FixedClip({3: 0, 5: 0}), tmp_path / "source.csv")
+    assert result["images"] == 3
+    assert result["weather"]["compared"] == 2 and result["weather"]["accuracy"] == 1.0
+    assert result["timeofday"]["accuracy"] == round(2 / 3, 3)
+    assert result["timeofday"]["confusion"]["night -> daytime"] == 1
+    assert (tmp_path / "source.csv").read_text(encoding="utf-8").startswith("image,")

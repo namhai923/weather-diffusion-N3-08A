@@ -182,6 +182,64 @@ def test_source_timeofday_is_passed_through(client):
     assert r.json()["meta"]["source_timeofday"] == "night"
 
 
+class NightRainClip(Judge):
+    """CLIP stand-in: every photo looks like a rainy night."""
+
+    def classify(self, img, texts):
+        n = len(texts)
+        best = 2  # "night" among the 3 times, "rainy" among the 5 weathers
+        return [0.8 if k == best else 0.2 / (n - 1) for k in range(n)]
+
+
+def test_auto_source_time_uses_the_clip_detection(client):
+    app.dependency_overrides[get_verifier] = lambda: vf.Verifier(OneCar(), NightRainClip())
+    r = client.post(
+        "/api/generate",
+        files={"image": ("a.jpg", jpeg_bytes(), "image/jpeg")},
+        data={"source_timeofday": "auto", "use_diffusion": "false"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["meta"]["source_timeofday"] == "night"
+    src = body["source"]
+    assert src["method"] == "clip" and src["timeofday"] == "night" and src["weather"] == "rainy"
+    assert src["used_timeofday"] == "night" and src["not_clear"] is True
+    assert src["timeofday_scores"]["night"] == 0.8
+
+
+def test_a_chosen_source_time_wins_over_the_detection(client):
+    app.dependency_overrides[get_verifier] = lambda: vf.Verifier(OneCar(), NightRainClip())
+    r = client.post(
+        "/api/generate",
+        files={"image": ("a.jpg", jpeg_bytes(), "image/jpeg")},
+        data={"source_timeofday": "daytime", "use_diffusion": "false"},
+    )
+    body = r.json()
+    assert body["meta"]["source_timeofday"] == "daytime"
+    assert body["source"]["timeofday"] == "night"  # still reported, e.g. for a warning
+    assert body["source"]["used_timeofday"] == "daytime"
+
+
+def test_no_source_description_without_verify_or_auto(client):
+    r = client.post(
+        "/api/generate",
+        files={"image": ("a.jpg", jpeg_bytes(), "image/jpeg")},
+        data={"verify": "false", "use_diffusion": "false"},
+    )
+    assert r.json()["source"] is None
+
+
+def test_auto_falls_back_to_brightness_without_clip(client):
+    r = client.post(
+        "/api/generate",
+        files={"image": ("a.jpg", jpeg_bytes(color=(10, 10, 12)), "image/jpeg")},
+        data={"source_timeofday": "auto", "use_diffusion": "false"},
+    )
+    src = r.json()["source"]
+    assert src["method"] == "brightness" and src["weather"] is None
+    assert src["timeofday"] == "night" == r.json()["meta"]["source_timeofday"]
+
+
 def test_rejects_unknown_source_timeofday(client):
     r = client.post(
         "/api/generate",

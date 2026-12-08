@@ -4,7 +4,7 @@ Both load their model on first use. Tests pass small fakes with the same methods
 """
 
 from dataclasses import dataclass
-from typing import Optional, Protocol
+from typing import Optional, Protocol, Sequence
 
 from PIL import Image
 
@@ -107,7 +107,8 @@ class OpenClipJudge:
             self._text_cache[text] = (feats / feats.norm(dim=-1, keepdim=True))[0]
         return self._text_cache[text]
 
-    def agreement(self, img: Image.Image, target_text: str, baseline_text: str) -> float:
+    def classify(self, img: Image.Image, texts: Sequence[str]) -> list[float]:
+        """Zero-shot: the softmax over `texts` (one probability per text, same order)."""
         import torch
 
         if self._model is None:
@@ -116,6 +117,9 @@ class OpenClipJudge:
         with torch.no_grad():
             feats = self._model.encode_image(pixels)
             feats = (feats / feats.norm(dim=-1, keepdim=True))[0]
-            texts = torch.stack([self._text(target_text), self._text(baseline_text)])
-            logits = self._model.logit_scale.exp() * texts @ feats
-        return float(logits.softmax(dim=0)[0])
+            text_feats = torch.stack([self._text(t) for t in texts])
+            logits = self._model.logit_scale.exp() * text_feats @ feats
+        return [float(p) for p in logits.softmax(dim=0)]
+
+    def agreement(self, img: Image.Image, target_text: str, baseline_text: str) -> float:
+        return self.classify(img, [target_text, baseline_text])[0]
