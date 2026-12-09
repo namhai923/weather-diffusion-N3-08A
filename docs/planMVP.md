@@ -1,5 +1,13 @@
 # Kế hoạch thu thập QC cho MVP WeatherGen
 
+## Trạng thái pilot
+
+Pilot đã hoàn tất 20 ảnh với điều kiện kết hợp **Rainy + Night**, 200 ảnh gốc train và hai tập validation/test mưa đêm thật, mỗi tập 30 ảnh. Đã QC thủ công toàn bộ 20 ảnh, tạo nhãn YOLO và chạy đủ ba nhánh đối chứng. Số liệu pilot thuộc cấu hình này. Các lượt Rainy + Day, Clear + Night, tuyết ngày/đêm, mây và sương bên dưới là kế hoạch mở rộng.
+
+- [Chạy Kaggle, QC cục bộ và mở demo](mvp/README.md)
+- [Bảng đối chứng và ví dụ ảnh trước/sau QC](mvp/results.md)
+
+
 ## Vì sao cần QC
 
 Các biến thể thời tiết và ánh sáng được sinh từ ảnh BDD100K và kế thừa các bounding box gốc. Sau khi đổi thời tiết, vật thể có thể bị che, biến dạng hoặc dịch vị trí. Nếu box cũ không còn khớp, YOLO sẽ học từ nhãn sai.

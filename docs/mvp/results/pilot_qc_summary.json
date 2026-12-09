@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-09",
+  "condition": "rain_night",
+  "generation": {
+    "version": 1,
+    "condition": "rain_night",
+    "weather": {
+      "cloudiness": 90,
+      "precipitation": 85,
+      "fog_density": 22,
+      "wetness": 90,
+      "snow": 0,
+      "sun_altitude_angle": -25.0,
+      "sun_azimuth_angle": 0,
+      "seed": 42,
+      "source_timeofday": "daytime"
+    },
+    "use_diffusion": true,
+    "revision": "57f2974359f3d0ee569dc46065aea51ce89b75e8",
+    "engine": "WeatherGen Realistic Vision",
+    "created_at": "2026-12-09T01:39:22.764221+00:00"
+  },
+  "auto": {
+    "pass": 2,
+    "reject": 12,
+    "review": 6
+  },
+  "manual": {
+    "keep": 9,
+    "fixed": 11
+  },
+  "images": 20,
+  "labels_before": 376,
+  "labels_after": 353,
+  "kept_rate": 0.586,
+  "kept_rate_by_size": {
+    "small": 0.26,
+    "medium": 0.645,
+    "large": 0.86
+  },
+  "weather_pass_rate": 1.0,
+  "seconds_per_image": 19.34,
+  "large_lost": 6
+}

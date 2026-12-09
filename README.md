@@ -14,6 +14,8 @@ The project is judged on two numbers:
 Repository layout, how to run the project and the CI/CD workflow are in
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
+[MVP mưa đêm: hướng dẫn tái lập, QC cục bộ và kết quả YOLO](docs/mvp/README.md)
+
 ## How it works
 
 The generator runs img2img on a photoreal Stable Diffusion 1.5 model (Realistic Vision 5.1)

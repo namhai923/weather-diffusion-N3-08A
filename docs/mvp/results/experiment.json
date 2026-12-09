@@ -1,0 +1,20 @@
+{
+  "initial_weights": "yolo11n.pt",
+  "training": {
+    "epochs": 30,
+    "imgsz": 640,
+    "batch": 8,
+    "seed": 42,
+    "device": 0,
+    "deterministic": true,
+    "patience": 0,
+    "workers": 2
+  },
+  "train_image_counts": {
+    "baseline": 200,
+    "raw": 220,
+    "qc": 220
+  },
+  "validation_images": 30,
+  "test_images": 30
+}
