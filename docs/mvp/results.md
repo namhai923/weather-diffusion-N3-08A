@@ -16,9 +16,21 @@
 
 Tỷ lệ YOLO dựa trên các box tham chiếu mà detector đã tìm thấy trên ảnh nguồn. Cột thời gian tính bước sinh ảnh, tách khỏi tải model và kiểm định. Lượt này chưa đo thời gian QC thủ công theo ảnh, nên chưa có số phút tiết kiệm. [Số liệu nguồn](results/pilot_qc_summary.json)
 
-![Ảnh BDD100K gốc, gợi ý bus trên ảnh sinh, và nhãn car được giữ sau QC](assets/qc-example.jpg)
+## Ba ví dụ trước và sau QC
 
-Ảnh `16a98dc3-c4e841ab` cho thấy YOLO gợi ý `bus` ngay tại box BDD của một xe `car` với IoU khoảng 0,88. Người duyệt giữ một box `car` và chỉnh vị trí. Hình chỉ đánh dấu vật thể đang xét. Ảnh nguồn © 2018 Regents of the University of California. [Giấy phép dữ liệu BDD100K](BDD100K-DATA-LICENSE.rst)
+**Giữ box xe bán tải dù YOLO báo mất** (`7c699f3e-11d1af16`). YOLO báo mất box của chiếc bán tải trắng. Thân xe vẫn nhìn thấy trong ảnh sinh. Người duyệt giữ cả 21 box gốc. **7/12 box tham chiếu · 21 → 21 box BDD**.
+
+![Bán tải trắng ở ảnh gốc, box YOLO báo mất trên ảnh mưa đêm và box được giữ sau QC](assets/qc-keep.jpg)
+
+**Chỉnh box cho xe còn nhìn thấy** (`a54cbd29-e52ae115`). Người duyệt hạ box chiếc xe khoảng 5 px và bỏ 7 box xe khác. Hình tập trung vào chiếc xe được chỉnh box. **5/6 box tham chiếu · 17 → 10 box BDD**.
+
+![Khung xe ở ảnh gốc, khung kế thừa và khung được hạ xuống sau QC](assets/qc-adjust.jpg)
+
+**Hai box được bỏ dù ảnh báo Xanh** (`58ff7092-0167b0d8`). YOLO tìm lại box tham chiếu duy nhất. Người duyệt vẫn bỏ hai box xe nhỏ ở xa khi rà toàn bộ 5 box BDD. **1/1 box tham chiếu · 5 → 3 box BDD**.
+
+![Hai box xe xa ở ảnh gốc và trước QC, vùng tương ứng sau khi đã bỏ hai box](assets/qc-remove.jpg)
+
+Hình cắt vùng box đang xét để dễ đối chiếu. Ảnh nguồn © 2018 Regents of the University of California. [Giấy phép dữ liệu BDD100K](BDD100K-DATA-LICENSE.rst)
 
 ## Đối chứng YOLO trên 30 ảnh test mưa đêm thật
 

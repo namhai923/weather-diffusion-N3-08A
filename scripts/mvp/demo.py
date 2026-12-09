@@ -39,8 +39,11 @@ delta = (data.loc["qc", metric] - data.loc["raw", metric]) * 100
 st.write(f"QC so với nhãn thô ở chỉ số đã chọn: {delta:+.2f} điểm phần trăm.")
 
 st.subheader("Ví dụ trước và sau QC")
-st.image(str(DOCS / "assets/qc-example.jpg"), width="stretch")
-st.caption(
-    "Ảnh 16a98dc3-c4e841ab. YOLO gợi ý bus ở vị trí xe đã có box car. Người duyệt giữ một box car. "
-    "Ảnh nguồn BDD100K © Regents of the University of California."
-)
+examples = json.loads((RESULTS / "qc_examples.json").read_bytes())
+by_id = {item["id"]: item for item in examples}
+chosen = st.selectbox("Chọn ca QC", list(by_id), format_func=lambda key: by_id[key]["title"])
+case = by_id[chosen]
+st.write(case["detail"])
+st.image(str(DOCS / "assets" / case["asset"]), width="stretch")
+st.caption(f"{case['summary']}. Ảnh {case['source']} © Regents of the University of California.")
+st.link_button("Mở ca này trong Review Queue", f"http://127.0.0.1:5197/#/review/{case['review_id']}")

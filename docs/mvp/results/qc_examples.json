@@ -1,0 +1,29 @@
+[
+  {
+    "id": "keep",
+    "source": "7c699f3e-11d1af16",
+    "title": "Giữ box xe bán tải dù YOLO báo mất",
+    "detail": "YOLO báo mất box của chiếc bán tải trắng. Thân xe vẫn nhìn thấy trong ảnh sinh. Người duyệt giữ cả 21 box gốc.",
+    "summary": "7/12 box tham chiếu · 21 → 21 box BDD",
+    "asset": "qc-keep.jpg",
+    "review_id": "kaggle-decdeb6059050b97619f4b64"
+  },
+  {
+    "id": "adjust",
+    "source": "a54cbd29-e52ae115",
+    "title": "Chỉnh box cho xe còn nhìn thấy",
+    "detail": "Người duyệt hạ box chiếc xe khoảng 5 px và bỏ 7 box xe khác. Hình tập trung vào chiếc xe được chỉnh box.",
+    "summary": "5/6 box tham chiếu · 17 → 10 box BDD",
+    "asset": "qc-adjust.jpg",
+    "review_id": "kaggle-c7e476a6984d01b4ff5c1389"
+  },
+  {
+    "id": "remove",
+    "source": "58ff7092-0167b0d8",
+    "title": "Hai box được bỏ dù ảnh báo Xanh",
+    "detail": "YOLO tìm lại box tham chiếu duy nhất. Người duyệt vẫn bỏ hai box xe nhỏ ở xa khi rà toàn bộ 5 box BDD.",
+    "summary": "1/1 box tham chiếu · 5 → 3 box BDD",
+    "asset": "qc-remove.jpg",
+    "review_id": "kaggle-74a200bddffbd100877ce4bc"
+  }
+]
