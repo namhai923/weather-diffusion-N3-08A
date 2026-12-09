@@ -12,7 +12,7 @@ import weather_gen as wg
 from app.main import app, get_models, get_verifier
 from verify.adapters import Detection
 from weather_gen.boxes import box_dict, box_slices, box_xyxy
-from weather_gen.prompt import fit_tokens
+from weather_gen.prompt import SCENE_ANCHORS, fit_tokens
 from weather_gen.scene import _rain_prior
 
 
@@ -136,6 +136,28 @@ def test_build_prompt_weather_words_first():
     prompt, negative, _, _ = wg.build_prompt(wg.EditPlan.for_weather(w).with_scene("city street"))
     assert prompt.index("rain") < prompt.index("dashcam")
     assert negative.startswith("dry road")
+
+
+def test_night_to_day_prompt_keeps_scene_anchor_within_token_limit():
+    w = wg.Weather(source_timeofday="night")
+    plan = wg.EditPlan.for_weather(w).with_scene("city street")
+    prompt, negative, _, _ = wg.build_prompt(plan)
+
+    class WordTokenizer:
+        def __call__(self, text):
+            return type("T", (), {"input_ids": text.replace(",", " ").split()})()
+
+    fitted_prompt, prompt_dropped = fit_tokens(WordTokenizer(), prompt)
+    fitted_negative, negative_dropped = fit_tokens(WordTokenizer(), negative)
+
+    assert len(WordTokenizer()(fitted_prompt).input_ids) <= 77
+    assert len(WordTokenizer()(fitted_negative).input_ids) <= 77
+    assert "bright sunny daytime, soft natural daylight with gentle shadows, street lights off" in fitted_prompt
+    assert SCENE_ANCHORS["city street"] in fitted_prompt
+    assert "changed buildings, open countryside, dirt road, forest" in fitted_negative
+    assert "bright sunny daytime, soft natural daylight with gentle shadows, street lights off" not in prompt_dropped
+    assert SCENE_ANCHORS["city street"] not in prompt_dropped
+    assert "changed buildings, open countryside, dirt road, forest" not in negative_dropped
 
 
 def test_fit_tokens_drops_whole_phrases_from_the_end():

@@ -111,17 +111,155 @@ def _daylight_exposure(img: Image.Image) -> float:
     return round(float(np.clip(3.0 + 0.8 * np.log2(43.0 / level), 1.8, 4.2)), 2)
 
 
+# --- natural night -> day (A/B switch for the benchmark; read at call time) ---
+NATURAL_NIGHT_TO_DAY = True
+EQUALIZE_STRENGTH = 0.88  # 1.0 = full illumination equalization (old behaviour); lower keeps some natural light falloff
+
+
+def _box_mask(shape, boxes, pad: int = 4) -> np.ndarray:
+    """1.0 inside the protected boxes, 0.0 elsewhere (float32, h x w)."""
+    m = np.zeros(shape[:2], dtype=np.float32)
+    for box in boxes or ():
+        region = box_slices(box, m.shape, pad=pad)
+        if region:
+            m[region] = 1.0
+    return m
+
+
+def _edge_aware_illumination(L: np.ndarray) -> np.ndarray:
+    """Multi-scale illumination estimate of the L channel (0..255) that ignores point lights.
+    Bright sources are clipped before blurring, so they do not pull the estimate up and leave
+    dark halos around lamps after the division."""
+    h, w = L.shape
+    cap = float(np.percentile(L, 92))
+    small = cv2.resize(np.minimum(L, cap), (max(8, w // 4), max(8, h // 4)), interpolation=cv2.INTER_AREA)
+    base = min(small.shape)
+    est = np.zeros_like(small)
+    for frac, wt in ((1 / 40.0, 0.25), (1 / 15.0, 0.40), (1 / 6.0, 0.35)):
+        est += wt * cv2.GaussianBlur(small, (0, 0), max(3.0, base * frac))
+    return cv2.resize(est, (w, h), interpolation=cv2.INTER_LINEAR)
+
+
+def _denoise_chroma_in_shadows(lab: np.ndarray, shadow_w: np.ndarray) -> np.ndarray:
+    """Lifting a dark frame turns colour noise into blotches. Smooth a and b strongly (and L
+    lightly) only where the source was dark; shadow_w is h x w in 0..1."""
+    out = lab.copy()
+    for ch, strength in ((1, 1.0), (2, 1.0), (0, 0.5)):
+        plane = np.ascontiguousarray(lab[..., ch])
+        smooth = cv2.bilateralFilter(plane, 11, 14.0, 9.0)
+        wgt = shadow_w * strength
+        out[..., ch] = plane * (1.0 - wgt) + smooth * wgt
+    return out
+
+
+def _neutralize_cast(lab: np.ndarray, sky_alpha: np.ndarray) -> np.ndarray:
+    """Gray-world correction on mid-tone, non-sky pixels. Median based and capped so a green
+    or red scene is not pushed to grey."""
+    L = lab[..., 0]
+    valid = (sky_alpha < 0.2) & (L > 60.0) & (L < 215.0)
+    if int(valid.sum()) < 500:
+        return lab
+    out = lab.copy()
+    for ch in (1, 2):
+        shift = float(np.clip(np.median(lab[..., ch][valid]) - 128.0, -14.0, 14.0))
+        out[..., ch] -= 0.7 * shift
+    return out
+
+
+def _daylight_depth_cues(
+    rgb: np.ndarray,
+    disparity: Optional[np.ndarray],
+    sky_alpha: np.ndarray,
+    cloud: float,
+    protected_boxes=(),
+    haze: float = 0.20,
+    ao: float = 0.10,
+) -> np.ndarray:
+    """Two cues a night frame lacks: aerial perspective (far things lighter and bluer) and a soft
+    ambient occlusion next to near objects. Colour and tone only: nothing moves."""
+    if disparity is None:
+        return rgb
+    h, w = rgb.shape[:2]
+    if disparity.shape != (h, w):
+        disparity = cv2.resize(disparity.astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR)
+    disparity = disparity.astype(np.float32)
+    keep = 1.0 - _box_mask((h, w), protected_boxes, pad=2)  # leave the boxes' own pixels alone
+    ground = (1.0 - np.clip(sky_alpha, 0.0, 1.0)) * keep
+
+    distance = 1.0 - disparity
+    far = np.clip((distance - 0.45) / 0.55, 0.0, 1.0) ** 1.5
+    haze_col = np.float32([205, 218, 232]) * (1.0 - 0.5 * cloud) + np.float32([200, 205, 210]) * (0.5 * cloud)
+    a = (haze * far * ground)[..., None]
+    out = rgb * (1.0 - a) + haze_col * a
+
+    occ = np.clip(cv2.GaussianBlur(disparity, (0, 0), max(6.0, min(h, w) / 30.0)) - disparity, 0.0, 1.0)
+    occ = np.clip(occ / max(1e-3, float(np.percentile(occ, 99))), 0.0, 1.0)
+    return out * (1.0 - ao * occ * ground)[..., None]
+
+
+def _fbm(h: int, w: int, seed: int, octaves: int = 5) -> np.ndarray:
+    """Cheap fractal noise in 0..1: random grids at doubling resolution, stretched wider than tall."""
+    rng = np.random.default_rng(int(seed))
+    out = np.zeros((h, w), dtype=np.float32)
+    amp, total = 1.0, 0.0
+    for o in range(octaves):
+        grid = rng.random((2 * 2**o + 1, 5 * 2**o + 1)).astype(np.float32)
+        out += amp * cv2.resize(grid, (w, h), interpolation=cv2.INTER_CUBIC)
+        total += amp
+        amp *= 0.5
+    out /= total
+    return (out - out.min()) / max(1e-6, float(out.max() - out.min()))
+
+
+def _add_sky_clouds(pixels: np.ndarray, sky_alpha: np.ndarray, cloud: float, seed: int) -> np.ndarray:
+    """The graded sky is a flat gradient. Add soft clouds, fainter and flatter toward the horizon,
+    so diffusion starts from a sky with structure instead of inventing one."""
+    if sky_alpha.max() < 0.15:
+        return pixels
+    h, w = sky_alpha.shape
+    n = _fbm(h, w, seed)
+    cover = 0.25 + 0.55 * cloud
+    c = np.clip((n - (1.0 - cover)) / 0.25, 0.0, 1.0) ** 1.2
+    ys = np.where(sky_alpha > 0.08)[0]
+    horizon = max(int(h * 0.36), int(ys.max()) + 1) if ys.size else int(h * 0.42)
+    persp = (0.35 + 0.65 * np.clip(1.0 - np.arange(h, dtype=np.float32) / horizon, 0.0, 1.0))[:, None]
+    shade = 250.0 - 42.0 * (1.0 - n) ** 2
+    cloud_rgb = shade[..., None] * np.float32([1.0, 1.0, 1.02])
+    a = (c * persp * 0.85 * np.clip(sky_alpha, 0.0, 1.0))[..., None]
+    return pixels * (1.0 - a) + cloud_rgb * a
+
+
+def _soften_skyline(pixels: np.ndarray, sky_alpha: np.ndarray, cloud: float, protected_boxes=()) -> np.ndarray:
+    """Light wrap: bleed a little sky colour onto the pixels just under the skyline, so
+    buildings and trees do not look cut out. Skips the protected boxes."""
+    if sky_alpha.max() < 0.15:
+        return pixels
+    h, w = sky_alpha.shape
+    horizon_col = np.float32([204, 220, 236]) * (1.0 - 0.5 * cloud) + np.float32([200, 205, 210]) * (0.5 * cloud)
+    glow = cv2.GaussianBlur(sky_alpha.astype(np.float32), (0, 0), max(3.0, h / 70.0))
+    a = np.clip(glow - sky_alpha, 0.0, 1.0) * 0.45 * (1.0 - _box_mask((h, w), protected_boxes, pad=2))
+    a = a[..., None]
+    return pixels * (1.0 - a) + horizon_col * a
+
+
 def _retinex_night_to_day_tone(
     clean_img: Image.Image,
     sky_alpha: np.ndarray,
     cloud: float = 0.0,
+    disparity: Optional[np.ndarray] = None,
+    protected_boxes=(),
 ) -> tuple[np.ndarray, float]:
     """Retinex spatial illumination equalization: eliminates dark unlit night lanes & headlight cones,
     denoises shadow JPEG macroblocks, and neutralizes sodium orange cast.
+    With NATURAL_NIGHT_TO_DAY the illumination estimate is multi-scale and ignores point lights,
+    chroma noise is smoothed, highlights roll off softly, the colour cast is rebalanced and depth
+    cues (haze, soft occlusion) are added. Colour and tone only: the input is never modified and
+    nothing moves, so the original boxes stay valid.
     """
     clean_rgb = np.asarray(clean_img.convert("RGB"), dtype=np.float32)
     h, w = clean_rgb.shape[:2]
     luma = clean_rgb @ LUMA_WEIGHTS
+    natural = NATURAL_NIGHT_TO_DAY
 
     ev = round(float(np.clip(_daylight_exposure(clean_img) + 0.55, 2.6, 4.0)), 2)
     lifted = np.asarray(adjust_exposure(clean_img, ev), dtype=np.uint8)
@@ -130,19 +268,34 @@ def _retinex_night_to_day_tone(
     base_rgb = lifted.astype(np.float32) * (1.0 - 0.85 * sh_w) + denoised.astype(np.float32) * (0.85 * sh_w)
 
     lab = cv2.cvtColor(base_rgb.astype(np.uint8), cv2.COLOR_RGB2LAB).astype(np.float32)
+    if natural:
+        lab = _denoise_chroma_in_shadows(lab, sh_w[..., 0])
     L = lab[..., 0]
-    illum_env = cv2.GaussianBlur(L, (0, 0), max(20.0, min(h, w) / 13.0))
+    if natural:
+        illum_env = _edge_aware_illumination(L)
+    else:
+        illum_env = cv2.GaussianBlur(L, (0, 0), max(20.0, min(h, w) / 13.0))
     target_L = 146.0 - 16.0 * cloud
-    L_day = L * np.clip(target_L / np.maximum(illum_env, 34.0), 0.72, 2.60)
+    gain = np.clip(target_L / np.maximum(illum_env, 34.0), 0.72, 2.60)
+    if natural:
+        gain = gain**EQUALIZE_STRENGTH
+    L_day = L * gain
     ambient_fill = (78.0 - 10.0 * cloud) * (1.0 - sky_alpha) * np.clip((56.0 - L) / 56.0, 0.0, 1.0)
-    lab[..., 0] = np.clip(L_day + ambient_fill, 0.0, 246.0)
+    L_day = L_day + ambient_fill
+    if natural:  # soft shoulder instead of a hard clip: no blown, posterized whites
+        L_day = np.where(L_day > 200.0, 200.0 + 46.0 * np.tanh((L_day - 200.0) / 46.0), L_day)
+    lab[..., 0] = np.clip(L_day, 0.0, 246.0)
 
     # Neutralize warm sodium-lamp orange/yellow cast
     lab[..., 2] -= np.maximum(0.0, lab[..., 2] - 128.5) * 0.60
     for ch in (1, 2):
         lab[..., ch] = 128.0 + (lab[..., ch] - 128.0) * (1.0 - 0.45 * sh_w[..., 0])
+    if natural:
+        lab = _neutralize_cast(lab, sky_alpha)
 
     relit = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB).astype(np.float32)
+    if natural:
+        relit = _daylight_depth_cues(relit, disparity, sky_alpha, cloud, protected_boxes)
     return relit, ev
 
 
@@ -549,7 +702,13 @@ def precondition_scene(
     relighting = "exposure"
     source_pixels = np.asarray(working_img, dtype=np.float32)
     if night_to_day:
-        pixels, exposure_ev = _retinex_night_to_day_tone(working_img, sky_alpha, cloud=cloud)
+        pixels, exposure_ev = _retinex_night_to_day_tone(
+            working_img,
+            sky_alpha,
+            cloud=cloud,
+            disparity=disparity,
+            protected_boxes=protected_boxes,
+        )
         relighting = "retinex_daylight"
     elif plan.day_to_night:
         pixels = _physics_day_to_night_relight(
@@ -582,6 +741,9 @@ def precondition_scene(
         sky_status = "no_sky"
         if sky_alpha.max() >= 0.15:
             pixels = _grade_daytime_sky_halo_free(pixels, source_pixels, sky_alpha, cloud)
+            if NATURAL_NIGHT_TO_DAY:
+                pixels = _add_sky_clouds(pixels, sky_alpha, cloud, w.seed)
+                pixels = _soften_skyline(pixels, sky_alpha, cloud, protected_boxes)
             sky_coverage = _sky_coverage_percent(sky_alpha)
             sky_status = "applied"
     elif plan.day_to_night:

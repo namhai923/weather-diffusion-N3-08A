@@ -64,10 +64,9 @@ def build_prompt(plan: EditPlan, *, preconditioned: bool = True):
     elif a < 15:
         wx.append("golden hour sunlight, low warm sun, soft natural shadows")
     elif plan.night_to_day:
-        wx.append(
-            "bright sunny daytime, natural outdoor sunlight evenly illuminating the entire road, "
-            "vehicles, structures and roadside foliage, street lights turned off, crisp daylight colors"
-        )
+        wx.append("bright sunny daytime, soft natural daylight with gentle shadows, street lights off, crisp daylight colors")
+        if plan.scene in SCENE_ANCHORS:
+            wx.append(SCENE_ANCHORS[plan.scene])
     elif plan.heavy_weather:
         wx.append("daytime")  # no "bright" or "clear visibility": they fight rain, fog and snow
     else:
@@ -129,6 +128,8 @@ def build_prompt(plan: EditPlan, *, preconditioned: bool = True):
     negative_parts = []
     if plan.snow_cover:
         negative_parts.append("summer greenery, oversized snowflakes, featureless white road")
+    if plan.night_to_day and plan.scene in SCENE_NEGATIVES:
+        negative_parts.append("changed buildings, " + SCENE_NEGATIVES[plan.scene])
     if plan.day_to_night:
         negative_parts.append("daylight, bright sky, hard sun shadows, gray daylight, oversized light halos")
     if w.precipitation >= 25:

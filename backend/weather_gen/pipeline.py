@@ -1,17 +1,22 @@
 """generate(): plan -> depth -> scene priors -> diffusion (or the physics-only preview) ->
 detail restore -> physics, and the meta dict of what actually ran."""
 
+import json
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Optional
 
+import cv2
 import numpy as np
 from PIL import Image
 
 from . import physics as physics_settings  # PREVIEW_SUN_SHADING, read at call time
 from . import progress
+from . import scene as scene_settings  # NATURAL_NIGHT_TO_DAY, read at call time
 from .depth import colorize_depth, ramp_disparity
 from .device import detect_device
 from .diffusion import DiffusionRun, control_maps, diffuse, diffusion_work_size
+from .imaging import LUMA_WEIGHTS
 from .models import Models, shared_models
 from .physics import (
     PhysicsScales,
@@ -24,9 +29,13 @@ from .physics import (
 from .plan import EditPlan
 from .prompt import build_prompt
 from .restore import restore_visible_object_details
-from .scene import Precondition, SceneMasks, precondition_scene
+from .scene import Precondition, SceneMasks, _box_mask, precondition_scene
 from .segmentation import colorize_segmentation
 from .weather import Weather
+
+# Night -> day: second depth pass on the relit frame (A/B switch for the benchmark; read at call time).
+REFINE_DEPTH_ON_RELIT = True
+DAY_PROFILE_PATH = Path(__file__).with_name("day_profile.json")  # made by build_day_profile()
 
 
 def generate(
@@ -95,6 +104,21 @@ def generate(
             error=seg.error if seg is not None else "scene priors are off",
         )
 
+    if (
+        use_diffusion
+        and plan.night_to_day
+        and pre is not None
+        and REFINE_DEPTH_ON_RELIT
+        and scene_settings.NATURAL_NIGHT_TO_DAY
+        and resolved_device != "mps"  # on MPS the depth model was released above
+    ):
+        # depth on the relit frame is better than on the dark source; it feeds the depth
+        # ControlNet, the haze and the fog. The lamp removal above used the first estimate.
+        depth = _refine_depth_on_relit(depth, pre.image, models, resolved_device)
+        distance = 1.0 - depth.disparity
+        if progress.active():
+            progress.report("depth", image=colorize_depth(depth.disparity, img.size))
+
     if use_diffusion:
         diffused_img, run = diffuse(
             img,
@@ -119,6 +143,9 @@ def generate(
             disparity=depth.disparity,
             masks=masks,
         )
+        if plan.night_to_day and scene_settings.NATURAL_NIGHT_TO_DAY:
+            # colour and tone only (same size, no warp): the boxes stay valid
+            base = naturalize_night_to_day(base, masks.sky_alpha, w.seed, protected_boxes)
         # label-safe physics after diffusion: it cannot move objects
         scales = PhysicsScales.after_diffusion(fog_effect_scale, precip_effect_scale, snow_effect_scale)
     else:
@@ -241,6 +268,102 @@ def _apply_physics(
     return Image.fromarray(arr), PhysicsRun(scales, sun_strength, snow_skipped)
 
 
+def _refine_depth_on_relit(depth: "DepthEstimate", relit: Image.Image, models: Models, device: str) -> "DepthEstimate":
+    """Second depth pass on the relit frame. The night frame (lifted by a fixed +2.3 EV only) is a
+    poor input for Depth Anything; the relit one looks like day. Falls back to the first estimate
+    on any failure."""
+    try:
+        refined = models.depth.estimate(relit, device=device, source_timeofday="daytime")
+    except Exception as e:  # the first-pass depth is still valid
+        print(f"[weather_gen] depth refine skipped ({e})")
+        return depth
+    return DepthEstimate(refined, depth.source, depth.error)
+
+
+def _profile_pixels(rgb: np.ndarray, sky_alpha: Optional[np.ndarray] = None) -> np.ndarray:
+    """LAB pixels of the lower 55% of the frame without sky (road, vehicles, buildings)."""
+    h = rgb.shape[0]
+    lab = cv2.cvtColor(np.ascontiguousarray(rgb), cv2.COLOR_RGB2LAB).astype(np.float32)
+    ok = np.zeros(rgb.shape[:2], dtype=bool)
+    ok[int(h * 0.45) :] = True
+    if sky_alpha is not None and sky_alpha.shape == ok.shape:
+        ok &= sky_alpha < 0.2
+    return lab[ok]
+
+
+def build_day_profile(day_image_paths, out_path=DAY_PROFILE_PATH) -> dict:
+    """Run once on 100-300 REAL daytime frames (e.g. BDD100K). Saves the LAB mean/std that
+    _match_day_statistics pulls generated night -> day images toward."""
+    chunks = [_profile_pixels(np.asarray(Image.open(p).convert("RGB"))) for p in day_image_paths]
+    px = np.concatenate(chunks)
+    profile = {"mean": px.mean(axis=0).tolist(), "std": px.std(axis=0).tolist(), "n_images": len(chunks)}
+    Path(out_path).write_text(json.dumps(profile))
+    return profile
+
+
+def _load_day_profile() -> Optional[dict]:
+    try:
+        return json.loads(Path(DAY_PROFILE_PATH).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def _match_day_statistics(rgb: np.ndarray, sky_alpha: Optional[np.ndarray], strength: float = 0.5) -> np.ndarray:
+    """Pull colour and tone statistics toward real daytime frames (partial Reinhard transfer in LAB).
+    Measured on the lower frame without sky; the shift is capped and applied to the whole frame.
+    Does nothing without day_profile.json."""
+    profile = _load_day_profile()
+    if profile is None:
+        return rgb
+    px = _profile_pixels(rgb, sky_alpha)
+    if px.shape[0] < 1000:
+        return rgb
+    mu_o, sd_o = px.mean(axis=0), np.maximum(px.std(axis=0), 1e-3)
+    mu_t, sd_t = np.asarray(profile["mean"]), np.asarray(profile["std"])
+    lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+    caps = np.array([25.0, 12.0, 12.0])
+    for ch in range(3):
+        shift = float(np.clip(strength * (mu_t[ch] - mu_o[ch]), -caps[ch], caps[ch]))
+        ratio = float(np.clip((sd_t[ch] / sd_o[ch]) ** strength, 0.8, 1.25))
+        lab[..., ch] = (lab[..., ch] - mu_o[ch]) * ratio + mu_o[ch] + shift
+    return cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
+
+
+def _camera_look(rgb: np.ndarray, seed: int, protected_boxes=(), jpeg_quality: int = 88) -> np.ndarray:
+    """Make a clean diffusion image look like a dashcam frame: slight softness (not inside the
+    boxes), faint vignette, luminance-dependent sensor noise, one JPEG round trip."""
+    h, w = rgb.shape[:2]
+    arr = rgb.astype(np.float32)
+    rng = np.random.default_rng(int(seed) + 7)
+
+    keep_sharp = _box_mask((h, w), protected_boxes, pad=2)[..., None]
+    soft = cv2.GaussianBlur(arr, (0, 0), 0.6)
+    arr = arr * (1.0 - 0.4 * (1.0 - keep_sharp)) + soft * (0.4 * (1.0 - keep_sharp))
+
+    xs = np.linspace(-1.0, 1.0, w, dtype=np.float32)[None, :]
+    ys = np.linspace(-1.0, 1.0, h, dtype=np.float32)[:, None]
+    arr *= (1.0 - 0.10 * np.clip((xs**2 + ys**2) / 2.0, 0.0, 1.0))[..., None]
+
+    luma = arr @ LUMA_WEIGHTS
+    sigma = 1.2 + 2.2 * (1.0 - np.clip(luma / 255.0, 0.0, 1.0))
+    noise = cv2.GaussianBlur(rng.standard_normal((h, w)).astype(np.float32), (0, 0), 0.7) * 1.3
+    arr += (noise * sigma)[..., None]
+
+    bgr = cv2.cvtColor(np.clip(arr, 0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR)
+    ok, buf = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, int(jpeg_quality)])
+    if not ok:
+        return np.clip(arr, 0, 255).astype(np.uint8)
+    return cv2.cvtColor(cv2.imdecode(buf, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+
+
+def naturalize_night_to_day(base: Image.Image, sky_alpha: Optional[np.ndarray], seed: int, protected_boxes=()) -> Image.Image:
+    """Post-diffusion, colour and tone only (same size, no warp, no resize): boxes stay valid."""
+    arr = np.asarray(base.convert("RGB"), dtype=np.uint8)
+    arr = _match_day_statistics(arr, sky_alpha)
+    arr = _camera_look(arr, seed, protected_boxes)
+    return Image.fromarray(arr)
+
+
 def build_meta(
     plan: EditPlan,
     pre: Optional[Precondition],
@@ -285,6 +408,15 @@ def build_meta(
         "used_tile_controlnet": run.tile,
         "preconditioned": pre is not None,
         "implementation": "D",
+        "natural_night_to_day": bool(plan.night_to_day and used_diffusion and scene_settings.NATURAL_NIGHT_TO_DAY),
+        "depth_refined_on_relit": bool(
+            plan.night_to_day
+            and used_diffusion
+            and pre is not None
+            and REFINE_DEPTH_ON_RELIT
+            and scene_settings.NATURAL_NIGHT_TO_DAY
+            and device != "mps"
+        ),
         "box_pin": run.pin_cells > 0,
         "box_pin_skipped": run.box_pin_skipped,  # why no box was pinned (None when pinned)
         "box_pin_cells": run.pin_cells,

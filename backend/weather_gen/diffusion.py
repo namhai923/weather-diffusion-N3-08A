@@ -55,6 +55,11 @@ class DiffusionRun:
         return cls(prompt=prompt, negative=negative, work_size=work_size, box_pin_skipped="no diffusion")
 
 
+# Night -> day: take the Canny map from the preconditioned (denoised, relit) frame instead of the
+# night source. Off by default: it is the least certain of the night-to-day changes, so test it
+# on its own against the benchmark before turning it on.
+NIGHT_DAY_CANNY_FROM_RELIT = False
+
 STRENGTH_RANGE = {"min": 0.32, "max": 0.60}
 CANNY_WEIGHT, DEPTH_WEIGHT, TILE_WEIGHT = 0.72, 0.78, 0.30
 
@@ -289,6 +294,16 @@ def diffuse(
         protected_boxes=protected_boxes,
         edge_weight=edge_weight,
     )
+    if NIGHT_DAY_CANNY_FROM_RELIT and plan.night_to_day and use_precond:
+        # the sky is synthetic here (graded plus procedural clouds), so its edges are always masked
+        c_map = canny_map(
+            preconditioned_img.resize(work_size, Image.Resampling.LANCZOS),
+            adaptive=True,
+            protected_boxes=protected_boxes,
+            orig_size=img.size,
+            halo_mask=masks.halo_mask,
+            sky_alpha=masks.sky_alpha,
+        )
     progress.report("controls", canny=c_map, depth=d_map)
 
     canny_scale = CANNY_WEIGHT * control_scale
