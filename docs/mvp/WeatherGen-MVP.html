@@ -83,6 +83,12 @@ dialog pre{font:inherit;white-space:pre-wrap;font-size:.88rem}
 dialog button{float:right;padding:5px 9px}
 .shell:fullscreen{width:100%;max-width:none;overflow:auto;background:var(--night);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px}
 .shell:fullscreen>*{width:min(100%,calc((100dvh - 108px) * 16 / 9))}
+.weather-mode{border-top:4px solid var(--teal);background:var(--fog);padding:clamp(12px,1.45cqw,22px)}
+.weather-mode p{font-size:clamp(14px,1.35cqw,20px);color:var(--muted);margin-top:clamp(8px,.76cqw,12px)}
+.weather-mode .preset{font-weight:700;color:var(--teal)}
+.weather-mode code{font-size:.93em;overflow-wrap:anywhere}
+.roadmap a{text-underline-offset:.2em}
+
 @media(max-width:900px){
   .slide{min-height:440px}
   .slide h2{font-size:clamp(25px,4.6cqw,41px)}
@@ -233,10 +239,66 @@ dialog button{float:right;padding:5px 9px}
         <div><h3>Đã hoàn tất</h3><p>20 ảnh mưa đêm qua QC, ba lượt train và demo cục bộ.</p></div>
         <div><h3>Kiểm chứng thêm</h3><p>Lặp qua nhiều seed, tăng tập test ảnh thật và xem kết quả theo lớp.</p></div>
         <div><h3>Mưa ngày và đêm quang</h3><p>20 ảnh thử, thêm 80 ảnh khi cấu hình ổn định.</p></div>
-        <div><h3>Mở rộng thời tiết</h3><p>60 ảnh tuyết ngày và đêm, 20 ảnh mây và sương mù.</p></div>
+        <div><h3>Mở rộng thời tiết</h3><p><a href="#slide-8">Tuyết ngày và đêm</a> (60 ảnh), <a href="#slide-9">Cloudy</a> (10 ảnh) và <a href="#slide-10">Foggy</a> (10 ảnh).</p></div>
       </div>
       <footer class="source"><a href="https://github.com/namhai923/weather-diffusion-N3-08A/blob/codex/bdd100k-night-rain-pilot/docs/planMVP.md">Kế hoạch MVP đầy đủ</a></footer>
     </section>
+    <section class="slide" id="slide-8" aria-labelledby="title-8">
+      <h2 id="title-8">Snowy ban ngày và ban đêm</h2>
+      <p class="intro">Dùng cùng 30 ảnh nguồn ban ngày cho hai biến thể. Dự kiến 60 ảnh sinh.</p>
+      <div class="columns">
+        <article class="weather-mode">
+          <h3>Snowy + Day</h3>
+          <p class="preset">Snow 80 · góc nắng +45°</p>
+          <p>Khi QC, kiểm tra viền xe, người đi bộ và biển báo. Nền hoặc tuyết sáng có thể làm mất ranh giới vật thể.</p>
+          <p>Tập test dùng ảnh <code>snowy + daytime</code></p>
+        </article>
+        <article class="weather-mode">
+          <h3>Snowy + Night</h3>
+          <p class="preset">Snow 80 · góc nắng −25°</p>
+          <p>Khi QC, rà xe xa và người trong vùng tối. Dùng Flick để kiểm xem quầng đèn có che thân xe hoặc làm lệch box.</p>
+          <p>Tập test dùng ảnh <code>snowy + night</code></p>
+        </article>
+      </div>
+      <footer class="source">Chạy một ảnh thử cho mỗi cấu hình. Lưu ZIP và thống kê QC theo từng biến thể.</footer>
+    </section>
+
+    <section class="slide" id="slide-9" aria-labelledby="title-9">
+      <h2 id="title-9">Cloudy ban ngày</h2>
+      <p class="intro">Dự kiến 10 ảnh sinh từ cùng 10 ảnh nguồn dùng cho lượt Foggy.</p>
+      <div class="columns">
+        <article class="weather-mode">
+          <h3>Cấu hình sinh</h3>
+          <p class="preset">Clear + Day · Cloudiness 80</p>
+          <p>Trong Fine-tune, giữ mưa, sương, tuyết và độ ướt ở 0. Ảnh đích cần có bầu trời nhiều mây, bóng dịu và mặt đường khô.</p>
+        </article>
+        <article class="weather-mode">
+          <h3>Rà box khi đổi ánh sáng</h3>
+          <p>Dùng Before / After để kiểm tra viền xe và người trên nền ít tương phản. Sửa box nếu ranh giới nhìn rõ và khung bị lệch.</p>
+          <p>Tập test dùng ảnh <code>overcast + daytime</code></p>
+        </article>
+      </div>
+      <footer class="source">Chạy một ảnh thử. Báo số ảnh giữ, sửa và loại riêng cho Cloudy.</footer>
+    </section>
+
+    <section class="slide" id="slide-10" aria-labelledby="title-10">
+      <h2 id="title-10">Foggy ban ngày</h2>
+      <p class="intro">Dự kiến 10 ảnh sinh. Dùng cùng 10 ảnh nguồn với Cloudy để quan sát tác động của sương theo khoảng cách.</p>
+      <div class="columns">
+        <article class="weather-mode">
+          <h3>Cấu hình sinh</h3>
+          <p class="preset">Foggy + Day · Fog density 80</p>
+          <p>Góc nắng +45°. Xem thử một cặp ảnh để kiểm tra vật thể ở xa mờ hơn vật thể gần.</p>
+        </article>
+        <article class="weather-mode">
+          <h3>Ưu tiên vật thể xa</h3>
+          <p>Rà xe, người và đèn giao thông xa. Mở các box YOLO báo mất để xác nhận vật thể còn nhận ra được hay đã bị sương che kín.</p>
+          <p>Tập test dùng ảnh <code>foggy + daytime</code></p>
+        </article>
+      </div>
+      <footer class="source">Ghi số ảnh thật có nhãn trước khi báo mAP riêng cho Foggy.</footer>
+    </section>
+
   </main>
   <nav class="controls" hidden aria-label="Điều khiển trình chiếu">
     <div class="navgroup">
