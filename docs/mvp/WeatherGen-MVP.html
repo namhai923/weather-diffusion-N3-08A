@@ -198,6 +198,29 @@ dialog button{float:right;padding:5px 9px}
       <footer class="source">376 box trước QC, 353 box sau QC. Ảnh 16a98dc3-c4e841ab © Regents of the University of California.</footer>
     </section>
 
+    <section class="slide" id="post-qc" aria-labelledby="title-post-qc">
+      <h2 id="title-post-qc">Sau QC, kiểm và chia dữ liệu để làm gì?</h2>
+      <p class="intro">Kiểm tra nhãn trước khi train, rồi đo riêng tác động của ảnh sinh và việc sửa box.</p>
+      <div class="columns">
+        <article class="weather-mode">
+          <h3>Kiểm dữ liệu trước khi train</h3>
+          <p>Ghép đúng từng ảnh với nhãn đã xuất, rà box trùng hoặc vượt khung, rồi chuyển nhãn sang định dạng YOLO.</p>
+          <p>Kiểm tra ID video nguồn để các tập train, validation và test tách biệt.</p>
+        </article>
+        <article class="weather-mode">
+          <h3>Chia theo mục đích đánh giá</h3>
+          <p><strong>Train</strong> dùng 200 ảnh gốc và các biến thể từ tập này. <strong>Validation</strong> dùng 30 ảnh mưa đêm thật để chọn checkpoint.</p>
+          <p><strong>Test</strong> giữ riêng 30 ảnh mưa đêm thật khác để chấm cả ba mô hình sau khi train.</p>
+        </article>
+      </div>
+      <div class="delta-grid">
+        <div><strong>Raw so với Baseline</strong><span>Thêm 20 ảnh sinh cùng box BDD gốc để đo ích lợi của việc bổ sung ảnh sinh.</span></div>
+        <div><strong>QC so với Raw</strong><span>Giữ nguyên 20 JPEG và thay bộ nhãn để đo tác động của việc sửa box.</span></div>
+      </div>
+      <footer class="source">Ba mô hình dùng cùng checkpoint khởi tạo YOLO11n và cùng cấu hình train.</footer>
+    </section>
+
+
     <section class="slide" id="slide-5" aria-labelledby="title-5">
       <h2 id="title-5">Ảnh sinh cải thiện mAP trong pilot</h2>
       <p class="intro">Nhánh raw có mAP cao nhất. Nhánh QC có Recall cao nhất trên cùng 30 ảnh test mưa đêm.</p>
