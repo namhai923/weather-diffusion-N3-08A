@@ -1,6 +1,8 @@
 # WeatherGen MVP dùng Kaggle và QC cục bộ
 
-[Kế hoạch chung](../planMVP.md) · [Slide trình bày cho team](WeatherGen-MVP.pptx) · [Kết quả pilot và ví dụ sửa box](results.md)
+[Kế hoạch chung](../planMVP.md) · [Slide HTML](WeatherGen-MVP.html) · [Slide PowerPoint](WeatherGen-MVP.pptx) · [Kết quả pilot và ví dụ sửa box](results.md)
+
+Tải file slide HTML rồi mở bằng trình duyệt. File đã nhúng ảnh và số liệu. Dùng phím mũi tên để đổi slide hoặc dùng **In / lưu PDF** để xuất bản in.
 
 ## Vì sao cần QC
 
