@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Job, Weather } from '../../../shared/api/client'
 import { isImage, isJson, useFileDrop, useZoneHover } from '../../../shared/ui/fileDrop/useFileDrop'
 import { DownloadLink } from '../../../shared/ui/download/DownloadLink'
@@ -84,7 +84,8 @@ export function SingleView({
   const cardRef = useRef<HTMLElement>(null)
   // read when a run ends, so a run that ends on another tab can say so
   const activeRef = useRef(active)
-  useEffect(() => {
+  // a layout effect: set as the tab switches, before a run can end
+  useLayoutEffect(() => {
     activeRef.current = active
   }, [active])
 

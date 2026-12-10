@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { type Job } from '../../../shared/api/client'
 import { AllDone } from './AllDone'
 import { stampCall } from './stampCall'
@@ -30,7 +30,7 @@ import { DriftingClouds, Mascot } from '../../../shared/ui/mascot/Mascot'
 import { checkNote } from '../../../shared/lib/checkNote'
 import { CheckLine, DecisionBadge } from '../../../shared/ui/labels/LabelCheck'
 import { HoverTip, InfoIcon } from '../../../shared/ui/tip/HoverTip'
-import { BackIcon, DownloadIcon, TickIcon, TrashIcon } from '../../../shared/ui/icons/icons'
+import { BackIcon, DownloadIcon, RerollIcon, TickIcon, TrashIcon } from '../../../shared/ui/icons/icons'
 import '../../../shared/ui/download/download.css'
 import { prefersMotion } from '../../../shared/ui/motion/prefersMotion'
 
@@ -190,6 +190,39 @@ function RowName({ name }: { name: string }) {
   )
 }
 
+// the empty list shows the calls to come: what each means and its key
+const CALLS: { name: string; when: string; keyCap: string; tone: string; icon: ReactNode }[] = [
+  { name: 'Keep as is', when: 'looks right', keyCap: 'K', tone: 'keep', icon: <TickIcon /> },
+  { name: 'Keep my fixes', when: 'after you move a box', keyCap: 'F', tone: 'fixed', icon: <BoxIcon /> },
+  { name: 'Regenerate', when: 'try another picture', keyCap: 'R', tone: 'again', icon: <RerollIcon /> },
+  { name: 'Dump', when: 'not usable', keyCap: 'D', tone: 'dump', icon: <TrashIcon /> },
+]
+
+function BoxIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <rect x="4" y="6" width="16" height="12" rx="1.5" strokeDasharray="4 3" />
+    </svg>
+  )
+}
+
+function FourCalls() {
+  return (
+    <ul className="review-list call-list">
+      {CALLS.map((c, k) => (
+        <li key={c.keyCap} style={{ '--turn': k } as CSSProperties}>
+          <span className={`call-tile ${c.tone}`}>{c.icon}</span>
+          <span className="review-row-name">
+            <b>{c.name}</b>
+            <small>{c.when}</small>
+          </span>
+          <kbd>{c.keyCap}</kbd>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 const KEYS: [string[], string][] = [
   [['K'], 'Keep as is'],
   [['F'], 'Keep fixes'],
@@ -328,7 +361,8 @@ export function ReviewView({
   const [fresh, setFresh] = useState(false) // a regenerated picture wipes in
   // read when a regenerate ends, so one that ends on another tab can say so
   const activeRef = useRef(active)
-  useEffect(() => {
+  // a layout effect: set as the tab switches, before a run can end
+  useLayoutEffect(() => {
     activeRef.current = active
   }, [active])
 
@@ -818,7 +852,13 @@ export function ReviewView({
           )}
           <div className="list-head">
             <h3>
-              {queue.length ? LIST_TITLE[filter] : 'To review'} <span className="muted">· {listed.length}</span>
+              {queue.length ? (
+                <>
+                  {LIST_TITLE[filter]} <span className="muted">· {listed.length}</span>
+                </>
+              ) : (
+                'Your four calls'
+              )}
             </h3>
           </div>
           {listed.length > 0 ? (
@@ -844,20 +884,7 @@ export function ReviewView({
           ) : queue.length ? (
             <p className="muted small">{filter === 'todo' ? 'None to go.' : 'None here.'}</p>
           ) : (
-            <>
-              {/* where the images will be: still rows that fade out down the card */}
-              <ul className="review-list ghost-list" aria-hidden="true">
-                {[0, 1, 2, 3, 4, 5, 6, 7].map((k) => (
-                  <li key={k}>
-                    <span className="ghost-thumb" />
-                    <span className="ghost-lines">
-                      <i />
-                      <i />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <FourCalls />
           )}
           {/* the passed images skip the queue: the list's last row brings them in */}
           {passedCount > 0 && (

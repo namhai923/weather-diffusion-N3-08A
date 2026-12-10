@@ -335,45 +335,104 @@
   font-weight: 500;
 }
 
-/* placeholder rows in the empty list */
-.review-list.ghost-list {
-  max-height: 260px;
-  overflow: hidden;
-  mask-image: linear-gradient(#000 20%, transparent);
+/* the empty list: the four calls and their keys */
+.review-list.call-list {
+  flex: 0 1 auto;
 }
 
-.ghost-list li {
+.call-list li {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 6px;
 }
 
-.ghost-thumb {
+.call-tile {
   width: 84px;
   flex: none;
   aspect-ratio: 16 / 9;
-  border: 1.5px dashed #c9c9cf;
+  display: grid;
+  place-items: center;
   border-radius: 8px;
-  background: #fafafa;
 }
 
-.ghost-lines {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
+.call-tile svg {
+  width: 24px;
+  height: 24px;
 }
 
-.ghost-lines i {
-  height: 9px;
-  width: 80%;
-  border-radius: 9px;
-  background: #efeff1;
+.call-tile.keep {
+  background: #dcfce7;
+  color: #15803d;
 }
 
-.ghost-lines i + i {
-  width: 50%;
+.call-tile.fixed {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.call-tile.again {
+  background: #fff2d0;
+  color: #b45309;
+}
+
+.call-tile.dump {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.call-list kbd {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border: var(--outline);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 0 var(--ink);
+  font: 500 13px Roboto, sans-serif;
+}
+
+/* one key presses itself at a time, and its picture jumps */
+@media (prefers-reduced-motion: no-preference) {
+  .call-tile svg {
+    animation: call-jump 6s calc(var(--turn) * 1.5s + 0.8s) infinite;
+  }
+  .call-list kbd {
+    animation: call-press 6s calc(var(--turn) * 1.5s + 0.8s) infinite;
+  }
+}
+
+@keyframes call-press {
+  0%,
+  14%,
+  100% {
+    transform: none;
+    box-shadow: 0 2px 0 var(--ink);
+  }
+  6%,
+  9% {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+}
+
+@keyframes call-jump {
+  0%,
+  6%,
+  22%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: scale(1.6) rotate(-12deg);
+  }
+  16% {
+    transform: scale(0.9);
+  }
 }
 
 .review-card {
@@ -1071,6 +1130,7 @@
 
 /* keyboard shortcuts mean nothing on a touch screen */
 @media (hover: none) {
+  .call-list kbd,
   .keys-card {
     display: none;
   }

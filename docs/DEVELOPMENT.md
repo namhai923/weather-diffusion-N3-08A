@@ -297,7 +297,7 @@ The human makes the last call on every generated image; the check only sorts the
   image was sent or regenerated on purpose). Order: rejects, then reviews, oldest first.
 - Empty queue: the review card keeps its place with a grey stage, the buttons "Run a batch" and
   "Generate one image" (the shell passes `onOpenBatch` / `onOpenSingle`), and, when the check
-  passed some images, "Review them too" (shows the passed ones). The list shows still grey rows that fade out; Export and the shortcuts sit at the column's bottom in every state (`.review-foot`).
+  passed some images, "Review them too" (shows the passed ones). The list shows "Your four calls": the calls with their keys, one pressing itself at a time; Export and the shortcuts sit at the column's bottom in every state (`.review-foot`).
 - Decisions: **Keep as is** (K; counts for the graded labels-kept metric), **Keep with fixed
   labels** (F; only after a label change), **Regenerate** (R; quick picks, next seed, original labels;
   replaces the image and clears the call), **Dump** (D). Arrows move, Space shows the original.
