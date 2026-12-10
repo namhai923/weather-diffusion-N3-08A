@@ -3,12 +3,33 @@
 Both load their model on first use. Tests pass small fakes with the same methods instead.
 """
 
+import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional, Protocol, Sequence
 
 from PIL import Image
 
 from .matching import Box
+
+
+def _resolve_model_path(model: str) -> Path:
+    path = Path(model).expanduser()
+    if (
+        path.suffix.lower() != ".pt"
+        or path.is_absolute()
+        or path.exists()
+        or path.parent != Path(".")
+    ):
+        return path
+
+    cache_dir = os.getenv("YOLO_CACHE_DIR")
+    if cache_dir:
+        return Path(cache_dir).expanduser() / path.name
+    diffusion_cache = os.getenv("WEATHER_DIFFUSION_CACHE")
+    if diffusion_cache:
+        return Path(diffusion_cache).expanduser() / "yolo" / path.name
+    return Path.home() / ".cache" / "weather_diffusion" / "yolo" / path.name
 
 
 @dataclass(frozen=True)
@@ -50,6 +71,10 @@ class YoloDetector:
         if self._model is None:
             from ultralytics import YOLO
 
+            model_path = _resolve_model_path(self.model_name)
+            if model_path.suffix.lower() == ".pt":
+                model_path.parent.mkdir(parents=True, exist_ok=True)
+            self.model_name = str(model_path)
             self._model = YOLO(self.model_name)
         result = self._model.predict(
             img.convert("RGB"),

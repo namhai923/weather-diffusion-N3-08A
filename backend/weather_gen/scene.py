@@ -2,6 +2,7 @@
 physics day to night, dusk grade, exposure), overcast sky, winter snow cover and rain grade,
 so the model starts from the target condition. precondition_scene() runs them for a plan."""
 
+import zlib
 from dataclasses import dataclass
 from math import ceil
 from typing import Optional
@@ -113,7 +114,17 @@ def _daylight_exposure(img: Image.Image) -> float:
 
 # --- natural night -> day (A/B switch for the benchmark; read at call time) ---
 NATURAL_NIGHT_TO_DAY = True
+SEED_SURFACE_TEXTURE = True  # add asphalt grain to the diffusion input (night -> day), road only
+SURFACE_GRAIN = 6.0  # grain amplitude in 0..255 levels at the nearest road
 EQUALIZE_STRENGTH = 0.88  # 1.0 = full illumination equalization (old behaviour); lower keeps some natural light falloff
+
+
+def _image_seed(img: Image.Image, seed: int) -> int:
+    """Per-image seed: Weather.seed mixed with a hash of the image's own pixels. A batch that reuses
+    one Weather.seed would otherwise give every image the same procedural clouds and the same
+    sensor-noise pattern. The same image with the same seed still gives the same result."""
+    thumb = np.asarray(img.convert("RGB").resize((16, 16), Image.Resampling.BOX), dtype=np.uint8)
+    return (zlib.crc32(thumb.tobytes()) ^ (int(seed) * 2654435761)) & 0xFFFFFFFF
 
 
 def _box_mask(shape, boxes, pad: int = 4) -> np.ndarray:
@@ -152,18 +163,56 @@ def _denoise_chroma_in_shadows(lab: np.ndarray, shadow_w: np.ndarray) -> np.ndar
     return out
 
 
-def _neutralize_cast(lab: np.ndarray, sky_alpha: np.ndarray) -> np.ndarray:
-    """Gray-world correction on mid-tone, non-sky pixels. Median based and capped so a green
-    or red scene is not pushed to grey."""
+def _neutralize_cast(lab: np.ndarray, sky_alpha: np.ndarray, road_mask: Optional[np.ndarray] = None) -> np.ndarray:
+    """Colour-cast correction. Asphalt is close to neutral grey in daylight, so when segmentation
+    found road, the cast is read from the road pixels (a better reference than the whole frame,
+    where green trees and warm lights pull the median). Otherwise gray-world on the mid-tone
+    non-sky pixels. Median based and capped, so a real colour is never pushed to grey."""
     L = lab[..., 0]
-    valid = (sky_alpha < 0.2) & (L > 60.0) & (L < 215.0)
-    if int(valid.sum()) < 500:
-        return lab
+    mid = (L > 60.0) & (L < 215.0)
+    ref = None
+    if road_mask is not None and road_mask.shape == L.shape:
+        road = (road_mask > 0) & mid
+        if int(road.sum()) >= 1500:
+            ref, gain = road, 0.85
+    if ref is None:
+        ref, gain = (sky_alpha < 0.2) & mid, 0.7
+        if int(ref.sum()) < 500:
+            return lab
     out = lab.copy()
     for ch in (1, 2):
-        shift = float(np.clip(np.median(lab[..., ch][valid]) - 128.0, -14.0, 14.0))
-        out[..., ch] -= 0.7 * shift
+        shift = float(np.clip(np.median(lab[..., ch][ref]) - 128.0, -14.0, 14.0))
+        out[..., ch] -= gain * shift
     return out
+
+
+def _seed_surface_texture(
+    rgb: np.ndarray,
+    road_mask: Optional[np.ndarray],
+    disparity: Optional[np.ndarray],
+    seed: int,
+    protected_boxes=(),
+    amount: float = 3.0,
+) -> np.ndarray:
+    """The denoising that removes the night sensor noise also removes the asphalt's own texture,
+    and a ControlNet with no edges or texture to hold paints smooth brush-like fields there.
+    Add fine and medium grain on the road only (weaker far away, none inside the protected
+    boxes) so the model has something to keep. Luminance noise: nothing moves."""
+    if road_mask is None or road_mask.shape != rgb.shape[:2]:
+        return rgb
+    h, w = rgb.shape[:2]
+    m = cv2.GaussianBlur((road_mask > 0).astype(np.float32), (0, 0), 3.0)
+    m *= 1.0 - _box_mask((h, w), protected_boxes, pad=2)
+    if float(m.max()) < 0.05:
+        return rgb
+    rng = np.random.default_rng(int(seed) + 13)
+    fine = cv2.GaussianBlur(rng.standard_normal((h, w)).astype(np.float32), (0, 0), 0.9)
+    coarse = cv2.GaussianBlur(rng.standard_normal((h, w)).astype(np.float32), (0, 0), 2.6)
+    noise = 0.6 * fine / max(float(fine.std()), 1e-6) + 0.8 * coarse / max(float(coarse.std()), 1e-6)
+    near = 1.0
+    if disparity is not None and disparity.shape == (h, w):
+        near = 0.35 + 0.65 * np.clip(disparity.astype(np.float32), 0.0, 1.0)
+    return rgb + (noise * amount * near * m)[..., None]
 
 
 def _daylight_depth_cues(
@@ -248,6 +297,8 @@ def _retinex_night_to_day_tone(
     cloud: float = 0.0,
     disparity: Optional[np.ndarray] = None,
     protected_boxes=(),
+    road_mask: Optional[np.ndarray] = None,
+    seed: int = 0,
 ) -> tuple[np.ndarray, float]:
     """Retinex spatial illumination equalization: eliminates dark unlit night lanes & headlight cones,
     denoises shadow JPEG macroblocks, and neutralizes sodium orange cast.
@@ -291,11 +342,14 @@ def _retinex_night_to_day_tone(
     for ch in (1, 2):
         lab[..., ch] = 128.0 + (lab[..., ch] - 128.0) * (1.0 - 0.45 * sh_w[..., 0])
     if natural:
-        lab = _neutralize_cast(lab, sky_alpha)
+        lab = _neutralize_cast(lab, sky_alpha, road_mask)
 
     relit = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB).astype(np.float32)
     if natural:
         relit = _daylight_depth_cues(relit, disparity, sky_alpha, cloud, protected_boxes)
+        if SEED_SURFACE_TEXTURE:
+            relit = _seed_surface_texture(relit, road_mask, disparity, seed, protected_boxes, SURFACE_GRAIN)
+        relit = np.clip(relit, 0.0, 255.0)
     return relit, ev
 
 
@@ -708,6 +762,8 @@ def precondition_scene(
             cloud=cloud,
             disparity=disparity,
             protected_boxes=protected_boxes,
+            road_mask=seg.road_mask if seg.available else None,
+            seed=_image_seed(raw_rgb_img, w.seed),
         )
         relighting = "retinex_daylight"
     elif plan.day_to_night:
@@ -742,7 +798,7 @@ def precondition_scene(
         if sky_alpha.max() >= 0.15:
             pixels = _grade_daytime_sky_halo_free(pixels, source_pixels, sky_alpha, cloud)
             if NATURAL_NIGHT_TO_DAY:
-                pixels = _add_sky_clouds(pixels, sky_alpha, cloud, w.seed)
+                pixels = _add_sky_clouds(pixels, sky_alpha, cloud, _image_seed(raw_rgb_img, w.seed))
                 pixels = _soften_skyline(pixels, sky_alpha, cloud, protected_boxes)
             sky_coverage = _sky_coverage_percent(sky_alpha)
             sky_status = "applied"

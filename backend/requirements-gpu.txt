@@ -5,3 +5,4 @@ diffusers>=0.27
 transformers>=4.40
 accelerate>=0.30
 peft>=0.11         # LCM-LoRA fast mode
+ultralytics>=8.3   # YOLO vehicle boxes (AGPL-3.0) protect cars during night -> day diffusion

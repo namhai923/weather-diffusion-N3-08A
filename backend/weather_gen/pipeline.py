@@ -29,13 +29,46 @@ from .physics import (
 from .plan import EditPlan
 from .prompt import build_prompt
 from .restore import restore_visible_object_details
-from .scene import Precondition, SceneMasks, _box_mask, precondition_scene
+from .scene import Precondition, SceneMasks, _box_mask, _image_seed, precondition_scene
 from .segmentation import colorize_segmentation
 from .weather import Weather
 
 # Night -> day: second depth pass on the relit frame (A/B switch for the benchmark; read at call time).
 REFINE_DEPTH_ON_RELIT = True
 DAY_PROFILE_PATH = Path(__file__).with_name("day_profile.json")  # made by build_day_profile()
+_VEHICLE_LABELS = frozenset({"car", "truck", "bus", "motorcycle"})
+
+
+def _detect_vehicle_boxes(img: Image.Image) -> list[tuple[float, float, float, float]]:
+    """Use the verifier's object detector to find vehicle boxes for latent pinning."""
+    try:
+        from verify import shared_verifier
+
+        detections = shared_verifier().detector.detect(img)
+    except (ImportError, OSError) as e:
+        print(f"[weather_gen] vehicle detection unavailable ({type(e).__name__}: {e}); no vehicles pinned")
+        return []
+
+    return [
+        detection.box
+        for detection in detections
+        if detection.label in _VEHICLE_LABELS and detection.score >= 0.25
+    ]
+
+
+def _boxes_for_diffusion(
+    img: Image.Image,
+    plan: EditPlan,
+    protected_boxes,
+    *,
+    use_diffusion: bool,
+    box_pin: bool,
+    fast_lcm: bool,
+):
+    boxes = list(protected_boxes or ())
+    if plan.night_to_day and use_diffusion and box_pin and not fast_lcm and not boxes:
+        return _detect_vehicle_boxes(img)
+    return boxes
 
 
 def generate(
@@ -62,7 +95,8 @@ def generate(
     Returns (image, meta), or (image, meta, intermediates) with return_intermediates=True.
     use_diffusion=False runs the CPU physics-only preview; without torch installed it uses a
     ramp instead of the depth model (meta "depth_source"). protected_boxes: GT boxes
-    (x1, y1, x2, y2 or BDD label dicts), pinned during denoising when box_pin=True.
+    (x1, y1, x2, y2 or BDD label dicts), pinned during denoising when box_pin=True. Night-to-day
+    runs auto-detect vehicles for pinning when no boxes are supplied.
     The *_effect_scale arguments override the post-diffusion physics strength (None = module
     defaults). The dusk and rain priors are flags in weather_gen.plan (DUSK_PRIOR, RAIN_PRIOR).
     models: the depth, segmentation and diffusion adapters (default shared_models();
@@ -72,6 +106,7 @@ def generate(
     w = plan.weather
     resolved_device = detect_device(device)
     models = models or shared_models()
+    protected_boxes = list(protected_boxes or ())
 
     depth = _estimate_depth(img, plan, models, resolved_device, use_diffusion)
     distance = 1.0 - depth.disparity
@@ -119,6 +154,15 @@ def generate(
         if progress.active():
             progress.report("depth", image=colorize_depth(depth.disparity, img.size))
 
+    diffusion_boxes = _boxes_for_diffusion(
+        img,
+        plan,
+        protected_boxes,
+        use_diffusion=use_diffusion,
+        box_pin=box_pin,
+        fast_lcm=fast_lcm,
+    )
+
     if use_diffusion:
         diffused_img, run = diffuse(
             img,
@@ -129,7 +173,7 @@ def generate(
             device=resolved_device,
             fast_lcm=fast_lcm,
             preconditioned_img=pre_img,
-            protected_boxes=protected_boxes,
+            protected_boxes=diffusion_boxes,
             masks=masks,
             box_pin=box_pin,
             models=models,
@@ -145,7 +189,7 @@ def generate(
         )
         if plan.night_to_day and scene_settings.NATURAL_NIGHT_TO_DAY:
             # colour and tone only (same size, no warp): the boxes stay valid
-            base = naturalize_night_to_day(base, masks.sky_alpha, w.seed, protected_boxes)
+            base = naturalize_night_to_day(base, masks.sky_alpha, _image_seed(img, w.seed), diffusion_boxes)
         # label-safe physics after diffusion: it cannot move objects
         scales = PhysicsScales.after_diffusion(fog_effect_scale, precip_effect_scale, snow_effect_scale)
     else:

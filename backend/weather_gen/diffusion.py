@@ -60,6 +60,11 @@ class DiffusionRun:
 # on its own against the benchmark before turning it on.
 NIGHT_DAY_CANNY_FROM_RELIT = False
 
+# Night -> day A/B constants (defaults = the previous behaviour). Try NIGHT_DAY_GUIDANCE 5.0 and
+# NIGHT_DAY_TILE_END 0.55 one at a time against the benchmark.
+NIGHT_DAY_GUIDANCE = 6.5
+NIGHT_DAY_TILE_END = 0.42
+
 STRENGTH_RANGE = {"min": 0.32, "max": 0.60}
 CANNY_WEIGHT, DEPTH_WEIGHT, TILE_WEIGHT = 0.72, 0.78, 0.30
 
@@ -311,7 +316,7 @@ def diffuse(
     tile_scale = TILE_WEIGHT * control_scale
 
     if plan.night_to_day:
-        tile_end = 0.42
+        tile_end = NIGHT_DAY_TILE_END
     elif plan.day_to_night:
         canny_scale = 0.68 * control_scale
         depth_scale = 0.76 * control_scale
@@ -345,7 +350,7 @@ def diffuse(
 
     num_steps = steps if steps is not None else (6 if active_lcm else 30)
     effective_steps = max(num_steps, ceil(5.0 / max(strength, 0.1)))
-    guidance = 1.8 if active_lcm else 6.5
+    guidance = 1.8 if active_lcm else (NIGHT_DAY_GUIDANCE if plan.night_to_day else 6.5)
 
     extra = {}
     pin_cells = 0

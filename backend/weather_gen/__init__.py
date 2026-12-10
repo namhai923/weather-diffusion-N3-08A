@@ -14,7 +14,8 @@ Pipeline (one module each):
                  night lamp removal and Retinex relighting, dusk grade, overcast sky, rain grade
                  with wet road and reflections, winter snow cover
     diffusion    Canny + Depth + Tile ControlNet img2img (1024x576 on GPUs with >= 10 GB),
-                 DPM++ 2M Karras; ground-truth boxes pinned to the input latents for part of the run
+                 DPM++ 2M Karras; protected boxes pinned to the input latents for part of the run
+                 (night -> day auto-detects vehicles with the verifier's YOLO when boxes are absent)
     restore      fine source detail restored after diffusion
     physics      2.5D physics after diffusion: rain streaks, snowflakes, fog
     pipeline     generate() ties the steps together and records what ran in the meta dict

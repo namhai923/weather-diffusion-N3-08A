@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BDD100K Weather Augmentation & Label Sanitizer MVP - Slide Deck</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #0b0f19;
+            color: #e2e8f0;
+        }
+
+        .code-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .slide {
+            display: none;
+            opacity: 0;
+            transform: translateY(12px);
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+
+        .slide.active {
+            display: flex;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.75);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .badge-keep {
+            background: rgba(34, 197, 94, 0.15);
+            color: #4ade80;
+            border: 1px solid rgba(34, 197, 94, 0.3);
+        }
+
+        .badge-ignore {
+            background: rgba(234, 179, 8, 0.15);
+            color: #facc15;
+            border: 1px solid rgba(234, 179, 8, 0.3);
+        }
+
+        .badge-drop {
+            background: rgba(239, 68, 68, 0.15);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .badge-reject {
+            background: rgba(168, 85, 247, 0.15);
+            color: #c084fc;
+            border: 1px solid rgba(168, 85, 247, 0.3);
+        }
+    </style>
+</head>
+
+<body class="h-screen w-screen flex flex-col justify-between overflow-hidden select-none">
+
+    <!-- Top Navigation Header -->
+    <header class="h-16 border-b border-gray-800/80 px-8 flex items-center justify-between glass-panel z-20">
+        <div class="flex items-center space-x-3">
+            <div
+                class="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center font-bold text-white shadow-lg shadow-cyan-500/20">
+                AI
+            </div>
+            <div>
+                <h1 class="text-sm font-bold text-white tracking-wide">BDD100K Weather Augmentation & Label Sanitizer
+                </h1>
+                <p class="text-xs text-gray-400">Build Phase Defense • Vingroup AI Thực Chiến (Cohort V)</p>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-4">
+            <span id="slide-indicator"
+                class="text-xs font-semibold px-3 py-1 rounded-full bg-gray-800 text-cyan-400 border border-gray-700">
+                Slide 1 / 11
+            </span>
+            <button onclick="toggleFullscreen()"
+                class="p-2 rounded-lg bg-gray-800/80 hover:bg-gray-700 text-gray-300 transition" title="Toàn màn hình">
+                <i data-lucide="maximize" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Slide Content Area -->
+    <main class="flex-1 relative overflow-y-auto px-6 py-6 md:px-12 flex items-center justify-center">
+
+        <!-- SLIDE 1: BÀI TOÁN CỐT LÕI -->
+        <section class="slide active flex-col w-full max-w-6xl space-y-6">
+            <div
+                class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-semibold uppercase tracking-wider w-max">
+                <i data-lucide="target" class="w-3.5 h-3.5"></i>
+                <span>Bài toán cốt lõi & Thách thức kỹ thuật</span>
+            </div>
+
+            <h2 class="text-3xl md:text-4xl font-extrabold text-white leading-tight">
+                Sinh ảnh thời tiết Đêm/Mưa nhưng phải <span
+                    class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">giữ nguyên cấu trúc
+                    Bounding Box</span>
+            </h2>
+
+            <p class="text-gray-300 text-base leading-relaxed max-w-4xl">
+                Mục tiêu: Đổi điều kiện thời tiết (Ngày → Đêm, Nắng → Mưa) của BDD100K để tăng cường dữ liệu huấn luyện,
+                tái sử dụng toàn bộ 100% nhãn BBox gốc mà không cần tốn chi phí gán nhãn lại từ đầu.
+            </p>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+                <div
+                    class="glass-panel p-6 rounded-2xl border-cyan-500/30 relative overflow-hidden group hover:border-cyan-500/60 transition">
+                    <div class="flex justify-between items-start mb-4">
+                        <span class="px-2.5 py-1 rounded bg-cyan-500/20 text-cyan-300 text-xs font-bold">NHÁNH A
+                            (SONG SONG)</span>
+                        <span class="text-xs text-gray-400 font-mono">1-step GAN-Diffusion</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-white mb-2">CycleGAN-Turbo</h3>
+                    <p class="text-gray-400 text-sm mb-4">Phụ trách <strong>cảnh thoáng &amp; Live Demo</strong>: suy luận siêu tốc 1 bước (~0.3–0.7s, 4–6GB VRAM) với checkpoint sẵn.</p>
+                    <div class="flex items-center text-xs text-emerald-400 space-x-1 font-medium">
+                        <i data-lucide="check-circle" class="w-4 h-4"></i>
+                        <span>Có sẵn checkpoint BDD100K day2night &amp; clear2rain</span>
+                    </div>
+                </div>
+
+                <div
+                    class="glass-panel p-6 rounded-2xl border-purple-500/30 relative overflow-hidden group hover:border-purple-500/60 transition">
+                    <div class="flex justify-between items-start mb-4">
+                        <span class="px-2.5 py-1 rounded bg-purple-500/20 text-purple-300 text-xs font-bold">NHÁNH B
+                            (SONG SONG)</span>
+                        <span class="text-xs text-gray-400 font-mono">Spatial Control Diffusion</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-white mb-2">ControlNet + SDXL-Turbo</h3>
+                    <p class="text-gray-400 text-sm mb-4">Phụ trách <strong>cảnh đông &amp; vật thể siêu nhỏ</strong>: khóa cứng cấu trúc cạnh Canny / Depth ngay từ đầu (chạy batch offline).</p>
+                    <div class="flex items-center text-xs text-purple-300 space-x-1 font-medium">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        <span>Được Pre-Router chọn song song ngay từ Data Labeling</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 2: BẢNG SO SÁNH KỸ THUẬT -->
+        <section class="slide flex-col w-full max-w-6xl space-y-5">
+            <div class="flex justify-between items-center">
+                <div
+                    class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-400 text-xs font-semibold uppercase tracking-wider">
+                    <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+                    <span>Ma trận đánh giá đa tiêu chí</span>
+                </div>
+                <span class="text-xs text-gray-400">So sánh khả năng đáp ứng MVP 6 tuần</span>
+            </div>
+
+            <h2 class="text-2xl md:text-3xl font-extrabold text-white">
+                CycleGAN-Turbo vs ControlNet + SDXL-Turbo
+            </h2>
+
+            <div class="overflow-x-auto glass-panel rounded-2xl">
+                <table class="w-full text-left text-sm text-gray-300">
+                    <thead class="bg-gray-800/80 text-xs uppercase text-gray-400 border-b border-gray-700">
+                        <tr>
+                            <th class="py-3 px-5">Tiêu chí đánh giá</th>
+                            <th class="py-3 px-5 text-cyan-400">CycleGAN-Turbo</th>
+                            <th class="py-3 px-5 text-purple-400">ControlNet + SDXL-Turbo</th>
+                            <th class="py-3 px-5">Tác động tới MVP</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-800 text-xs md:text-sm">
+                        <tr class="hover:bg-gray-800/40">
+                            <td class="py-3 px-5 font-semibold text-white">Giữ bố cục & BBox</td>
+                            <td class="py-3 px-5 text-cyan-300">⭐⭐⭐⭐ (Khá tốt, xe xa hơi nhòe)</td>
+                            <td class="py-3 px-5 text-purple-300">⭐⭐⭐⭐⭐ (Khóa cứng cạnh/chiều sâu)</td>
+                            <td class="py-3 px-5 text-gray-400">Sanitizer xử lý triệt để phần nhòe</td>
+                        </tr>
+                        <tr class="hover:bg-gray-800/40">
+                            <td class="py-3 px-5 font-semibold text-white">Tốc độ suy luận</td>
+                            <td class="py-3 px-5 font-bold text-emerald-400">1 bước (0.3s - 0.7s/ảnh)</td>
+                            <td class="py-3 px-5 text-yellow-400">1 - 4 bước (1.8s - 4.5s/ảnh)</td>
+                            <td class="py-3 px-5 text-emerald-300 font-medium">Bấm demo live mượt mà</td>
+                        </tr>
+                        <tr class="hover:bg-gray-800/40">
+                            <td class="py-3 px-5 font-semibold text-white">Sự sẵn sàng Checkpoint</td>
+                            <td class="py-3 px-5 font-bold text-emerald-400">Có sẵn day2night & clear2rain</td>
+                            <td class="py-3 px-5 text-red-400">Phải tự prompt & build pipeline</td>
+                            <td class="py-3 px-5 text-gray-400">Tiết kiệm 2 tuần dev time</td>
+                        </tr>
+                        <tr class="hover:bg-gray-800/40">
+                            <td class="py-3 px-5 font-semibold text-white">Yêu cầu VRAM GPU</td>
+                            <td class="py-3 px-5 text-cyan-300">~6 - 8 GB (chạy được trên laptop/RTX phổ thông)</td>
+                            <td class="py-3 px-5 text-purple-300">~12 - 16 GB (cần GPU server lớn)</td>
+                            <td class="py-3 px-5 text-gray-400">An toàn khi demo trực tiếp</td>
+                        </tr>
+                        <tr class="hover:bg-gray-800/40">
+                            <td class="py-3 px-5 font-semibold text-white">Khả năng mở rộng VN</td>
+                            <td class="py-3 px-5 text-cyan-300">Train LoRA unpaired (~500 ảnh/miền)</td>
+                            <td class="py-3 px-5 text-purple-300">Cần adapter phức tạp hơn</td>
+                            <td class="py-3 px-5 text-gray-400">Dễ thích nghi dashcam VN</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- SLIDE 3 (MỚI): SO SÁNH HÌNH ẢNH 2 PHÉP CHUYỂN ĐỔI & THỜI GIAN CHẠY -->
+        <section class="slide flex-col w-full max-w-6xl space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+                <div
+                    class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-semibold uppercase tracking-wider">
+                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                    <span>So sánh trực quan 2 phép chuyển đổi & Thời gian chạy</span>
+                </div>
+                <div class="inline-flex rounded-lg bg-gray-800/90 p-1 border border-gray-700 text-xs">
+                    <button id="tab-night" onclick="switchWeatherTab('night')"
+                        class="px-3 py-1 rounded-md bg-cyan-600 text-white font-bold transition">1. Ngày → Đêm</button>
+                    <button id="tab-rain" onclick="switchWeatherTab('rain')"
+                        class="px-3 py-1 rounded-md text-gray-300 hover:text-white font-medium transition">2. Quang →
+                        Mưa</button>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between">
+                <h2 class="text-xl md:text-2xl font-extrabold text-white">
+                    Minh họa đầu ra theo BBox & Lý do chọn <span class="text-cyan-400">CycleGAN-Turbo</span>
+                </h2>
+                <span
+                    class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2.5 py-0.5 rounded-full">
+                    Minh họa kỹ thuật (chèn ảnh BDD100K thật ở Tuần 2)
+                </span>
+            </div>
+
+            <!-- Panel 1: Ngày -> Đêm -->
+            <div id="panel-night" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Ảnh gốc -->
+                <div class="glass-panel p-3 rounded-xl border-gray-700 space-y-2">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="font-bold text-white">Ảnh gốc (Ban ngày)</span>
+                        <span class="text-gray-400 font-mono">Ground Truth</span>
+                    </div>
+                    <svg viewBox="0 0 320 170" class="w-full rounded-lg border border-gray-700 bg-sky-900">
+                        <rect width="320" height="85" fill="#7dd3fc" />
+                        <rect y="85" width="320" height="85" fill="#334155" />
+                        <polygon points="130,85 190,85 270,170 50,170" fill="#475569" />
+                        <line x1="160" y1="90" x2="160" y2="165" stroke="#fde047" stroke-width="2"
+                            stroke-dasharray="8,6" />
+                        <!-- Xe gần -->
+                        <rect x="65" y="102" width="68" height="40" rx="5" fill="#ef4444" />
+                        <rect x="63" y="100" width="72" height="44" fill="none" stroke="#22c55e" stroke-width="2" />
+                        <text x="65" y="96" fill="#4ade80" font-size="9" font-family="monospace">car (rõ)</text>
+                        <!-- Xe xa -->
+                        <rect x="155" y="90" width="22" height="14" rx="2" fill="#e2e8f0" />
+                        <rect x="153" y="88" width="26" height="18" fill="none" stroke="#22c55e" stroke-width="1.5" />
+                        <text x="148" y="84" fill="#4ade80" font-size="8" font-family="monospace">car xa</text>
+                        <!-- Người đi bộ -->
+                        <rect x="230" y="98" width="12" height="28" rx="3" fill="#f97316" />
+                        <rect x="228" y="96" width="16" height="32" fill="none" stroke="#22c55e" stroke-width="1.5" />
+                        <text x="215" y="92" fill="#4ade80" font-size="8" font-family="monospace">pedestrian</text>
+                        <!-- Biển báo -->
+                        <rect x="274" y="60" width="16" height="16" fill="#eab308" />
+                        <rect x="281" y="76" width="3" height="24" fill="#94a3b8" />
+                        <rect x="272" y="58" width="20" height="20" fill="none" stroke="#22c55e" stroke-width="1.5" />
+                    </svg>
+                    <p class="text-[11px] text-gray-400">4 nhãn BBox chuẩn từ <code
+                            class="text-cyan-300">det_train.json</code>.</p>
+                </div>
+
+                <!-- CycleGAN-Turbo -->
+                <div class="glass-panel p-3 rounded-xl border-cyan-500/50 space-y-2">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="font-bold text-cyan-300">CycleGAN-Turbo (Đêm)</span>
+                        <span
+                            class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px]">~0.3–0.7s</span>
+                    </div>
+                    <svg viewBox="0 0 320 170" class="w-full rounded-lg border border-cyan-500/40 bg-slate-950">
+                        <rect width="320" height="85" fill="#090d16" />
+                        <rect y="85" width="320" height="85" fill="#111827" />
+                        <polygon points="130,85 190,85 270,170 50,170" fill="#1e293b" />
+                        <line x1="160" y1="90" x2="160" y2="165" stroke="#ca8a04" stroke-width="1.5"
+                            stroke-dasharray="8,6" />
+                        <!-- Xe gần rõ đèn -->
+                        <rect x="65" y="102" width="68" height="40" rx="5" fill="#7f1d1d" />
+                        <circle cx="75" cy="128" r="4" fill="#fef08a" />
+                        <circle cx="122" cy="128" r="4" fill="#fef08a" />
+                        <rect x="63" y="100" width="72" height="44" fill="none" stroke="#22c55e" stroke-width="2" />
+                        <text x="65" y="96" fill="#4ade80" font-size="9" font-family="monospace">Keep</text>
+                        <!-- Xe xa chỉ còn 2 đốm đèn -->
+                        <circle cx="161" cy="97" r="2" fill="#fef08a" />
+                        <circle cx="171" cy="97" r="2" fill="#fef08a" />
+                        <rect x="153" y="88" width="26" height="18" fill="none" stroke="#eab308" stroke-width="1.5"
+                            stroke-dasharray="3,2" />
+                        <text x="148" y="84" fill="#facc15" font-size="8" font-family="monospace">Ignore (mờ)</text>
+                        <!-- Người đi bộ tối -->
+                        <rect x="230" y="98" width="12" height="28" rx="3" fill="#431407" opacity="0.75" />
+                        <rect x="228" y="96" width="16" height="32" fill="none" stroke="#22c55e" stroke-width="1.5" />
+                        <text x="220" y="92" fill="#4ade80" font-size="8" font-family="monospace">Keep</text>
+                        <!-- Biển báo -->
+                        <rect x="274" y="60" width="16" height="16" fill="#a16207" />
+                        <rect x="272" y="58" width="20" height="20" fill="none" stroke="#22c55e" stroke-width="1.5" />
+                    </svg>
+                    <p class="text-[11px] text-gray-300">Giữ đúng vị trí BBox; xe xa chỉ còn 2 đốm đèn → Sanitizer gợi ý
+                        <span class="text-yellow-400 font-semibold">Ignore</span>.
+                    </p>
+                </div>
+
+                <!-- ControlNet + SDXL-Turbo -->
+                <div class="glass-panel p-3 rounded-xl border-purple-500/40 space-y-2">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="font-bold text-purple-300">ControlNet + SDXL-Turbo</span>
+                        <span
+                            class="px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-300 font-mono text-[10px]">~1.8–4.5s</span>
+                    </div>
+                    <svg viewBox="0 0 320 170" class="w-full rounded-lg border border-purple-500/40 bg-slate-950">
+                        <rect width="320" height="85" fill="#0b1120" />
+                        <rect y="85" width="320" height="85" fill="#172033" />
+                        <polygon points="130,85 190,85 270,170 50,170" fill="#1e293b" />
+                        <line x1="160" y1="90" x2="160" y2="165" stroke="#eab308" stroke-width="2"
+                            stroke-dasharray="8,6" />
+                        <!-- Xe gần sắc cạnh -->
+                        <rect x="65" y="102" width="68" height="40" rx="5" fill="#991b1b" />
+                        <circle cx="75" cy="128" r="4" fill="#fef08a" />
+                        <circle cx="122" cy="128" r="4" fill="#fef08a" />
+                        <rect x="63" y="100" width="72" height="44" fill="none" stroke="#22c55e" stroke-width="2" />
+                        <text x="65" y="96" fill="#4ade80" font-size="9" font-family="monospace">Keep</text>
+                        <!-- Xe xa giữ cạnh -->
+                        <rect x="155" y="90" width="22" height="14" rx="2" fill="#475569" />
+                        <circle cx="160" cy="98" r="2" fill="#fef08a" />
+                        <circle cx="171" cy="98" r="2" fill="#fef08a" />
+                        <rect x="153" y="88" width="26" height="18" fill="none" stroke="#22c55e" stroke-width="1.5" />
+                        <text x="150" y="84" fill="#4ade80" font-size="8" font-family="monospace">Keep</text>
+                        <!-- Người đi bộ -->
+                        <rect x="230" y="98" width="12" height="28" rx="3" fill="#7c2d12" />
+                        <rect x="228" y="96" width="16" height="32" fill="none" stroke="#22c55e" stroke-width="1.5" />
+                        <!-- Biển báo -->
+                        <rect x="274" y="60" width="16" height="16" fill="#ca8a04" />
+                        <rect x="272" y="58" width="20" height="20" fill="none" stroke="#22c55e" stroke-width="1.5" />
+                    </svg>
+                    <p class="text-[11px] text-gray-300">Khóa cạnh sắc nét hơn, nhưng <strong>chậm gấp 3–5x</strong> và
+                        chưa có checkpoint sẵn cho BDD100K.</p>
+                </div>
+            </div>
+
+            <!-- Panel 2: Quang -> Mưa -->
+            <div id="panel-rain" class="hidden grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Ảnh gốc -->
+                <div class="glass-panel p-3 rounded-xl border-gray-700 space-y-2">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="font-bold text-white">Ảnh gốc (Trời quang)</span>
+                        <span class="text-gray-400 font-mono">Ground Truth</span>
+                    </div>
+                    <svg viewBox="0 0 320 170" class="w-full rounded-lg border border-gray-700 bg-sky-900">
+                        <rect width="320" height="85" fill="#93c5fd" />
+                        <rect y="85" width="320" height="85" fill="#334155" />
+                        <polygon points="130,85 190,85 270,170 50,170" fill="#475569" />
+                        <rect x="65" y="102" width="68" height="40" rx="5" fill="#ef4444" />
+                        <rect x="63" y="100" width="72" height="44" fill="none" stroke="#22c55e" stroke-width="2" />
+                        <rect x="155" y="90" width="22" height="14" rx="2" fill="#e2e8f0" />
+                        <rect x="153" y="88" width="26" height="18" fill="none" stroke="#22c55e" stroke-width="1.5" />
+                        <rect x="230" y="98" width="12" height="28" rx="3" fill="#f97316" />
+                        <rect x="228" y="96" width="16" height="32" fill="none" stroke="#22c55e" stroke-width="1.5" />
+                    </svg>
+                    <p class="text-[11px] text-gray-400">Đường khô, không có vệt phản quang hay màn mưa che phủ.</p>
+                </div>
+
+                <!-- CycleGAN-Turbo Mưa -->
+                <div class="glass-panel p-3 rounded-xl border-cyan-500/50 space-y-2">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="font-bold text-cyan-300">CycleGAN-Turbo (Mưa)</span>
+                        <span
+                            class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px]">~0.3–0.7s</span>
+                    </div>
+                    <svg viewBox="0 0 320 170" class="w-full rounded-lg border border-cyan-500/40 bg-slate-800">
+                        <rect width="320" height="85" fill="#334155" />
+                        <rect y="85" width="320" height="85" fill="#1e293b" />
+                        <polygon points="130,85 190,85 270,170 50,170" fill="#273549" />
+                        <!-- Phản quang mặt đường ướt -->
+                        <ellipse cx="99" cy="150" rx="26" ry="5" fill="#ef4444" opacity="0.25" />
+                        <rect x="65" y="102" width="68" height="40" rx="5" fill="#b91c1c" />
+                        <rect x="63" y="100" width="72" height="44" fill="none" stroke="#22c55e" stroke-width="2" />
+                        <rect x="155" y="90" width="22" height="14" rx="2" fill="#94a3b8" opacity="0.65" />
+                        <rect x="153" y="88" width="26" height="18" fill="none" stroke="#eab308" stroke-width="1.5"
+                            stroke-dasharray="3,2" />
+                        <rect x="230" y="98" width="12" height="28" rx="3" fill="#c2410c" opacity="0.8" />
+                        <rect x="228" y="96" width="16" height="32" fill="none" stroke="#22c55e" stroke-width="1.5" />
+                        <!-- Hạt mưa -->
+                        <line x1="40" y1="20" x2="32" y2="50" stroke="#cbd5e1" stroke-width="1" opacity="0.5" />
+                        <line x1="120" y1="15" x2="112" y2="45" stroke="#cbd5e1" stroke-width="1" opacity="0.5" />
+                        <line x1="200" y1="30" x2="192" y2="60" stroke="#cbd5e1" stroke-width="1" opacity="0.5" />
+                        <line x1="265" y1="20" x2="257" y2="55" stroke="#cbd5e1" stroke-width="1" opacity="0.5" />
+                    </svg>
+                    <p class="text-[11px] text-gray-300">Sinh mặt đường ướt phản quang & hạt mưa trong 1 bước; xe xa hơi
+                        nhòe được gán <span class="text-yellow-400 font-semibold">Ignore</span>.</p>
+                </div>
+
+                <!-- ControlNet Mưa -->
+                <div class="glass-panel p-3 rounded-xl border-purple-500/40 space-y-2">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="font-bold text-purple-300">ControlNet + SDXL-Turbo</span>
+                        <span
+                            class="px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-300 font-mono text-[10px]">~1.8–4.5s</span>
+                    </div>
+                    <svg viewBox="0 0 320 170" class="w-full rounded-lg border border-purple-500/40 bg-slate-800">
+                        <rect width="320" height="85" fill="#3f4e63" />
+                        <rect y="85" width="320" height="85" fill="#1e293b" />
+                        <polygon points="130,85 190,85 270,170 50,170" fill="#2c3a4f" />
+                        <ellipse cx="99" cy="150" rx="28" ry="6" fill="#ef4444" opacity="0.35" />
+                        <rect x="65" y="102" width="68" height="40" rx="5" fill="#dc2626" />
+                        <rect x="63" y="100" width="72" height="44" fill="none" stroke="#22c55e" stroke-width="2" />
+                        <rect x="155" y="90" width="22" height="14" rx="2" fill="#cbd5e1" />
+                        <rect x="153" y="88" width="26" height="18" fill="none" stroke="#22c55e" stroke-width="1.5" />
+                        <rect x="230" y="98" width="12" height="28" rx="3" fill="#ea580c" />
+                        <rect x="228" y="96" width="16" height="32" fill="none" stroke="#22c55e" stroke-width="1.5" />
+                        <line x1="60" y1="10" x2="50" y2="50" stroke="#e2e8f0" stroke-width="1" opacity="0.6" />
+                        <line x1="150" y1="20" x2="140" y2="60" stroke="#e2e8f0" stroke-width="1" opacity="0.6" />
+                        <line x1="240" y1="12" x2="230" y2="52" stroke="#e2e8f0" stroke-width="1" opacity="0.6" />
+                    </svg>
+                    <p class="text-[11px] text-gray-300">Texture mưa & phản quang rất nét, nhưng chậm và phải tự
+                        prompt/tinh chỉnh nhiều.</p>
+                </div>
+            </div>
+
+            <!-- Thông số nhẹ hơn mức nào & Lý do chi tiết -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div class="glass-panel p-3.5 rounded-xl border-cyan-500/30 space-y-1.5">
+                    <div class="font-bold text-cyan-300 flex items-center space-x-1.5">
+                        <i data-lucide="cpu" class="w-4 h-4"></i>
+                        <span>Nhẹ hơn ~3.7x về Tham số</span>
+                    </div>
+                    <p class="text-gray-300">• <strong>CycleGAN-Turbo:</strong> ~<strong>1.0B</strong> tổng (~0.33B
+                        trainable LoRA/adapter trên nền SD-Turbo).</p>
+                    <p class="text-gray-400">• <strong>ControlNet + SDXL:</strong> ~<strong>3.7B–3.9B</strong> (SDXL
+                        UNet 2.6B + 2 Text Encoders 0.82B + ControlNet 0.3–0.5B).</p>
+                </div>
+
+                <div class="glass-panel p-3.5 rounded-xl border-emerald-500/30 space-y-1.5">
+                    <div class="font-bold text-emerald-300 flex items-center space-x-1.5">
+                        <i data-lucide="memory-stick" class="w-4 h-4"></i>
+                        <span>Tiết kiệm 2–3x VRAM & Thời gian</span>
+                    </div>
+                    <p class="text-gray-300">• <strong>VRAM FP16:</strong> Chỉ <strong>4–6 GB</strong> (so với
+                        <strong>12–16 GB+</strong> của SDXL+ControlNet) → chạy chung được với <code
+                            class="text-emerald-300">YOLO11s</code> trên 1 GPU 8–12 GB.
+                    </p>
+                    <p class="text-gray-400">• <strong>Tốc độ:</strong> <strong>1 bước (~0.3–0.7s/ảnh)</strong> vs
+                        multi-step + trích Canny/Depth (~1.8–4.5s/ảnh).</p>
+                </div>
+
+                <div class="glass-panel p-3.5 rounded-xl border-blue-500/30 space-y-1.5">
+                    <div class="font-bold text-blue-300 flex items-center space-x-1.5">
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        <span>4 Lý do chốt cho MVP 6 tuần</span>
+                    </div>
+                    <p class="text-gray-300">1) Có sẵn checkpoint <code class="text-cyan-300">day2night</code> & <code
+                            class="text-cyan-300">clear2rain</code>; 2) Học Unpaired (không cần ảnh cặp); 3) Đủ nhanh để
+                        demo live 1-click & đạt KPI ảnh/giờ; 4) Điểm mờ nhẹ đã có Sanitizer lọc.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 4 (MỚI): QUY TRÌNH GÁN NHÃN KHI CHỌN CYCLEGAN-TURBO -->
+        <section class="slide flex-col w-full max-w-6xl space-y-4">
+            <div
+                class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold uppercase tracking-wider w-max">
+                <i data-lucide="tags" class="w-3.5 h-3.5"></i>
+                <span>Quy trình gán nhãn & Kiểm soát chất lượng</span>
+            </div>
+
+            <h2 class="text-2xl md:text-3xl font-extrabold text-white">
+                Chọn CycleGAN-Turbo thì xử lý gán nhãn như thế nào?
+            </h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <!-- Luồng chính -->
+                <div class="glass-panel p-5 rounded-2xl border-cyan-500/40 space-y-3">
+                    <div class="flex justify-between items-center">
+                        <span class="px-2.5 py-1 rounded bg-cyan-500/20 text-cyan-300 text-xs font-bold">LUỒNG CHÍNH
+                            (DEMO & KPI)</span>
+                        <span class="text-xs text-gray-400">Ảnh BDD100K có sẵn nhãn</span>
+                    </div>
+                    <ol class="text-xs text-gray-300 space-y-2 list-decimal list-inside">
+                        <li><strong>Nạp Ground-Truth:</strong> Không dùng detector gán lại; lấy trực tiếp BBox từ <code
+                                class="text-cyan-300">det_train.json</code> / <code
+                                class="text-cyan-300">det_val.json</code> (khớp qua trường <code
+                                class="text-cyan-300">name</code>).</li>
+                        <li><strong>Sinh ảnh Đêm/Mưa:</strong> CycleGAN-Turbo biến đổi ảnh, giữ nguyên hệ tọa độ BBox
+                            gốc.</li>
+                        <li><strong>Sanitizer gợi ý:</strong> So khớp tín hiệu YOLO11s trên ảnh đích + độ mờ vùng box để
+                            đề xuất trạng thái.</li>
+                        <li><strong>Duyệt Delete-Only:</strong> Người duyệt <strong>chỉ giữ, ẩn hoặc xóa</strong> (không
+                            vẽ mới ở ảnh đích) → Xuất nhãn YOLO.</li>
+                    </ol>
+                </div>
+
+                <!-- Luồng phụ -->
+                <div class="glass-panel p-5 rounded-2xl border-indigo-500/40 space-y-3">
+                    <div class="flex justify-between items-center">
+                        <span class="px-2.5 py-1 rounded bg-indigo-500/20 text-indigo-300 text-xs font-bold">LUỒNG PHỤ
+                            (MỞ RỘNG VN)</span>
+                        <span class="text-xs text-gray-400">Ảnh upload chưa có nhãn</span>
+                    </div>
+                    <ol class="text-xs text-gray-300 space-y-2 list-decimal list-inside">
+                        <li><strong>Pre-label ảnh gốc:</strong> Dùng <code class="text-indigo-300">YOLO11s</code> đề
+                            xuất pseudo-box trên ảnh gốc (vật thể dễ nhìn hơn).</li>
+                        <li><strong>Sửa/thêm box nguồn:</strong> Người duyệt <strong>bắt buộc được thêm box bị sót & sửa
+                                box sai</strong> ngay ở bước nguồn (tránh sót người đi bộ trước khi đổi thời tiết).</li>
+                        <li><strong>Sinh ảnh & Sanitizer:</strong> Đưa qua CycleGAN-Turbo → Sanitizer duyệt
+                            <strong>Delete-Only</strong> ở ảnh đích.
+                        </li>
+                        <li><strong>Tách KPI:</strong> Đo riêng khỏi KPI bảo toàn nhãn chuẩn của BDD100K.</li>
+                    </ol>
+                </div>
+            </div>
+
+            <!-- 4 Quyết định -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                <div class="p-3 rounded-xl badge-keep">
+                    <div class="font-bold mb-1">1. Keep (Cấp Box)</div>
+                    <p class="opacity-90">Vật thể còn nhận diện rõ, BBox khớp đúng vị trí → Giữ nguyên để train.</p>
+                </div>
+                <div class="p-3 rounded-xl badge-ignore">
+                    <div class="font-bold mb-1">2. Ignore (Cấp Box)</div>
+                    <p class="opacity-90">Mơ hồ (chỉ còn 2 đốm đèn). <em>MVP: loại ảnh có Ignore nếu YOLO chưa hỗ trợ
+                            ignore mask.</em></p>
+                </div>
+                <div class="p-3 rounded-xl badge-drop">
+                    <div class="font-bold mb-1">3. Drop box (Cấp Box)</div>
+                    <p class="opacity-90">Vùng đó là negative hợp lệ (vật thể biến mất/bị che khuất hoàn toàn) → Xóa
+                        box.</p>
+                </div>
+                <div class="p-3 rounded-xl badge-reject">
+                    <div class="font-bold mb-1">4. Reject image (Cấp Ảnh)</div>
+                    <p class="opacity-90">Sinh ảo giác vật thể mới hoặc lệch cấu trúc phải vẽ lại → Loại cả ảnh.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 6: SƠ ĐỒ RỦI RO & BẪY DATA POISONING -->
+        <section class="slide flex-col w-full max-w-6xl space-y-6">
+            <div
+                class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold uppercase tracking-wider w-max">
+                <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+                <span>Tư duy Data-Centric AI</span>
+            </div>
+
+            <h2 class="text-3xl font-extrabold text-white">
+                Tại sao sinh ảnh đẹp vẫn chưa đủ? <span class="text-amber-400">Bẫy Data Poisoning</span>
+            </h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div class="glass-panel p-5 rounded-xl border-red-500/30 flex flex-col justify-between">
+                    <div>
+                        <div
+                            class="w-9 h-9 rounded-lg bg-red-500/20 text-red-400 flex items-center justify-center font-bold mb-3">
+                            1</div>
+                        <h4 class="font-bold text-white mb-2 text-base">Ảo giác (Hallucination)</h4>
+                        <p class="text-xs text-gray-400 leading-relaxed">Model sinh thêm vật thể giả hoặc biến đổi vệt
+                            bóng đêm thành đốm đèn, gây nhiễu False Positive.</p>
+                    </div>
+                    <span class="mt-4 text-xs font-mono text-red-400">→ Cần Reject Image</span>
+                </div>
+
+                <div class="glass-panel p-5 rounded-xl border-yellow-500/30 flex flex-col justify-between">
+                    <div>
+                        <div
+                            class="w-9 h-9 rounded-lg bg-yellow-500/20 text-yellow-400 flex items-center justify-center font-bold mb-3">
+                            2</div>
+                        <h4 class="font-bold text-white mb-2 text-base">Mờ vật thể xa & trời mưa</h4>
+                        <p class="text-xs text-gray-400 leading-relaxed">Xe ở xa hoặc người đi bộ bị nhòe chỉ còn 2 chấm
+                            sáng, phạt nhầm hàm loss khi ép detector học.</p>
+                    </div>
+                    <span class="mt-4 text-xs font-mono text-yellow-400">→ Cần Ignore Box</span>
+                </div>
+
+                <div class="glass-panel p-5 rounded-xl border-emerald-500/30 flex flex-col justify-between">
+                    <div>
+                        <div
+                            class="w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold mb-3">
+                            3</div>
+                        <h4 class="font-bold text-white mb-2 text-base">Giải pháp: Module Sanitizer</h4>
+                        <p class="text-xs text-gray-400 leading-relaxed">Đề xuất 4 quyết định: Keep, Ignore, Drop,
+                            Reject. Chỉ áp dụng Delete-Only ở ảnh đích.</p>
+                    </div>
+                    <span class="mt-4 text-xs font-mono text-emerald-400">→ Bảo toàn độ sạch nhãn</span>
+                </div>
+            </div>
+
+            <div
+                class="p-4 rounded-xl bg-gray-900/90 border border-gray-700 text-xs text-gray-300 flex items-center space-x-3">
+                <i data-lucide="info" class="w-5 h-5 text-cyan-400 flex-shrink-0"></i>
+                <span>Chính việc CycleGAN-Turbo có tỷ lệ nhòe nhẹ ở các ca khó là <strong>lý do khách quan nhất</strong>
+                    để chứng minh sự cần thiết của Sanitizer trước Hội đồng thẩm định!</span>
+            </div>
+        </section>
+
+        <!-- SLIDE 7: CHIẾN LƯỢC LAI (HYBRID PRE-ROUTING SONG SONG) -->
+        <section class="slide flex-col w-full max-w-6xl space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold uppercase tracking-wider w-max">
+                    <i data-lucide="git-branch" class="w-3.5 h-3.5"></i>
+                    <span>Kiến trúc kết hợp 2 Model (Pre-Routing Song Song)</span>
+                </div>
+                <span class="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-full">
+                    Mỗi ảnh chỉ chạy đúng 1 model ngay từ đầu (không chạy lại 2 lần)
+                </span>
+            </div>
+
+            <h2 class="text-2xl md:text-3xl font-extrabold text-white">
+                Phân luồng song song từ đầu: <span class="text-cyan-400">Nhánh Nhanh</span> &amp; <span class="text-purple-400">Nhánh Cảnh Khó</span>
+            </h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div class="glass-panel p-5 rounded-2xl border-cyan-500/40 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-300">NHÁNH A: LUỒNG CHÍNH (ONLINE / BATCH)</span>
+                        <span class="text-xs text-emerald-400 font-mono">~0.3–0.7s • 4–6GB VRAM</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-white">CycleGAN-Turbo</h3>
+                    <ul class="text-xs md:text-sm text-gray-300 space-y-2">
+                        <li class="flex items-start space-x-2">
+                            <i data-lucide="arrow-right" class="w-4 h-4 text-cyan-400 mt-0.5 flex-shrink-0"></i>
+                            <span>Xử lý <strong>100% Live Demo</strong> &amp; toàn bộ ảnh cảnh thoáng, ít vật thể siêu nhỏ.</span>
+                        </li>
+                        <li class="flex items-start space-x-2">
+                            <i data-lucide="arrow-right" class="w-4 h-4 text-cyan-400 mt-0.5 flex-shrink-0"></i>
+                            <span>Ảnh đạt chuẩn <code class="text-emerald-300">Keep</code> qua Sanitizer được nạp thẳng vào tập train chính.</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="glass-panel p-5 rounded-2xl border-purple-500/40 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold px-3 py-1 rounded-full bg-purple-500/20 text-purple-300">NHÁNH B: CẢNH KHÓ (OFFLINE PRE-ROUTED)</span>
+                        <span class="text-xs text-yellow-300 font-mono">~1.8–4.5s • 12–16GB VRAM</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-white">ControlNet + SDXL-Turbo</h3>
+                    <ul class="text-xs md:text-sm text-gray-300 space-y-2">
+                        <li class="flex items-start space-x-2">
+                            <i data-lucide="arrow-right" class="w-4 h-4 text-purple-400 mt-0.5 flex-shrink-0"></i>
+                            <span>Được Pre-Router chọn <strong>ngay từ đầu</strong> cho ảnh gốc đông đúc, nhiều người đi bộ / biển báo siêu nhỏ.</span>
+                        </li>
+                        <li class="flex items-start space-x-2">
+                            <i data-lucide="arrow-right" class="w-4 h-4 text-purple-400 mt-0.5 flex-shrink-0"></i>
+                            <span>Khóa cạnh Canny/Depth giữ chi tiết nhỏ sắc nét ngay lần chạy đầu tiên, không tốn bước chạy qua CycleGAN.</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Sơ đồ luồng Routing -->
+            <div class="glass-panel p-4 rounded-xl flex flex-wrap items-center justify-around text-center text-xs gap-2">
+                <div>
+                    <p class="text-gray-400">Ảnh nguồn + BBox</p>
+                    <p class="font-bold text-white text-sm">Data Labeling</p>
+                </div>
+                <div class="text-gray-500 font-bold">→</div>
+                <div>
+                    <p class="text-gray-400">Phân luồng (&lt;1ms)</p>
+                    <p class="font-bold text-amber-400 text-sm">Pre-Router</p>
+                </div>
+                <div class="text-gray-500 font-bold">→</div>
+                <div>
+                    <p class="text-gray-400">Chọn 1 trong 2 nhánh</p>
+                    <p class="font-bold text-cyan-400 text-sm">CycleGAN-Turbo <span class="text-gray-400">hoặc</span> <span class="text-purple-400">ControlNet</span></p>
+                </div>
+                <div class="text-gray-500 font-bold">→</div>
+                <div>
+                    <p class="text-gray-400">Kiểm định</p>
+                    <p class="font-bold text-emerald-400 text-sm">Sanitizer</p>
+                </div>
+                <div class="text-gray-500 font-bold">→</div>
+                <div>
+                    <p class="text-gray-400">Đầu ra sạch</p>
+                    <p class="font-bold text-blue-400 text-sm">Train YOLO11s (A/B/C)</p>
+                </div>
+            </div>
+
+            <!-- Chi tiết tính toán thời gian & quy tắc triển khai -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div class="glass-panel p-3.5 rounded-xl border-cyan-500/30 space-y-1">
+                    <div class="font-bold text-cyan-300 flex items-center space-x-1.5">
+                        <i data-lucide="timer" class="w-4 h-4"></i>
+                        <span>Tính toán nhanh trên 1.000 ảnh (0.5s vs 3.0s)</span>
+                    </div>
+                    <p class="text-gray-300">• <strong>Chạy ControlNet 100%:</strong> 1.000 × 3.0s = <span class="text-yellow-300 font-semibold">~50 phút</span> (Live Demo chậm ~3s).</p>
+                    <p class="text-gray-300">• <strong>Pre-Routing (75% CycleGAN / 25% ControlNet):</strong> (750 × 0.5s) + (250 × 3.0s) = <span class="text-emerald-400 font-semibold">~18.8 phút (nhanh hơn 2.7x)</span> vì không chạy thừa 2 lần.</p>
+                </div>
+                <div class="glass-panel p-3.5 rounded-xl border-amber-500/30 space-y-1">
+                    <div class="font-bold text-amber-300 flex items-center space-x-1.5">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                        <span>Quy tắc triển khai an toàn cho MVP 6 tuần</span>
+                    </div>
+                    <p class="text-gray-300">• <strong>Tuần 1–3 (Bắt buộc):</strong> Hoàn thiện trọn vẹn <strong>Nhánh A (CycleGAN-Turbo) + Sanitizer + YOLO11s</strong> để đảm bảo đúng hạn.</p>
+                    <p class="text-gray-300">• <strong>Tuần 4 (Nếu dư thời gian/GPU):</strong> Bật thêm Nhánh B (ControlNet offline) cho nhóm ảnh đầu vào nhiều vật thể nhỏ để so sánh A/B/C.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 8 (MỚI): PRE-ROUTER TỪ DATA LABELING & ĐƠN GIẢN HÓA CONTROLNET -->
+        <section class="slide flex-col w-full max-w-6xl space-y-4">
+            <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-semibold uppercase tracking-wider w-max">
+                <i data-lucide="split" class="w-3.5 h-3.5"></i>
+                <span>Pre-Routing ngay từ Data Labeling & Chuẩn hóa Interface</span>
+            </div>
+
+            <h2 class="text-2xl md:text-3xl font-extrabold text-white">
+                Chọn Model ngay từ đầu vào & Đơn giản hóa ControlNet theo CycleGAN-Turbo
+            </h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <!-- Cột 1: Pre-Router -->
+                <div class="glass-panel p-5 rounded-2xl border-cyan-500/40 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold px-2.5 py-1 rounded bg-cyan-500/20 text-cyan-300">1. PRE-ROUTER (&lt; 1ms)</span>
+                        <span class="text-xs text-gray-400">Rule-based từ BBox Labeling</span>
+                    </div>
+                    <h4 class="text-base font-bold text-white">Khi nào chọn model nào ngay khi nhận Data?</h4>
+                    <p class="text-xs text-gray-400">Không cần model AI nặng để phân luồng — đọc trực tiếp <strong>số lượng &amp; diện tích BBox</strong> từ <code class="text-cyan-300">det_train.json</code> (hoặc pseudo-box <code class="text-cyan-300">YOLO11s</code>):</p>
+                    <div class="space-y-2 text-xs">
+                        <div class="p-2.5 rounded-lg bg-cyan-950/40 border border-cyan-500/30">
+                            <span class="font-bold text-cyan-300">→ Chọn CycleGAN-Turbo ngay khi:</span>
+                            <p class="text-gray-300 mt-0.5">• Cảnh thoáng, mật độ thấp–trung bình (<code class="text-white">small_boxes &lt; 3</code>, ít người đi bộ nhỏ) hoặc đang ở chế độ <strong>Live Demo</strong> (~0.3–0.7s).</p>
+                        </div>
+                        <div class="p-2.5 rounded-lg bg-purple-950/40 border border-purple-500/30">
+                            <span class="font-bold text-purple-300">→ Chọn ControlNet ngay từ đầu (Offline) khi:</span>
+                            <p class="text-gray-300 mt-0.5">• Cảnh đông đúc chồng lấn, nhiều <code class="text-white">pedestrian / traffic sign</code> siêu nhỏ (&lt;1% khung hình) hoặc mức mưa/đêm khắc nghiệt.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cột 2: Đơn giản hóa ControlNet -->
+                <div class="glass-panel p-5 rounded-2xl border-purple-500/40 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold px-2.5 py-1 rounded bg-purple-500/20 text-purple-300">2. UNIFIED WRAPPER</span>
+                        <span class="text-xs text-gray-400">1 Format chung: day2night / clear2rain</span>
+                    </div>
+                    <h4 class="text-base font-bold text-white">Đóng gói ControlNet giống hệt CycleGAN-Turbo</h4>
+                    <p class="text-xs text-gray-400">Ẩn toàn bộ prompt &amp; tham số Diffusion phức tạp sau <strong>đúng 2 Preset</strong> + 3 mức cường độ:</p>
+                    <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-700 code-font text-[11px] text-cyan-300">
+                        generate(image, mode="day_to_night" | "clear_to_rain", level="Nhẹ"|"Vừa"|"Nặng")
+                    </div>
+                    <ul class="text-xs text-gray-300 space-y-1.5">
+                        <li>• <strong>ControlNet bên trong tự chạy:</strong> Tự trích Canny/Depth map + tự gắn Prompt Template cố định (<code class="text-purple-300">day2night</code> / <code class="text-purple-300">clear2rain</code>) + khóa <code class="text-white">seed</code> &amp; <code class="text-white">steps=2–4</code>.</li>
+                        <li>• <strong>CycleGAN-Turbo bên trong tự chạy:</strong> Dùng 1-step checkpoint + <strong>Alpha Blending</strong> (<code class="text-cyan-300">α</code>) theo 3 mức <code class="text-white">Nhẹ / Vừa / Nặng</code>.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="glass-panel p-3.5 rounded-xl border-emerald-500/30 text-xs text-gray-300 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="layers" class="w-4 h-4 text-emerald-400 flex-shrink-0"></i>
+                    <span><strong>Lợi ích kép:</strong> Mỗi ảnh chỉ chạy <strong>đúng 1 model sinh ảnh</strong> (tránh chạy 2 lần gây chậm), đầu ra đều chuẩn hóa <code class="text-emerald-300">16:9 + BBox [0,1]</code> đi thẳng vào <strong>Sanitizer (3-Zone Triage)</strong>.</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 5: LỘ TRÌNH 6 TUẦN TRIỂN KHAI -->
+        <section class="slide flex-col w-full max-w-6xl space-y-4">
+            <div
+                class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 text-xs font-semibold uppercase tracking-wider w-max">
+                <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                <span>Gantt Chart & Kế hoạch hành động</span>
+            </div>
+
+            <h2 class="text-2xl md:text-3xl font-extrabold text-white">
+                Lộ trình 6 Tuần Hoàn Thành MVP Build Phase
+            </h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 pt-1">
+                <div class="glass-panel p-4 rounded-xl border-gray-700/80">
+                    <span class="text-xs font-bold text-cyan-400 font-mono">TUẦN 1</span>
+                    <h4 class="font-bold text-white text-sm mt-1 mb-2">Data & Baseline</h4>
+                    <p class="text-xs text-gray-400 leading-relaxed">Tải BDD100K Images + JSON. Convert 10 lớp sang YOLO
+                        format. Tách tập Night/Rain thật từ det_val.</p>
+                </div>
+
+                <div class="glass-panel p-4 rounded-xl border-gray-700/80">
+                    <span class="text-xs font-bold text-blue-400 font-mono">TUẦN 2 - 3</span>
+                    <h4 class="font-bold text-white text-sm mt-1 mb-2">Pre-Router &amp; 2 Nhánh GenAI</h4>
+                    <p class="text-xs text-gray-400 leading-relaxed">Dựng Pre-Router + Unified Wrapper cho cả
+                        CycleGAN-Turbo &amp; ControlNet. Xây Sanitizer (3-Zone Triage) &amp; UI duyệt 4 quyết định.</p>
+                </div>
+
+                <div class="glass-panel p-4 rounded-xl border-gray-700/80">
+                    <span class="text-xs font-bold text-purple-400 font-mono">TUẦN 4 - 5</span>
+                    <h4 class="font-bold text-white text-sm mt-1 mb-2">Huấn luyện A/B/C</h4>
+                    <p class="text-xs text-gray-400 leading-relaxed">Train YOLO11s: Real-only vs Real + CycleGAN vs
+                        Real + Song song (CycleGAN + ControlNet). Đo mAP &amp; tốc độ duyệt.</p>
+                </div>
+
+                <div class="glass-panel p-4 rounded-xl border-emerald-500/50 bg-emerald-950/20">
+                    <span class="text-xs font-bold text-emerald-400 font-mono">TUẦN 6</span>
+                    <h4 class="font-bold text-white text-sm mt-1 mb-2">Tối ưu & Demo</h4>
+                    <p class="text-xs text-gray-400 leading-relaxed">Pre-load GPU VRAM, đo latency 20-30 lượt. Chuẩn bị
+                        ảnh backup và bảo vệ bài thuyết trình trước BTC.</p>
+                </div>
+            </div>
+
+            <div class="glass-panel p-4 rounded-xl text-xs space-y-2">
+                <div class="font-bold text-white flex items-center space-x-2">
+                    <i data-lucide="play" class="w-4 h-4 text-emerald-400"></i>
+                    <span>Kịch bản Demo 3 lượt không rủi ro tại buổi bảo vệ:</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-gray-300">
+                    <div class="p-2.5 rounded bg-gray-800/60"><strong>Lượt 1:</strong> Chọn ảnh nguồn → Bấm Đêm/Mưa →
+                        Hiện Before/After nguyên vẹn BBox.</div>
+                    <div class="p-2.5 rounded bg-gray-800/60"><strong>Lượt 2:</strong> Ca khó (xe gần Keep, vật thể xa
+                        mờ Ignore) + 1 ví dụ Reject ảnh ảo giác.</div>
+                    <div class="p-2.5 rounded bg-gray-800/60"><strong>Lượt 3:</strong> So sánh dự đoán YOLO11s Real-only
+                        vs Real+Synthetic trên ảnh Night thật.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SLIDE 6: TẠI SAO THUYẾT PHỤC BTC -->
+        <section class="slide flex-col w-full max-w-6xl space-y-5">
+            <div
+                class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-pink-500/10 border border-pink-500/30 text-pink-400 text-xs font-semibold uppercase tracking-wider w-max">
+                <i data-lucide="award" class="w-3.5 h-3.5"></i>
+                <span>Giá trị bảo vệ luận điểm</span>
+            </div>
+
+            <h2 class="text-3xl font-extrabold text-white">
+                Vì sao chọn Kiến trúc Song song này &amp; Giá trị thuyết phục BTC?
+            </h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div class="glass-panel p-5 rounded-xl border-gray-700 hover:border-cyan-500/50 transition">
+                    <div
+                        class="w-8 h-8 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold mb-3 text-sm">
+                        1</div>
+                    <h4 class="font-bold text-white mb-2 text-base">Lấy ưu điểm cả 2 thế giới</h4>
+                    <p class="text-xs text-gray-400 leading-relaxed">
+                        <strong>CycleGAN-Turbo</strong> giữ tốc độ &lt;1s cho Live Demo &amp; cảnh thoáng; <strong>ControlNet</strong> khóa cạnh cho cảnh đông vật thể nhỏ — nhanh hơn <strong>2.7x</strong> so với chạy ControlNet 100%.
+                    </p>
+                </div>
+
+                <div class="glass-panel p-5 rounded-xl border-gray-700 hover:border-emerald-500/50 transition">
+                    <div
+                        class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold mb-3 text-sm">
+                        2</div>
+                    <h4 class="font-bold text-white mb-2 text-base">Không chạy thừa, sạch dữ liệu</h4>
+                    <p class="text-xs text-gray-400 leading-relaxed">
+                        Pre-Router phân luồng ngay từ BBox gốc (mỗi ảnh chỉ chạy 1 model). Kết hợp <strong>Sanitizer</strong> &amp; đối chứng A/B/C đo mAP thật trên tập Night/Rain.
+                    </p>
+                </div>
+
+                <div class="glass-panel p-5 rounded-xl border-gray-700 hover:border-purple-500/50 transition">
+                    <div
+                        class="w-8 h-8 rounded-full bg-purple-500/20 text-purple-400 flex items-center justify-center font-bold mb-3 text-sm">
+                        3</div>
+                    <h4 class="font-bold text-white mb-2 text-base">Đa dạng hóa &amp; Mở rộng VN</h4>
+                    <p class="text-xs text-gray-400 leading-relaxed">
+                        Gộp dữ liệu từ 2 nhánh giúp <strong>YOLO11s</strong> học được phân phối ánh sáng/mưa đa dạng hơn, đồng thời luồng phụ sẵn sàng nạp dashcam Việt Nam (xe máy đông).
+                    </p>
+                </div>
+            </div>
+
+            <div
+                class="p-4 rounded-xl bg-gradient-to-r from-blue-900/30 to-purple-900/30 border border-blue-500/30 text-xs text-gray-300">
+                <strong>Thông điệp chốt trước BTC:</strong> <em>"Nhóm giải quyết bài toán cốt lõi: Làm sao để dữ liệu
+                    tổng hợp (Generative AI) thực sự làm tăng hiệu năng mô hình xe tự hành mà không mang lại rác dữ
+                    liệu."</em>
+            </div>
+        </section>
+
+        <!-- SLIDE 7: MỞ RỘNG ĐA THỜI TIẾT (SLIDE MỚI CẬP NHẬT) -->
+        <section class="slide flex-col w-full max-w-6xl space-y-5">
+            <div
+                class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-semibold uppercase tracking-wider w-max">
+                <i data-lucide="cloud-rain" class="w-3.5 h-3.5"></i>
+                <span>Khả năng mở rộng kiến trúc (Scalability)</span>
+            </div>
+
+            <h2 class="text-2xl md:text-3xl font-extrabold text-white">
+                Khả năng mở rộng đa thời tiết: <span class="text-cyan-400">Plug-and-Play Weather Adapters</span>
+            </h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Scope MVP -->
+                <div class="glass-panel p-5 rounded-2xl border-cyan-500/40 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold px-2.5 py-1 rounded bg-cyan-500/20 text-cyan-300">MVP 6 TUẦN (CAM
+                            KẾT)</span>
+                        <span class="text-xs text-gray-400">Official Checkpoints</span>
+                    </div>
+                    <h4 class="text-lg font-bold text-white">2 Điều kiện trọng yếu: Đêm & Mưa</h4>
+                    <p class="text-xs text-gray-300 leading-relaxed">
+                        Tập trung tối đa vào 2 điều kiện gây suy giảm mAP nặng nhất của camera quang học. Tận dụng 2
+                        checkpoint chính thức có sẵn để đảm bảo tiến độ và không phát sinh rủi ro huấn luyện GAN.
+                    </p>
+                    <div class="flex space-x-2 pt-2">
+                        <span
+                            class="px-3 py-1 rounded-lg bg-gray-800 text-xs text-cyan-400 font-mono">day2night.pkl</span>
+                        <span
+                            class="px-3 py-1 rounded-lg bg-gray-800 text-xs text-blue-400 font-mono">clear2rain.pkl</span>
+                    </div>
+                </div>
+
+                <!-- Post-MVP -->
+                <div class="glass-panel p-5 rounded-2xl border-purple-500/40 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold px-2.5 py-1 rounded bg-purple-500/20 text-purple-300">POST-MVP
+                            (ĐẶC THÙ VN)</span>
+                        <span class="text-xs text-gray-400">Plug-in Adapters</span>
+                    </div>
+                    <h4 class="text-lg font-bold text-white">Lộ trình mở rộng điều kiện thời tiết</h4>
+                    <ul class="text-xs text-gray-300 space-y-2">
+                        <li class="flex items-start space-x-2">
+                            <i data-lucide="cloud-fog" class="w-4 h-4 text-purple-400 flex-shrink-0 mt-0.5"></i>
+                            <span><strong>Sương mù (Foggy):</strong> Đèo dốc, miền núi phía Bắc mùa đông (BDD100K có sẵn
+                                tag 'foggy').</span>
+                        </li>
+                        <li class="flex items-start space-x-2">
+                            <i data-lucide="sun" class="w-4 h-4 text-yellow-400 flex-shrink-0 mt-0.5"></i>
+                            <span><strong>Lóa đèn pha / Ngược nắng (Glare):</strong> Rất phổ biến với camera xe tại
+                                đường hẹp Việt Nam.</span>
+                        </li>
+                        <li class="flex items-start space-x-2">
+                            <i data-lucide="waves" class="w-4 h-4 text-blue-400 flex-shrink-0 mt-0.5"></i>
+                            <span><strong>Ngập lụt mặt đường:</strong> Hiệu ứng phản quang vạch đường và bóng nước đô
+                                thị.</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div
+                class="p-4 rounded-xl bg-gray-900 border border-gray-700/80 text-xs text-gray-300 flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                    <i data-lucide="cpu" class="w-5 h-5 text-emerald-400"></i>
+                    <span>Toàn bộ Sanitizer, UI và Evaluator <strong>giữ nguyên 100%</strong> khi bổ sung Adapter thời
+                        tiết mới!</span>
+                </div>
+                <span class="text-emerald-400 font-mono font-bold">Zero Pipeline Refactoring</span>
+            </div>
+        </section>
+
+        <!-- SLIDE 8: CHECKLIST QUYẾT ĐỊNH CUỐI CÙNG -->
+        <section class="slide flex-col w-full max-w-6xl space-y-5">
+            <div
+                class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold uppercase tracking-wider w-max">
+                <i data-lucide="list-checks" class="w-3.5 h-3.5"></i>
+                <span>Chốt phương án thực thi</span>
+            </div>
+
+            <h2 class="text-3xl font-extrabold text-white">
+                Checklist Quyết Định Cuối Cùng Cho MVP 6 Tuần
+            </h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs md:text-sm">
+                <div class="glass-panel p-4 rounded-xl border-gray-700 flex justify-between items-center">
+                    <div>
+                        <p class="text-gray-400 text-xs">Kiến trúc sinh ảnh</p>
+                        <p class="font-bold text-white text-base">Song song Pre-Routing (CycleGAN + ControlNet)</p>
+                    </div>
+                    <span class="px-3 py-1 rounded bg-cyan-500/20 text-cyan-300 text-xs font-bold">Mỗi ảnh 1 Model</span>
+                </div>
+
+                <div class="glass-panel p-4 rounded-xl border-gray-700 flex justify-between items-center">
+                    <div>
+                        <p class="text-gray-400 text-xs">Điều kiện thời tiết</p>
+                        <p class="font-bold text-white text-base">Đêm & Mưa (2 Checkpoint)</p>
+                    </div>
+                    <span class="px-3 py-1 rounded bg-blue-500/20 text-blue-300 text-xs font-bold">Trọng yếu & An
+                        toàn</span>
+                </div>
+
+                <div class="glass-panel p-4 rounded-xl border-gray-700 flex justify-between items-center">
+                    <div>
+                        <p class="text-gray-400 text-xs">Loại nhãn đối tượng</p>
+                        <p class="font-bold text-white text-base">Object Bounding Box (10 Lớp)</p>
+                    </div>
+                    <span class="px-3 py-1 rounded bg-emerald-500/20 text-emerald-300 text-xs font-bold">Không ôm đồm
+                        Lane</span>
+                </div>
+
+                <div class="glass-panel p-4 rounded-xl border-gray-700 flex justify-between items-center">
+                    <div>
+                        <p class="text-gray-400 text-xs">Mô hình kiểm chứng</p>
+                        <p class="font-bold text-white text-base">YOLO11s Baseline cố định</p>
+                    </div>
+                    <span class="px-3 py-1 rounded bg-purple-500/20 text-purple-300 text-xs font-bold">A/B
+                        Evaluation</span>
+                </div>
+
+                <div class="glass-panel p-4 rounded-xl border-gray-700 flex justify-between items-center">
+                    <div>
+                        <p class="text-gray-400 text-xs">Bộ lọc nhãn (Core Contribution)</p>
+                        <p class="font-bold text-white text-base">Sanitizer (Keep / Ignore / Drop / Reject)</p>
+                    </div>
+                    <span class="px-3 py-1 rounded bg-amber-500/20 text-amber-300 text-xs font-bold">Delete-Only
+                        Policy</span>
+                </div>
+
+                <div class="glass-panel p-4 rounded-xl border-gray-700 flex justify-between items-center">
+                    <div>
+                        <p class="text-gray-400 text-xs">Định hướng Việt Nam</p>
+                        <p class="font-bold text-white text-base">Luồng phụ Pre-label + LoRA fine-tune</p>
+                    </div>
+                    <span class="px-3 py-1 rounded bg-indigo-500/20 text-indigo-300 text-xs font-bold">Domain
+                        Adaptation</span>
+                </div>
+            </div>
+
+            <div class="text-center pt-2">
+                <p class="text-xs text-gray-500">Nhấn phím <kbd
+                        class="px-2 py-0.5 rounded bg-gray-800 text-gray-300 border border-gray-700 font-mono">←</kbd>
+                    và <kbd
+                        class="px-2 py-0.5 rounded bg-gray-800 text-gray-300 border border-gray-700 font-mono">→</kbd>
+                    trên bàn phím để chuyển slide</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Bottom Controls & Slide Thumbnails -->
+    <footer class="h-16 border-t border-gray-800 px-8 flex items-center justify-between glass-panel z-20">
+        <div class="flex items-center space-x-2">
+            <button onclick="prevSlide()"
+                class="px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-white text-xs font-bold flex items-center space-x-1 transition">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                <span>Trước</span>
+            </button>
+            <button onclick="nextSlide()"
+                class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center space-x-1 shadow-lg shadow-cyan-500/20 transition">
+                <span>Tiếp theo</span>
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- Navigation Dots -->
+        <div class="flex items-center space-x-1.5" id="dots-container">
+            <!-- Injected via JavaScript -->
+        </div>
+
+        <div class="text-xs text-gray-500 font-mono hidden md:block">
+            MVP Defense • Ready for Presentation
+        </div>
+    </footer>
+
+    <script>
+        lucide.createIcons();
+
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+        const totalSlides = slides.length;
+        const indicator = document.getElementById('slide-indicator');
+        const dotsContainer = document.getElementById('dots-container');
+
+        // Create Navigation Dots
+        slides.forEach((_, idx) => {
+            const dot = document.createElement('button');
+            dot.className = `w-2.5 h-2.5 rounded-full transition-all duration-300 ${idx === 0 ? 'bg-cyan-400 w-6' : 'bg-gray-700 hover:bg-gray-500'}`;
+            dot.onclick = () => goToSlide(idx);
+            dotsContainer.appendChild(dot);
+        });
+
+        const dots = dotsContainer.querySelectorAll('button');
+
+        function updateSlide() {
+            slides.forEach((s, idx) => {
+                s.classList.toggle('active', idx === currentSlide);
+            });
+
+            dots.forEach((dot, idx) => {
+                if (idx === currentSlide) {
+                    dot.className = 'w-6 h-2.5 rounded-full bg-cyan-400 transition-all duration-300';
+                } else {
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-gray-700 hover:bg-gray-500 transition-all duration-300';
+                }
+            });
+
+            indicator.textContent = `Slide ${currentSlide + 1} / ${totalSlides}`;
+        }
+
+        function nextSlide() {
+            if (currentSlide < totalSlides - 1) {
+                currentSlide++;
+                updateSlide();
+            }
+        }
+
+        function prevSlide() {
+            if (currentSlide > 0) {
+                currentSlide--;
+                updateSlide();
+            }
+        }
+
+        function goToSlide(idx) {
+            currentSlide = idx;
+            updateSlide();
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === 'Space') {
+                nextSlide();
+            } else if (e.key === 'ArrowLeft') {
+                prevSlide();
+            }
+        });
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        function switchWeatherTab(tab) {
+            const panelNight = document.getElementById('panel-night');
+            const panelRain = document.getElementById('panel-rain');
+            const tabNight = document.getElementById('tab-night');
+            const tabRain = document.getElementById('tab-rain');
+
+            if (tab === 'night') {
+                panelNight.classList.remove('hidden');
+                panelNight.classList.add('grid');
+                panelRain.classList.add('hidden');
+                panelRain.classList.remove('grid');
+                tabNight.className = 'px-3 py-1 rounded-md bg-cyan-600 text-white font-bold transition';
+                tabRain.className = 'px-3 py-1 rounded-md text-gray-300 hover:text-white font-medium transition';
+            } else {
+                panelRain.classList.remove('hidden');
+                panelRain.classList.add('grid');
+                panelNight.classList.add('hidden');
+                panelNight.classList.remove('grid');
+                tabRain.className = 'px-3 py-1 rounded-md bg-cyan-600 text-white font-bold transition';
+                tabNight.className = 'px-3 py-1 rounded-md text-gray-300 hover:text-white font-medium transition';
+            }
+        }
+    </script>
+</body>
+
+</html>
