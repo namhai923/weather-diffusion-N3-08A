@@ -1,134 +1,150 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { type Verification } from '../../../shared/api/client'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import {
   exportZip,
   isFinished,
-  itemName,
   summarize,
-  type BatchItem,
 } from '../model/batch'
-import { createBatchRun, useBatchRun } from '../model/batchRun'
+import { createBatchRun, useBatchRun, useCelebration } from '../model/batchRun'
+import { isOpenable, matches, type Filter } from '../model/progress'
 import { stem } from '../../../shared/lib/export'
-import { Mascot, WeatherIcon } from '../../../shared/ui/icons'
-import { isImage, isJson, useFileDrop } from '../../../shared/ui/useFileDrop'
+import { TrashIcon } from '../../../shared/ui/icons/icons'
+import { isImage, isJson, useFileDrop, useZoneHover } from '../../../shared/ui/fileDrop/useFileDrop'
+import { Mascot } from '../../../shared/ui/mascot/Mascot'
+import { prefersMotion } from '../../../shared/ui/motion/prefersMotion'
 import { START_WEATHER, clearDayNote, lookOf, type Mode } from '../../../shared/lib/presets'
-import { formatDuration, type RunTiming } from '../../../shared/lib/runTiming'
-import { Dialog } from '../../../shared/ui/Dialog'
-import { FilterGroup } from '../../../shared/ui/FilterGroup'
+import type { RunTiming } from '../../../shared/lib/runTiming'
+import type { Toasts } from '../../../shared/ui/toast/toasts'
 import { RunCard } from '../../../shared/ui/run/RunCard'
 import { useEstimate } from '../../../shared/ui/run/useRunTiming'
-import { CheckedImage, LabelCheck } from '../../../shared/ui/labels/LabelCheck'
 import { useLabels } from '../../../shared/ui/labels/useLabels'
 import { LabelsInput } from '../../../shared/ui/labels/LabelsInput'
-import { stepSummary, type FinishedRun } from '../../../shared/api/run'
-import { WeatherSettings } from '../../../shared/ui/weather/WeatherSettings'
+import type { FinishedRun } from '../../../shared/api/run'
+import { AddTile, FilesInput } from './AddTile'
+import { NowMaking, PhotoSheet } from './BatchLive'
+import { BatchProgress } from './BatchProgress'
+import { ItemDialog } from './ItemDialog'
+import { PhotoTimeField, WeatherSettings } from '../../../shared/ui/weather/WeatherSettings'
 import '../batch.css'
 
 const MAX_PHOTOS = 200
 
-type Filter = 'all' | Verification['decision'] | 'failed'
-
-const DECISION_LABEL = { pass: 'Pass', review: 'Review', reject: 'Reject' } as const
-
 // One chosen photo and its preview URL (null where the browser cannot make one, e.g. tests).
-type Picked = { file: File; url: string | null }
+// `turn`: its place among the photos added with it, so they pop in one after another.
+type Picked = { file: File; url: string | null; turn: number }
 
 const sameFile = (a: File, b: File) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified
 
-// A small preview of one chosen photo, with a button to take it out of the batch.
+// the last photos of a big add do not wait for all the others
+const MAX_TURN = 12
+const LEAVE_MS = 300
+
+// The big zone of an empty batch. The whole card takes drops; a click anywhere on this zone
+// opens the picker, so the button is only its look (a <span>).
+function ImportZone({
+  dragging,
+  onFiles,
+  ref,
+}: {
+  dragging: boolean
+  onFiles: (files: File[]) => void
+  ref: Ref<HTMLLabelElement>
+}) {
+  const { hovered, hoverProps } = useZoneHover()
+  return (
+    <label ref={ref} className={`empty import-drop drop-zone${dragging ? ' over' : hovered ? ' hovered' : ''}`} {...hoverProps}>
+      <Mascot size={64} grin={dragging || hovered} />
+      <b>{dragging ? 'Let go to add them' : 'Drop photos and labels'}</b>
+      <span>or</span>
+      <span className="secondary choose-files">
+        Choose files
+        <FilesInput label="Photos" onFiles={onFiles} />
+      </span>
+      <small>clear-day photos, up to {MAX_PHOTOS}</small>
+    </label>
+  )
+}
+
+// The import zone and the grid's "Add photos" tile are one thing in two sizes: when the first
+// photos come in (or the last one goes) it moves from the one's place to the other's, and takes
+// the keyboard focus along. `before` is called just before that change.
+function useZoneMorph(empty: boolean) {
+  const adder = useRef<HTMLLabelElement>(null)
+  const from = useRef<{ rect: DOMRect; focused: boolean } | null>(null)
+  const before = () => {
+    const el = adder.current
+    if (el) from.current = { rect: el.getBoundingClientRect(), focused: el.contains(document.activeElement) }
+  }
+  useLayoutEffect(() => {
+    const was = from.current
+    const el = adder.current
+    from.current = null
+    if (!was || !el) return
+    if (was.focused) el.querySelector('input')?.focus({ preventScroll: true })
+    const now = el.getBoundingClientRect()
+    if (!prefersMotion() || !now.width || !was.rect.width) return
+    el.animate?.(
+      [
+        {
+          transformOrigin: '0 0',
+          transform: `translate(${was.rect.left - now.left}px, ${was.rect.top - now.top}px) scale(${was.rect.width / now.width}, ${was.rect.height / now.height})`,
+          opacity: 0.3,
+        },
+        { transformOrigin: '0 0', transform: 'none', opacity: 1 },
+      ],
+      { duration: 380, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+    )
+  }, [empty])
+  return { adder, before }
+}
+
+// A small preview of one chosen photo, with a button to take it out of the batch. It pops in
+// when added (once its picture is there: a pop on an empty tile is not seen) and shrinks away
+// when removed, alone or with all the others (`clearing`).
 function PhotoThumb({
   file,
   src,
+  turn,
+  clearing,
   labelled,
   onRemove,
 }: {
   file: File
   src: string | null
+  turn: number
+  clearing: boolean
   labelled: boolean | null
   onRemove: () => void
 }) {
+  const [removing, setRemoving] = useState(false)
+  const [loaded, setLoaded] = useState(src === null)
+  const leaving = removing || clearing
+  const show = () => setLoaded(true)
+  function remove() {
+    if (!prefersMotion()) return onRemove()
+    setRemoving(true)
+    setTimeout(onRemove, LEAVE_MS)
+  }
   return (
-    <li className="photo-thumb">
-      {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : <span className="thumb-blank" />}
-      <button type="button" className="thumb-remove" aria-label={`Remove ${file.name}`} title="Remove" onClick={onRemove}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-          <path d="M6 6l12 12M18 6L6 18" />
-        </svg>
-      </button>
+    <li
+      className={`photo-thumb${leaving ? ' leaving' : loaded ? '' : ' loading'}`}
+      style={{ '--turn': Math.min(turn, MAX_TURN) } as CSSProperties}
+    >
+      {/* the frame lifts when pointed at, with all that is on it, and the photo zooms inside it */}
+      <span className="thumb-frame">
+        {src ? <img src={src} alt="" loading="lazy" decoding="async" onLoad={show} onError={show} /> : <span className="thumb-blank" />}
+        <button type="button" className="thumb-remove" aria-label={`Remove ${file.name}`} title="Remove" disabled={leaving} onClick={remove}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+        {labelled !== null && (
+          <span className={`thumb-tag${labelled ? ' ok' : ''}`}>{labelled ? 'labels' : 'no labels'}</span>
+        )}
+      </span>
       <span className="thumb-name" title={file.name}>
         {stem(file.name)}
       </span>
-      {labelled !== null && (
-        <span className={`thumb-tag${labelled ? ' ok' : ''}`}>{labelled ? 'labels' : 'no labels'}</span>
-      )}
     </li>
-  )
-}
-
-function StatusBadge({ item }: { item: BatchItem }) {
-  const v = item.result?.verification
-  if (item.status === 'done' && v) return <span className={`badge ${v.decision}`}>{DECISION_LABEL[v.decision]}</span>
-  if (item.status === 'done') return <span className="status-pill">Not checked</span>
-  if (item.status === 'failed')
-    return (
-      <span className="status-pill failed" title={item.error ?? undefined}>
-        Failed
-      </span>
-    )
-  const step = item.status === 'running' ? stepSummary(item.job) : null
-  if (step) return <span className="status-pill running">{step}</span>
-  // running without steps: an older server that does not report them
-  const text = { waiting: 'Waiting', queued: 'In line', running: 'Working', cancelled: 'Cancelled' } as const
-  return <span className="status-pill">{text[item.status as keyof typeof text]}</span>
-}
-
-// Before/after and the label check of one finished image.
-function ItemDialog({ item, onClose }: { item: BatchItem; onClose: () => void }) {
-  const [original, setOriginal] = useState<string | null>(null)
-  useEffect(() => {
-    let alive = true
-    const reader = new FileReader()
-    reader.onload = () => alive && setOriginal(String(reader.result))
-    reader.readAsDataURL(item.file)
-    return () => {
-      alive = false
-      reader.abort()
-    }
-  }, [item.file])
-  const result = item.result
-  const title = `${stem(item.file.name)} · ${item.look.label}`
-  return (
-    <Dialog className="card item-dialog" label={title} onClose={onClose}>
-        <div className="card-head">
-          <h3>{title}</h3>
-          <button type="button" className="secondary" onClick={onClose} data-autofocus>
-            Close
-          </button>
-        </div>
-        {result && (
-          <>
-            <div className="compare-grid">
-              <figure>
-                {original && <img src={original} alt="original" />}
-                <figcaption>Before</figcaption>
-              </figure>
-              <figure>
-                <CheckedImage src={`data:image/jpeg;base64,${result.image}`} verification={result.verification} />
-                <figcaption>After · {item.look.label}</figcaption>
-              </figure>
-            </div>
-            <LabelCheck
-              verification={result.verification}
-              error={result.verification_error}
-              actions={
-                <a className="secondary" href={`data:image/jpeg;base64,${result.image}`} download={`${itemName(item)}.jpg`}>
-                  Download image
-                </a>
-              }
-            />
-          </>
-        )}
-    </Dialog>
   )
 }
 
@@ -137,30 +153,36 @@ function ItemDialog({ item, onClose }: { item: BatchItem; onClose: () => void })
 export function BatchView({
   header,
   timing,
+  toasts,
+  active = true,
+  onShow,
   onSendToReview,
   onOpenReview,
   openKey: shownKey,
   onOpenItem,
+  onStatus,
 }: {
   header: ReactNode
   timing: RunTiming // shared with single: a finished batch records its mean time per image
+  toasts?: Toasts // what an add left out; a batch that ends while another tab is shown
+  active?: boolean // this view is the one shown
+  onShow?: () => void
   onSendToReview: (run: FinishedRun) => void
   onOpenReview?: () => void
   // the item whose dialog is open, when the app keeps it in the URL (#/batch/:key)
   openKey?: string | null
   onOpenItem?: (key: string | null) => void
+  onStatus?: (status: string | null) => void // shown next to the tab while the batch runs
 }) {
   // the chosen photos with their previews; a preview is freed when its photo is removed or the view goes away
   const [picked, setPicked] = useState<Picked[]>([])
   const pickedRef = useRef<Picked[]>([])
   useEffect(() => () => pickedRef.current.forEach((p) => p.url && URL.revokeObjectURL(p.url)), [])
   const photos = picked.map((p) => p.file)
-  const [addNote, setAddNote] = useState<string | null>(null) // what the last add left out
-  const labelsInput = useLabels('bdd') // a BDD labels file or its JSON pasted, matched by file name
+  const labelsInput = useLabels('bdd', photos.map((p) => p.name), toasts) // BDD labels, pasted or from a file, matched by file name
   const [weather, setWeather] = useState(START_WEATHER) // one weather for the whole batch
   const [useDiffusion, setUseDiffusion] = useState(false)
   const [now, setNow] = useState(() => Date.now())
-  const [filter, setFilter] = useState<Filter>('all')
   const [ownKey, setOwnKey] = useState<string | null>(null)
   const openKey = shownKey !== undefined ? shownKey : ownKey
   const setOpenKey = onOpenItem ?? setOwnKey
@@ -185,13 +207,17 @@ export function BatchView({
   const labels = labelsInput.labels
   const hasLabels = (f: File) => labels.forPhoto(f.name) !== undefined
 
+  const [filter, setFilter] = useState<Filter>('all') // the result tile that filters the photos
+
   function start() {
     setFilter('all')
     setNow(Date.now())
     batch.start({ photos, look: lookOf(weather), labelsFor: labels.forPhoto, useDiffusion })
   }
 
+  const { adder, before: beforeMorph } = useZoneMorph(photos.length === 0)
   function updatePicked(next: Picked[]) {
+    if ((next.length === 0) !== (pickedRef.current.length === 0)) beforeMorph()
     pickedRef.current = next
     setPicked(next)
   }
@@ -202,28 +228,60 @@ export function BatchView({
     const fresh = files.filter(isImage).filter((f, n, all) => !current.some((p) => sameFile(p.file, f)) && all.findIndex((g) => sameFile(g, f)) === n)
     const duplicates = files.filter(isImage).length - fresh.length
     const room = Math.max(0, MAX_PHOTOS - current.length)
-    const added = fresh.slice(0, room).map((file) => ({
+    const added = fresh.slice(0, room).map((file, turn) => ({
       file,
+      turn,
       url: typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null,
     }))
     const notes = [
       duplicates > 0 && `${duplicates} already in the batch`,
       fresh.length > room && `${fresh.length - room} over the limit of ${MAX_PHOTOS}`,
     ].filter(Boolean)
-    setAddNote(notes.length ? `Left out: ${notes.join(', ')}.` : null)
+    const left = files.filter(isImage).length - added.length
+    if (left > 0)
+      toasts?.show({
+        tone: 'warn',
+        title: `Left out ${left} photo${left === 1 ? '' : 's'}`,
+        body: `${notes.join(', ')}.`.replace(/^./, (c) => c.toUpperCase()),
+      })
     updatePicked([...current, ...added])
+    return added.map((p) => p.file)
   }
 
+  // photos added to a running batch go to the end of its remaining list
+  function addToRun(files: File[]) {
+    batch.add(addPhotos(files.filter(isImage)), labels.forPhoto)
+  }
+
+  // a waiting photo taken out of a running batch leaves the batch's photos too
+  function takeOut(key: string) {
+    const item = items.find((i) => i.key === key)
+    if (!item) return
+    batch.remove(key)
+    const n = pickedRef.current.findIndex((p) => p.file === item.file)
+    if (n >= 0) removePhoto(n)
+  }
+
+  const urlOf = (file: File) => picked.find((p) => p.file === file)?.url ?? null
+
   function removePhoto(index: number) {
+    if (index < 0) return
     const gone = pickedRef.current[index]
     if (gone?.url) URL.revokeObjectURL(gone.url)
-    setAddNote(null)
     updatePicked(pickedRef.current.filter((_, n) => n !== index))
   }
 
+  // Remove all: they shrink away together, then go
+  const [clearing, setClearing] = useState(false)
   function removeAllPhotos() {
+    if (!prefersMotion()) return clearPhotos()
+    setClearing(true)
+    setTimeout(clearPhotos, LEAVE_MS)
+  }
+
+  function clearPhotos() {
+    setClearing(false)
     pickedRef.current.forEach((p) => p.url && URL.revokeObjectURL(p.url))
-    setAddNote(null)
     updatePicked([])
   }
 
@@ -239,41 +297,59 @@ export function BatchView({
 
   const sum = summarize(items)
   const finished = items.filter(isFinished).length
-  const remaining = items.filter((i) => !isFinished(i)).length
   const elapsed = startedAt ? Math.max(0, ((finishedAt ?? now) - startedAt) / 1000) : 0
   // throughput so far (two in flight), else the typical time per image
   const doneCount = sum.done + sum.failed
   const avg = doneCount > 0 && elapsed > 0 ? elapsed / doneCount : perImage
-  const percent = items.length ? Math.round((finished / items.length) * 100) : 0
-  const rows = items.filter((i) =>
-    filter === 'all'
-      ? true
-      : filter === 'failed'
-        ? i.status === 'failed'
-        : i.result?.verification?.decision === filter,
-  )
+  const celebrate = useCelebration(state, sum.done > 0 && sum.done === items.length, active)
   const openItem = items.find((i) => i.key === openKey) ?? null
+  // the dialog's ‹ › go through the images the filter shows (all when the open one is not among them)
+  const openable = items.filter(isOpenable)
+  const inFilter = openable.filter((i) => matches(i, filter))
+  const dialogKeys = (inFilter.some((i) => i.key === openKey) ? inFilter : openable).map((i) => i.key)
   const running = state === 'running' || state === 'paused'
+  // a batch that ends while another tab is shown says so
+  const lastState = useRef(state)
+  useEffect(() => {
+    const was = lastState.current
+    lastState.current = state
+    if (state !== 'finished' || was === 'finished' || active) return
+    const all = batch.getSnapshot().items
+    const s = summarize(all)
+    const cancelled = all.filter((i) => i.status === 'cancelled').length
+    const parts = [
+      `${s.pass} pass`,
+      `${s.review} to review`,
+      `${s.reject} reject`,
+      s.failed > 0 && `${s.failed} failed`,
+      cancelled > 0 && `${cancelled} cancelled`,
+    ].filter(Boolean)
+    toasts?.show({
+      tone: s.failed > 0 ? 'warn' : 'done',
+      title: `Batch done: ${s.done} image${s.done === 1 ? '' : 's'}`,
+      body: parts.join(' · '),
+      action: onShow && { label: 'Show', run: onShow },
+    })
+  }, [state, active, batch, toasts, onShow])
 
-  // photos and a labels file dropped on the import card
-  const { dragging, dropProps } = useFileDrop((files) => {
+  const status = state === 'paused' ? 'Paused' : state === 'running' ? `${finished} of ${items.length}` : null
+  useEffect(() => onStatus?.(status), [status, onStatus])
+
+  // photos and a labels file, dropped on the import card or chosen in its drop zone
+  const takeFiles = (files: File[]) => {
     if (running) return
     const images = files.filter(isImage)
     const json = files.find(isJson)
     if (images.length) addPhotos(images)
     if (json) void labelsInput.setFile(json)
-  })
+  }
+  const { dragging, dropProps } = useFileDrop(takeFiles)
 
   return (
     <>
       <main className="main">
         {header}
 
-        <div className="hello">
-          <h2>Batch run</h2>
-          <Mascot size={64} />
-          <p className="bubble">Every image comes back. I mark the ones you should look at.</p>
-        </div>
 
         {items.length === 0 ? (
           <section
@@ -281,248 +357,142 @@ export function BatchView({
             aria-label="Photos and labels"
             {...dropProps}
           >
-            {dragging && <div className="drop-hint">Drop photos or a labels file</div>}
             <div className="card-head">
               <h3>Photos and labels</h3>
               {photos.length > 0 && (
                 <span className="import-count">
-                  <b>
-                    {photos.length} photo{photos.length === 1 ? '' : 's'}
-                  </b>{' '}
-                  of {MAX_PHOTOS}
-                  <button type="button" className="text-button small" onClick={removeAllPhotos}>
+                  <span>
+                    <b>
+                      {photos.length} photo{photos.length === 1 ? '' : 's'}
+                    </b>{' '}
+                    of {MAX_PHOTOS}
+                  </span>
+                  <button type="button" className="secondary bin-button" onClick={removeAllPhotos} disabled={clearing}>
+                    <TrashIcon />
                     Remove all
                   </button>
                 </span>
               )}
             </div>
             {photos.length === 0 ? (
-              <label className="empty pick import-drop">
-                <input
-                  className="visually-hidden"
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  aria-label="Photos"
-                  onChange={(e) => {
-                    addPhotos(Array.from(e.target.files ?? []))
-                    e.target.value = ''
-                  }}
-                />
-                <WeatherIcon name="clear" size={56} />
-                <b>Drop clear-day photos here</b>
-                <span>or click to choose them · up to {MAX_PHOTOS}</span>
-              </label>
+              <ImportZone dragging={dragging} onFiles={takeFiles} ref={adder} />
             ) : (
               <ul className="photo-grid" aria-label="Chosen photos">
-                {picked.map((p, n) => (
+                {photos.length < MAX_PHOTOS && (
+                  <AddTile dragging={dragging} onFiles={takeFiles} ref={adder} />
+                )}
+                {picked.map((p) => (
                   <PhotoThumb
                     key={`${p.file.name}:${p.file.size}:${p.file.lastModified}`}
                     file={p.file}
                     src={p.url}
-                    labelled={labels.from ? hasLabels(p.file) : null}
-                    onRemove={() => removePhoto(n)}
+                    turn={p.turn}
+                    clearing={clearing}
+                    labelled={labels.given ? hasLabels(p.file) : null}
+                    onRemove={() => removePhoto(pickedRef.current.findIndex((q) => q.file === p.file))}
                   />
                 ))}
-                {photos.length < MAX_PHOTOS && (
-                  <li className="photo-add">
-                    <label>
-                      <input
-                        className="visually-hidden"
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        aria-label="Photos"
-                        onChange={(e) => {
-                          addPhotos(Array.from(e.target.files ?? []))
-                          e.target.value = ''
-                        }}
-                      />
-                      <span aria-hidden="true">+</span>
-                      Add photos
-                    </label>
-                  </li>
-                )}
               </ul>
             )}
-            {addNote && <p className="hint warn">{addNote}</p>}
-            <LabelsInput state={labelsInput} photos={photos} />
-            <p className="hint">
-              Photos and labels can be dropped anywhere on this card. Without labels, the check uses what the
-              detector finds on the original.
-            </p>
+            <LabelsInput
+              state={labelsInput}
+              photos={photos}
+              lead={
+                photos.length > 0 && (
+                  <PhotoTimeField
+                    label="Photos taken at"
+                    value={weather.source_timeofday}
+                    onChange={(source_timeofday) => setWeather({ ...weather, source_timeofday })}
+                  />
+                )
+              }
+            />
           </section>
         ) : (
           <>
-            <section className="card progress-card" aria-label="Batch progress">
-              <div className="progress-head">
-                <h3>
-                  {finished} of {items.length} images done
-                  {state === 'paused' && ' · paused'}
-                  <span className="batch-look">
-                    <WeatherIcon name={items[0].look.icon} size={24} />
-                    {items[0].look.label}
-                  </span>
-                </h3>
-                <p>
-                  {state === 'finished' ? (
-                    <b>Finished in {formatDuration(elapsed)}</b>
-                  ) : (
-                    <b>≈ {formatDuration(remaining * avg)} left</b>
-                  )}{' '}
-                  · {avg.toFixed(1)} s per image · ≈ {Math.round(3600 / avg)} images/hour
-                </p>
-              </div>
-              <div
-                className="bar"
-                role="progressbar"
-                aria-label="Batch progress"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={percent}
-              >
-                <span style={{ width: `${percent}%` }} />
-              </div>
-              <div className="batch-actions">
-                {state === 'running' && (
-                  <button type="button" className="secondary" onClick={batch.pause}>
-                    Pause
-                  </button>
-                )}
-                {state === 'paused' && (
-                  <button type="button" className="secondary" onClick={batch.resume}>
-                    Resume
-                  </button>
-                )}
-                {running && items.some((i) => i.status === 'waiting') && (
-                  <button type="button" className="text-button" onClick={batch.cancelRest}>
-                    Cancel the rest
-                  </button>
-                )}
-                {sum.done > 0 && (
-                  <button type="button" className="secondary" onClick={download}>
-                    Download results (.zip)
-                  </button>
-                )}
-                {sum.done > 0 && onOpenReview && (
-                  <button type="button" className="secondary" onClick={onOpenReview}>
-                    Open review queue
-                  </button>
-                )}
-              </div>
-            </section>
+            <BatchProgress
+              items={items}
+              state={state}
+              elapsed={elapsed}
+              perImage={avg}
+              celebrate={celebrate}
+              filter={filter}
+              onFilter={setFilter}
+              batch={batch}
+              onDownload={download}
+              onOpenReview={onOpenReview}
+            />
 
-            <section className="summary" aria-label="Results so far">
-              <div className="summary-tile tone-pass">
-                <b>{sum.pass}</b>Pass<small>kept as is</small>
-              </div>
-              <div className="summary-tile tone-review">
-                <b>{sum.review}</b>Review<small>need a look</small>
-              </div>
-              <div className="summary-tile tone-reject">
-                <b>{sum.reject}</b>Reject<small>you still decide</small>
-              </div>
-              <div className="summary-tile tone-kept">
-                <b>{sum.baseline ? (sum.kept / sum.baseline).toFixed(2) : '–'}</b>Labels kept
-                <small>
-                  {sum.kept} of {sum.baseline} objects
-                </small>
-              </div>
-            </section>
+            <PhotoSheet
+              items={items}
+              urlOf={urlOf}
+              showLabels={labels.given}
+              state={state}
+              filter={filter}
+              onFilter={setFilter}
+              onOpen={setOpenKey}
+              onRemove={takeOut}
+              onAdd={running && items.length < MAX_PHOTOS ? addToRun : null}
+            />
 
-            <section className="card queue" aria-label="Queue">
-              <div className="card-head">
-                <h3>Queue</h3>
-                <FilterGroup
-                  label="Show"
-                  value={filter}
-                  onChange={setFilter}
-                  options={(['all', 'pass', 'review', 'reject', 'failed'] as const).map((f) => ({
-                    value: f,
-                    label: f === 'all' ? 'All' : f === 'failed' ? `Failed (${sum.failed})` : `${DECISION_LABEL[f]} (${sum[f]})`,
-                  }))}
-                />
-              </div>
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">Image</th>
-                      <th scope="col">Check</th>
-                      <th scope="col" className="wide-only">
-                        Labels kept
-                      </th>
-                      <th scope="col" className="num wide-only">
-                        Time
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((i) => {
-                      const v = i.result?.verification
-                      return (
-                        <tr key={i.key} className={i.status === 'running' ? 'busy' : undefined}>
-                          <td>
-                            {i.status === 'done' ? (
-                              <button type="button" className="link-button" onClick={() => setOpenKey(i.key)}>
-                                {stem(i.file.name)}
-                              </button>
-                            ) : (
-                              stem(i.file.name)
-                            )}
-                            {!i.hasLabels && labels.from && <small className="no-labels"> no labels</small>}
-                            {i.result?.source?.not_clear && (
-                              <small className="source-tag" title="The generator expects clear-weather photos">
-                                {' '}
-                                {i.result.source.weather} original
-                              </small>
-                            )}
-                          </td>
-                          <td>
-                            <StatusBadge item={i} />
-                          </td>
-                          <td className="wide-only">{v && v.baseline > 0 ? `${v.kept} / ${v.baseline}` : '–'}</td>
-                          <td className="num wide-only">
-                            {i.seconds !== null && (i.status === 'done' || i.status === 'running')
-                              ? `${i.seconds.toFixed(0)} s`
-                              : i.status === 'queued' && i.job?.eta_s
-                                ? `≈ ${Math.round(i.job.eta_s)} s`
-                                : '–'}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-                {rows.length === 0 && <p className="muted empty-rows">Nothing here yet.</p>}
-              </div>
-            </section>
+            <NowMaking
+              items={items}
+              urlOf={urlOf}
+              state={state}
+              estimate={Math.max(1, Math.round(perImage))}
+              onOpen={setOpenKey}
+              onResume={batch.resume}
+            />
           </>
         )}
       </main>
 
       <aside className="settings" aria-label="Batch settings">
         <fieldset className="settings-lock" disabled={running}>
-          <WeatherSettings name="batch" weather={weather} onChange={setWeather}>
-            <p className="hint">Every photo is made in this weather. For another, start a new batch.</p>
-          </WeatherSettings>
+          <WeatherSettings name="batch" weather={weather} onChange={setWeather} />
 
-          <RunCard label="Batch run" useDiffusion={useDiffusion} onUseDiffusion={setUseDiffusion} estimate={estimate} photos={plannedCount}>
-            {clearNote && <p className={`hint${clearNote.warn ? ' warn' : ''}`}>{clearNote.text}</p>}
-            {state === 'finished' ? (
-              <button type="button" className="primary" onClick={batch.reset}>
-                New batch
-              </button>
-            ) : (
-              <button type="button" className="primary" onClick={start} disabled={running || plannedCount === 0 || labels.error !== null}>
-                {running ? 'Generating…' : plannedCount ? `Generate ${plannedCount} image${plannedCount === 1 ? '' : 's'}` : 'Generate'}
-              </button>
+          <RunCard
+            label="Batch run"
+            useDiffusion={useDiffusion}
+            onUseDiffusion={setUseDiffusion}
+            estimate={estimate}
+            photos={plannedCount}
+            seed={weather.seed}
+            onSeed={(seed) => setWeather({ ...weather, seed })}
+          >
+            {(eta, etaId) => (
+              <>
+                {clearNote && <p className={`hint${clearNote.warn ? ' warn' : ''}`}>{clearNote.text}</p>}
+                {state === 'finished' ? (
+                  <button type="button" className="primary" onClick={batch.reset}>
+                    New batch
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="primary"
+                    aria-describedby={running ? undefined : etaId}
+                    onClick={start}
+                    disabled={running || plannedCount === 0 || labels.error !== null}
+                  >
+                    {running ? (
+                      'Generating…'
+                    ) : (
+                      <>
+                        {plannedCount ? `Generate ${plannedCount} image${plannedCount === 1 ? '' : 's'}` : 'Generate'} {eta}
+                      </>
+                    )}
+                  </button>
+                )}
+              </>
             )}
           </RunCard>
         </fieldset>
       </aside>
 
-      {openItem && <ItemDialog item={openItem} onClose={closeDialog} />}
+      {openItem && (
+        <ItemDialog item={openItem} keys={dialogKeys} source={urlOf(openItem.file)} onGo={setOpenKey} onClose={closeDialog} />
+      )}
     </>
   )
 }

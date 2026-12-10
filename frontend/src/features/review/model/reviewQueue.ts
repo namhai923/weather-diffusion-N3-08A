@@ -48,6 +48,12 @@ export function createReviewQueue(store: ReviewStore = browserStore()) {
       set({ items: snap.items.map((i) => (i.id === id ? (changed = { ...i, ...patch }) : i)) })
       if (changed) store.put(changed).catch(fail)
     },
+    // puts removed items back as they were (undo of a remove)
+    restore(back: ReviewItem[]) {
+      const fresh = back.filter((b) => !snap.items.some((i) => i.id === b.id))
+      set({ items: [...snap.items, ...fresh] })
+      fresh.forEach((item) => store.put(item).catch(fail))
+    },
     remove(ids: string[]) {
       set({ items: snap.items.filter((i) => !ids.includes(i.id)) })
       store.remove(ids).catch(fail)

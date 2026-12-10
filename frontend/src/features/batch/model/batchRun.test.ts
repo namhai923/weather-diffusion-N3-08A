@@ -71,6 +71,28 @@ describe('batch run', () => {
     expect(batch.getSnapshot().items[1]).toMatchObject({ status: 'running', job: null })
   })
 
+  it('adds photos to a running batch and takes waiting ones out', async () => {
+    const { batch, calls } = setup()
+    batch.add([photo('d.jpg')], () => undefined)
+    expect(batch.getSnapshot().items.map((i) => i.key)).toEqual(['0:rain', '1:rain', '2:rain', '3:rain'])
+    batch.remove('0:rain') // on the server: stays
+    batch.remove('2:rain')
+    expect(statuses(batch)).toEqual(['queued', 'queued', 'waiting'])
+    calls[0].done()
+    await tick()
+    expect(calls[2].input.file.name).toBe('d.jpg')
+    expect(batch.getSnapshot().items[0].endedAt).toBe(1000)
+  })
+
+  it('keeps the finished job on its item for how it was made', async () => {
+    const { batch, calls } = setup()
+    const job = { ...pendingJob('preview'), id: 'j1', status: 'done' as const, elapsed_s: 2 }
+    calls[0].progress({ job, legacy: false })
+    calls[0].done()
+    await tick()
+    expect(batch.getSnapshot().items[0]).toMatchObject({ status: 'done', job })
+  })
+
   it('hands each finished image over and keeps failures as text', async () => {
     const { batch, calls, onFinished } = setup(['a.jpg', 'b.jpg'])
     calls[0].done()

@@ -1,15 +1,9 @@
-/* Single photo: the photo card, the result card and the step view ("How it was made"). */
+/* Single photo: the Before & after card. The step cards ("How it was made") are in shared/ui/steps. */
 .corner-arrow {
   position: absolute;
   top: 14px;
   right: 16px;
   z-index: 1;
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  color: #5b5b66;
-  border-radius: 50%;
 }
 
 .compare figure {
@@ -22,360 +16,100 @@
   font-weight: 500;
 }
 
-.meta summary {
-  cursor: pointer;
-  font-weight: 500;
-  text-decoration: underline;
-}
-
-.meta pre {
-  max-width: min(480px, 80vw);
-  max-height: 320px;
-  overflow: auto;
-  font-size: 12px;
-  background: #f7f7f8;
-  border-radius: 12px;
-  padding: 10px;
-}
-
-/* the uploaded photo's detected look, under the result */
-.source-note {
-  position: relative;
-  font-size: 14px;
-  color: var(--muted);
-}
-
-.source-note b {
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.source-note.warn {
-  color: var(--review);
-}
-
-/* Processing view: one card per pipeline step */
-.processing {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.step-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-areas:
-    'depth scene controls'
-    'diffusion diffusion prompt'
-    'diffusion diffusion physics'
-    'diffusion diffusion check';
-  /* cards in one row share its height, so the row below starts on one line */
-  align-items: stretch;
-  gap: 14px;
-}
-
-.step-grid.with-input {
-  grid-template-areas:
-    'input depth scene'
-    'diffusion diffusion controls'
-    'diffusion diffusion prompt'
-    'diffusion diffusion physics'
-    'check check check';
-}
-
-.area-input {
-  grid-area: input;
-}
-
-.area-depth {
-  grid-area: depth;
-}
-
-.area-scene {
-  grid-area: scene;
-}
-
-.area-controls {
-  grid-area: controls;
-}
-
-.area-prompt {
-  grid-area: prompt;
-}
-
-.area-diffusion {
-  grid-area: diffusion;
-}
-
-.area-physics {
-  grid-area: physics;
-}
-
-.area-check {
-  grid-area: check;
-}
-
-.step-number {
-  margin-right: -4px;
-}
-
-/* the weather spinner, small, in the output area of the running step */
-.step-img.step-loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: var(--cream-soft);
-  color: var(--ink);
-  border: 1.5px dashed var(--orange);
-  box-sizing: border-box;
-  font-size: 13px;
-  font-weight: 500;
-  text-align: center;
-  padding: 6px;
-}
-
-.step-img.step-loading.short {
-  text-align: left;
-  aspect-ratio: auto;
-  flex-direction: row;
-  justify-content: flex-start;
-  gap: 10px;
-  padding: 8px 12px;
-}
-
-.progress-card .step-loading {
-  margin-top: 14px;
-}
-
-/* the finished steps under the result */
-.how-made > summary {
-  width: fit-content;
-  cursor: pointer;
-  font-size: 18px;
-  font-weight: 500;
-}
-
-.how-made > summary span {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.how-made[open] > summary {
-  margin-bottom: 14px;
-}
-
-.segment-keys {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.segment-keys li::before {
-  content: '';
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 4px;
-  border-radius: 3px;
-  vertical-align: -1px;
-  border: 1px solid rgba(0, 0, 0, 0.3);
-}
-
-.seg-sky::before {
-  background: #60a5fa;
-}
-
-.seg-road::before {
-  background: #a78bfa;
-}
-
-.seg-ground::before {
-  background: #86efac;
-}
-
-.seg-vehicle::before {
-  background: #fb923c;
-}
-
-.seg-light::before {
-  background: #facc15;
-}
-
-.diffusion-card .step-img {
-  order: -1;
-}
-
-.skipped-card {
-  align-self: stretch;
-}
-
-.step-card {
-  border: var(--outline);
-  border-radius: 22px;
-  box-shadow: var(--card-shadow);
-  background: var(--surface);
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-
-.step-card.running {
-  border: 2px solid var(--orange);
-  background: var(--cream-soft);
-}
-
-.step-card.waiting,
-.step-card.skipped {
-  border: 1.5px dashed #8a8a94;
-  box-shadow: none;
-  color: var(--muted);
-}
-
-.step-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.step-dot {
-  width: 26px;
-  height: 26px;
-  flex: none;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 13px;
-  font-weight: 700;
-  border: 1.5px solid #8a8a94;
-  box-sizing: border-box;
-}
-
-.done .step-dot {
-  background: var(--pass);
-  border: 0;
-}
-
-.running .step-dot {
-  background: var(--orange);
-  border: 0;
-  color: #fff;
-}
-
-.step-note {
-  margin-top: auto; /* the note sits at the bottom of a stretched card */
-  font-size: 13px;
-  color: #3a3a44;
-}
-
-.step-img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  border-radius: 12px;
-  background: #111;
-}
-
-.step-img.blurry {
-  filter: blur(1.5px);
-}
-
-.empty-img {
-  background: #f2f2f4;
-}
-
-.empty-img.short {
-  aspect-ratio: 16 / 6;
-}
-
-.chips {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.chips li {
-  background: var(--tile-rain);
+/* "⚠ rainy photo" next to "Taken at": only when the photo is not clear; the reason is its note */
+.not-clear .tip-button {
+  padding: 2px 9px;
   border-radius: 99px;
-  padding: 3px 10px;
-  font-size: 13px;
-  font-weight: 500;
+  background: #fef3c7;
+  color: var(--review);
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.chips li.dropped {
-  background: #f2f2f4;
-  color: var(--muted);
-  text-decoration: line-through;
+/* Single: the Before & after card. Both frames take the photo's shape (--ratio), so the After
+   frame (placeholder, then the run's progress, then the result) never changes size. */
+.before-after {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scroll-margin-top: 16px;
 }
 
-.mono {
-  font: 12px/1.4 ui-monospace, Consolas, monospace;
-  background: #f7f7f8;
-  border-radius: 10px;
-  padding: 8px;
+.before-after .card-head {
+  margin: 0 52px 0 0; /* room for the download arrow */
 }
 
-.big {
-  font-size: 34px;
+/* the result's download: an orange arrow into a tray, no fill (as on the polish board) */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.pair .frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--ratio, 16 / 9);
+  border-radius: 16px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.pair .frame img,
+.pair .frame .checked {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.pair .frame img {
+  aspect-ratio: auto;
+  object-fit: cover;
+}
+
+.pair .frame.empty {
+  aspect-ratio: var(--ratio, 16 / 9);
+  padding: 12px;
+  text-align: center;
+}
+
+.pair figcaption {
+  margin-top: 8px;
+}
+
+.pair figcaption b {
   font-weight: 700;
 }
 
-.big span {
-  font-size: 18px;
-  font-weight: 500;
-}
-
-/* Single: the photo card (photo + labels, files can be dropped on it) and the result card */
-.single-import,
-.result-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.single-import .card-head,
-.result-card .card-head {
-  margin: 0;
-}
-
-.result-card .card-head {
-  margin-right: 44px;
-}
-
-.single-import .before:has(.photo-frame) {
-  width: fit-content;
-  max-width: 100%;
-  margin: 0 auto;
-}
-
-.single-import .photo-frame img {
-  width: auto;
-  max-width: 100%;
-  max-height: 42svh;
-}
-
-.result-card {
-  scroll-margin-top: 16px;
+/* the After frame before any run: grey, so it does not read as a second drop zone */
+.after-empty {
+  background: #f4f4f5;
+  border: 1.5px dashed #c9c9cf;
 }
 
 /* Before: the photo with a "Change photo" button */
 .photo-frame {
   position: relative;
+}
+
+.photo-frame .overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* a label pointed at, here or by its line in the labels box */
+.photo-frame .overlay rect.yours {
+  pointer-events: all;
+}
+
+.photo-frame .overlay rect.yours.lit {
+  stroke: #fff;
+  stroke-width: 3px;
+  fill: rgba(56, 189, 248, 0.4);
 }
 
 .change-photo {
@@ -391,6 +125,49 @@
   cursor: pointer;
 }
 
+/* with a mouse, "Change photo" shows while the photo is pointed at or its picker has focus
+   (touch screens keep it, they cannot point) */
+@media (hover: hover) {
+  .change-photo {
+    opacity: 0;
+  }
+  .photo-frame:hover .change-photo,
+  .before:has(input:focus-visible) .change-photo {
+    opacity: 1;
+  }
+}
+
+@media (hover: hover) {
+  .photo-frame .change-photo:hover {
+    background: var(--cream-soft);
+  }
+}
+
+/* it slides up as the photo is pointed at; then it reacts like the other buttons: it lifts
+   under the pointer, presses down and ripples (motion/ripple.ts) */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .change-photo {
+    transform: translateY(4px);
+    transition:
+      opacity 0.15s ease,
+      transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 0.18s ease,
+      background-color 0.15s ease;
+  }
+  .photo-frame:hover .change-photo,
+  .before:has(input:focus-visible) .change-photo {
+    transform: none;
+  }
+  .photo-frame .change-photo:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+  .photo-frame .change-photo:active {
+    transform: translateY(1px) scale(0.97);
+    box-shadow: 0 0 0 var(--ink);
+  }
+}
+
 .before:has(input:focus-visible) .change-photo,
 .before:has(input:focus-visible) .empty.pick {
   outline: 3px solid var(--focus);
@@ -403,18 +180,82 @@
   overflow-wrap: anywhere;
 }
 
-@media (min-width: 1101px) and (max-height: 920px) {
-  .single-import .photo-frame img {
-    max-height: 33svh;
+@media (max-width: 760px) {
+  .pair {
+    grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 760px) {
-  .step-grid {
-    grid-template-columns: 1fr;
-    grid-template-areas: none;
+/* the empty After frame: the mascot over two drifting clouds */
+.after-empty {
+  position: relative;
+  overflow: hidden;
+}
+
+.after-empty > :not(.drift-clouds) {
+  position: relative;
+}
+
+/* a new result wipes in from the left behind a light brush; its boxes pop in one by one */
+@media (prefers-reduced-motion: no-preference) {
+  .result-in .checked {
+    animation: result-wipe 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
-  .step-grid > .step-card {
-    grid-area: auto;
+  .result-in::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 3px;
+    background: #fff;
+    box-shadow: 0 0 18px 6px rgba(255, 255, 255, 0.7);
+    opacity: 0;
+    pointer-events: none;
+    animation: result-brush 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .result-in .overlay rect {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: box-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) 0.8s backwards;
+  }
+  .result-in .overlay rect:nth-child(2) {
+    animation-delay: 0.92s;
+  }
+  .result-in .overlay rect:nth-child(3) {
+    animation-delay: 1.04s;
+  }
+  .result-in .overlay rect:nth-child(n + 4) {
+    animation-delay: 1.16s;
+  }
+}
+
+@keyframes result-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes result-brush {
+  0% {
+    left: 0;
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes box-in {
+  from {
+    opacity: 0;
+    transform: scale(1.3);
   }
 }

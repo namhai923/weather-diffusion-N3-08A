@@ -111,6 +111,7 @@
 .nav-heading {
   margin: 0 0 6px 12px;
   font-size: 13px;
+  line-height: 16px; /* the same in the folded menu, so the tabs do not move */
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -127,6 +128,14 @@
   color: var(--ink);
   text-decoration: none;
   font-weight: 500;
+}
+
+/* one height for a tab with or without a status line under its name */
+a.nav-item {
+  box-sizing: border-box;
+  height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 .nav-item.active {
@@ -189,29 +198,34 @@
   color: #fff;
 }
 
+/* S1: the top bar's switch has one dark pill (.mode-thumb, placed by Topbar) that slides
+   under the chosen button; the buttons themselves stay clear */
+.mode-switch.sliding {
+  position: relative;
+  isolation: isolate;
+  overflow: clip; /* the pill's spring overshoot squeezes against the edge instead of poking out */
+}
+
+.mode-switch.sliding button[aria-pressed='true'] {
+  background: transparent;
+}
+
+.mode-thumb {
+  position: absolute;
+  z-index: -1;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: 0;
+  border-radius: 99px;
+  background: var(--ink);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
 .mode-switch button:disabled {
   color: var(--muted);
   cursor: not-allowed;
-}
-
-.hello {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 18px;
-}
-
-.hello h2 {
-  font-size: 34px;
-  font-weight: 700;
-}
-
-.bubble {
-  background: var(--bubble);
-  border-radius: 18px;
-  padding: 12px 18px;
-  font-weight: 500;
-  max-width: 360px;
 }
 
 /* Before & after */
@@ -268,10 +282,18 @@
   pointer-events: none;
 }
 
+/* label boxes over a picture: thin lines (2 px, as in the review editor) so the objects stay
+   visible under them */
 .overlay rect {
   fill: none;
-  stroke-width: 4;
+  stroke-width: 2;
   vector-effect: non-scaling-stroke;
+}
+
+.overlay.pickable rect {
+  fill: transparent; /* its inside takes the click too */
+  pointer-events: all;
+  cursor: zoom-in;
 }
 
 .overlay rect.kept {
@@ -280,12 +302,12 @@
 
 .overlay rect.lost {
   stroke: #ef4444;
-  stroke-dasharray: 8 5;
+  stroke-dasharray: 6 4;
 }
 
 .overlay rect.invented {
   stroke: #f59e0b;
-  stroke-dasharray: 2 4;
+  stroke-dasharray: 2 3;
 }
 
 .legend {
@@ -310,6 +332,15 @@
 
 .legend .invented::before {
   border-top: 3px dotted #d97706;
+}
+
+/* the labels passed in, on the original photo (single and review) */
+.overlay rect.yours {
+  stroke: #38bdf8;
+}
+
+.legend .yours::before {
+  border-top-color: #0ea5e9;
 }
 
 .badge {
@@ -367,6 +398,11 @@ input[type='range'] {
   margin: 0;
 }
 
+/* a weather slider: filled up to the handle in the progress bar's colour */
+input[type='range'].filled {
+  background: linear-gradient(to right, var(--bar) var(--fill, 0%), var(--track) var(--fill, 0%));
+}
+
 input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 20px;
@@ -393,9 +429,59 @@ input[type='range']::-moz-range-thumb {
 }
 
 .more summary {
-  width: fit-content;
-  cursor: pointer;
   font-weight: 500;
+}
+
+/* clear of the row's hover tint; in the content, so it goes smoothly when it closes */
+.more > summary + * {
+  margin-top: 16px;
+}
+
+/* a disclosure with its own arrow, which turns when it opens ("How it was made", Fine-tune);
+   it grows and shrinks smoothly, see app/motion.css (H11 of the How-it-was-made board) */
+/* the whole row is the button: a tint under it on hover, and no text gets selected by clicking.
+   The padding is taken back by the margin, so the row takes no more room. */
+details.smooth > summary {
+  list-style: none;
+  padding: 9px 10px;
+  margin: -9px -10px;
+  border-radius: 12px;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease;
+}
+
+@media (hover: hover) {
+  details.smooth > summary:hover {
+    background: var(--cream-soft);
+  }
+}
+
+details.smooth > summary:active {
+  background: var(--pill);
+}
+
+details.smooth > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.smooth > summary::before {
+  content: '';
+  display: inline-block;
+  margin-right: 0.55em;
+  border-left: 0.45em solid currentColor;
+  border-block: 0.3em solid transparent;
+  vertical-align: 0.06em;
+}
+
+details.smooth[open] > summary::before {
+  rotate: 90deg;
+}
+
+/* its content holds its children's margins (they would collapse out of it and snap away at the
+   end of the closing) */
+details.smooth::details-content {
+  display: flow-root;
 }
 
 .field {
@@ -427,8 +513,78 @@ input[type='range']::-moz-range-thumb {
   gap: 12px;
 }
 
+/* seed in the run card: one box holding the number and a button for a new random one */
+.seed-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.seed-box {
+  position: relative; /* holds the number rolling out */
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  border: var(--outline);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+/* ring while typing in the seed or on keyboard focus, not after a click on re-roll */
+.seed-box:has(input:focus, button:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.seed-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  padding: 6px 10px;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+
+.seed-box input::-webkit-inner-spin-button,
+.seed-box input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.seed-box button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+  border: 0;
+  border-left: 1.5px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.seed-box button:hover {
+  background: var(--cream-soft);
+}
+
+.seed-box button:focus-visible {
+  outline: none;
+  background: var(--cream-soft);
+}
+
+.seed-box:has(:disabled) {
+  opacity: 0.55;
+}
+
 .switch {
   display: flex;
+  width: fit-content; /* only the switch and its text react, not the empty row */
   align-items: flex-start;
   gap: 12px;
   cursor: pointer;
@@ -466,7 +622,9 @@ input[type='range']::-moz-range-thumb {
   background: var(--surface);
   border: var(--outline);
   box-sizing: border-box;
-  transition: transform 0.15s ease;
+  /* `translate`, not `transform`: the squash (`scale`, app/motion.css) would stretch a
+     transform's slide too, pushing the knob past the track's end when on */
+  transition: translate 0.15s ease;
 }
 
 .switch input:checked + .switch-track {
@@ -474,7 +632,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 .switch input:checked + .switch-track::after {
-  transform: translateX(20px);
+  translate: 20px 0;
 }
 
 .switch input:focus-visible + .switch-track {
@@ -482,37 +640,44 @@ input[type='range']::-moz-range-thumb {
   outline-offset: 2px;
 }
 
-.switch small,
-.estimate small {
-  display: block;
+/* the switch with its ⓘ right after the name */
+.switch-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+
+/* the time estimate inside the run button */
+.primary .eta {
+  margin-left: 8px;
   font-size: 13px;
-  color: var(--muted);
+  font-weight: 500;
+  opacity: 0.85;
 }
 
-.estimate {
-  background: var(--cream-soft);
-  border-radius: 14px;
-  padding: 10px 12px;
-}
-
+/* the main action: the same outlined pill as .secondary (ink edge, hard ink shadow on hover),
+   only filled orange (user, 2026-12-09: no glow, one button style in two colours) */
 .primary {
   font-size: 18px;
   font-weight: 700;
   color: #fff;
   background: var(--button);
-  border: 0;
+  border: var(--outline);
   border-radius: 99px;
   padding: 13px;
-  box-shadow: var(--button-glow);
   cursor: pointer;
 }
 
-/* disabled: a flat peach button with dark text (white on a faded orange was unreadable) */
+/* disabled: a flat peach button with dark text (white on a faded orange was unreadable) and the
+   dashed grey edge of a disabled .secondary */
 .primary:disabled {
   background: var(--track);
   color: var(--muted);
+  border-color: #a1a1aa;
+  border-style: dashed;
   cursor: not-allowed;
-  box-shadow: none;
 }
 
 .secondary {
@@ -529,6 +694,46 @@ input[type='range']::-moz-range-thumb {
   border-color: #a1a1aa;
   border-style: dashed;
   cursor: not-allowed;
+}
+
+/* a bin and a word: Remove all (batch), Clear reviewed (review) */
+.secondary.bin-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.secondary.bin-button:not(:disabled) {
+  color: var(--ink);
+}
+
+.secondary.bin-button:not(:disabled):hover {
+  background: #fde2e2;
+  border-color: var(--reject);
+  color: var(--reject);
+}
+
+.bin-lid {
+  transform-box: fill-box;
+  transform-origin: 0 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .secondary.bin-button:not(:disabled):hover {
+    box-shadow: 0 3px 0 var(--reject);
+  }
+  .secondary.bin-button:not(:disabled):active {
+    box-shadow: none;
+  }
+  .bin-lid {
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .bin-button:not(:disabled):hover .bin-lid {
+    transform: translateY(-2px) rotate(-16deg);
+  }
 }
 
 .text-button {
@@ -602,6 +807,39 @@ input[type='range']::-moz-range-thumb {
   transition: width 0.4s ease;
 }
 
+/* a bar in the calls' colours (a batch's checks, the review queue's decisions) */
+.run-bar {
+  display: flex;
+  height: 16px;
+  border-radius: 99px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.run-bar i {
+  flex: none;
+}
+
+.run-bar .pass {
+  background: #4ade80;
+}
+
+.run-bar .review {
+  background: #fbbf24;
+}
+
+.run-bar .fixed {
+  background: #60a5fa;
+}
+
+.run-bar .reject {
+  background: #f87171;
+}
+
+.run-bar .other {
+  background: #a1a1aa;
+}
+
 /* Views: both stay mounted; the hidden one takes no space */
 .view {
   display: contents;
@@ -611,17 +849,41 @@ input[type='range']::-moz-range-thumb {
   display: none;
 }
 
+/* P2 (app/pageSlide.ts): the page we just left stays a moment, its moving columns laid over the
+   new page's columns (placed inline), the rest of it out of the way */
+.shell {
+  position: relative;
+}
+
+.view.leaving[hidden] {
+  display: contents;
+}
+
+.view.leaving > :not(.leaving-col) {
+  display: none;
+}
+
+/* `.view.leaving >` outranks the column rules in the layout media queries
+   (`.main:has(+ .settings)` draws the divider, `.settings` has margins) */
+.view.leaving > .leaving-col {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  margin: 0; /* placed on the new column's box, its own margins would shift it */
+  border-color: transparent; /* the column divider stays with the new page */
+}
+
+/* the new page's top bar is already in place under it */
+.leaving-col > .topbar {
+  visibility: hidden;
+}
+
 .import-drop {
   position: relative;
   aspect-ratio: auto;
   min-height: 300px;
   font-size: 17px;
-}
-
-.summary {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
 }
 
 .tone-pass {
@@ -636,13 +898,6 @@ input[type='range']::-moz-range-thumb {
   background: var(--tile-rain);
 }
 
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.filters button,
 .chip {
   display: inline-flex;
   align-items: center;
@@ -654,11 +909,6 @@ input[type='range']::-moz-range-thumb {
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-}
-
-.filters button[aria-pressed='true'] {
-  background: var(--ink);
-  color: #fff;
 }
 
 .more .text-button.small {
@@ -674,46 +924,6 @@ input[type='range']::-moz-range-thumb {
   color: var(--muted);
 }
 
-.card.dragging {
-  outline: 3px dashed var(--orange);
-  outline-offset: -8px;
-}
-
-.drop-hint {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  background: rgba(255, 242, 208, 0.85);
-  font-size: 18px;
-  font-weight: 500;
-  pointer-events: none;
-}
-
-.queue table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 15px;
-}
-
-.queue th {
-  text-align: left;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--muted);
-  padding: 6px 10px;
-}
-
-.queue td {
-  padding: 8px 10px;
-  border-top: 2px solid var(--line);
-  white-space: nowrap;
-}
-
-.queue tr.busy {
-  background: var(--cream-soft);
-}
 
 .hint.warn {
   color: var(--review);
@@ -770,6 +980,62 @@ a.secondary {
   font-size: 14px;
 }
 
+/* the tab's name, with a working view's status under it: a pulsing dot and a short text */
+.nav-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nav-label {
+  line-height: 20px;
+}
+
+.nav-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 15px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-status-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--orange);
+  animation: nav-pulse 1.6s infinite;
+}
+
+/* a ring of the dot's colour grows out of it and fades */
+@keyframes nav-pulse {
+  from {
+    box-shadow: 0 0 0 0 rgba(219, 120, 16, 0.6);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(219, 120, 16, 0);
+  }
+  to {
+    box-shadow: 0 0 0 0 rgba(219, 120, 16, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-status-dot {
+    animation: none;
+  }
+}
+
 .legend .kept::before {
   border-top-color: #16a34a;
 }
@@ -809,9 +1075,21 @@ a.secondary {
     justify-content: center;
   }
   .sidebar.folded .brand span,
-  .sidebar.folded .nav-heading,
   .sidebar.folded .nav-label {
     display: none;
+  }
+  /* the group titles stay, smaller and centred, at the same line height: folding and
+     unfolding leave every tab where it was, with no empty gap */
+  .sidebar.folded .nav-heading {
+    margin-left: 0;
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+  }
+  /* the name's wrapper takes no place (it would add a gap and push the icon left); the
+     status dot in it is placed on the icon's corner */
+  .sidebar.folded .nav-text {
+    display: contents;
   }
   .sidebar.folded .nav-item {
     position: relative;
@@ -822,6 +1100,15 @@ a.secondary {
     position: absolute;
     top: 2px;
     right: 2px;
+  }
+  /* folded: only the dot, on the icon's corner */
+  .sidebar.folded .nav-status {
+    position: absolute;
+    top: 4px;
+    left: 6px;
+  }
+  .sidebar.folded .nav-status-text {
+    display: none;
   }
   .ground {
     height: 100svh;
@@ -840,21 +1127,30 @@ a.secondary {
   .sidebar,
   .main,
   .settings {
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--track) transparent;
+    overflow-y: auto; /* thin peach scrollbar: index.css, one style for every scroll box */
   }
   .main,
   .settings {
     scrollbar-gutter: stable;
   }
-  /* settings fit a laptop screen; the run card (Generate) stays in view at the bottom */
+  /* settings fit a laptop screen; the run card (Generate) stays in view at the bottom.
+     The column scrolls along the shell's rounded right edge, and a scrollbar is not clipped by
+     the shell's corners: margins keep the column (and so its scrollbar) clear of them, and the
+     divider moves to the main column's border so it still runs the full height. Margin +
+     padding = the old 20px 18px 20px 20px, so the cards stay where they were. */
+  .main:has(+ .settings) {
+    border-right: 2px dashed var(--ink);
+  }
   .settings {
-    padding: 20px 18px 20px 20px;
+    border-left: 0;
+    margin: 20px 4px 20px 0;
+    padding: 0 14px 0 20px;
     gap: 14px;
   }
   .settings-lock {
     gap: 14px;
+    /* fills the column, so the run card can sit at its bottom when the column is not full */
+    flex: 1 0 auto;
   }
   .settings .card {
     padding: 14px 16px;
@@ -870,13 +1166,12 @@ a.secondary {
   .run-card {
     gap: 10px;
   }
+  /* at the bottom of the column: pushed down when there is room, stuck there when it scrolls */
   .run-card.pinned {
     position: sticky;
     bottom: 0;
     z-index: 1;
-  }
-  .estimate {
-    padding: 8px 12px;
+    margin-top: auto;
   }
   .primary {
     padding: 11px;
@@ -891,7 +1186,7 @@ a.secondary {
   }
 }
 
-/* short computer screens (768 to 900 px tall laptops): the second line of the estimate moves to its tooltip */
+/* short computer screens (768 to 900 px tall laptops) */
 @media (min-width: 1101px) and (max-height: 920px) {
   .import-drop {
     min-height: 240px;
@@ -899,12 +1194,9 @@ a.secondary {
   .ground {
     padding: 12px;
   }
-  .estimate small {
-    display: none;
-  }
   .settings {
-    padding-top: 12px;
-    padding-bottom: 12px;
+    margin-top: 16px; /* not less: the scrollbar would reach the shell's rounded corners */
+    margin-bottom: 16px;
   }
   .settings,
   .settings-lock {
@@ -961,15 +1253,5 @@ a.secondary {
   }
   .settings {
     padding: 18px 16px 24px;
-  }
-  .hello h2 {
-    font-size: 26px;
-  }
-  .summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .queue td:first-child {
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 }

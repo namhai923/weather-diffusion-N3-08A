@@ -11,7 +11,10 @@ import App from './App'
 // batch and review load lazily; load them once up front so no test waits for the first import
 beforeAll(() => Promise.all([import('../features/batch'), import('../features/review/page')]), 20000)
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  window.location.hash = '' // a toast action may have moved to another view
+})
 
 describe('Single image', () => {
   it('disables Generate until an image is chosen', () => {
@@ -58,7 +61,8 @@ describe('Single image', () => {
     const fetchMock = answerJobs({ image: 'AAAA', meta: {} })
     render(<App />)
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
-    await userEvent.click(screen.getByLabelText('Boxes'))
+    await userEvent.click(screen.getByRole('button', { name: 'Labels' }))
+    expect(screen.getByRole('textbox', { name: 'Labels' })).toHaveFocus()
     await userEvent.paste('[[10, 20, 30, 40]]')
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     await screen.findByAltText('generated')
@@ -93,8 +97,10 @@ describe('Single image', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     const panel = await screen.findByRole('region', { name: 'Label check' })
     expect(panel).toHaveTextContent('Reject')
-    expect(panel).toHaveTextContent('1 of 2 labeled objects kept')
-    expect(panel).toHaveTextContent('large car lost (box 0)')
+    expect(panel).toHaveTextContent('1 of 2 kept')
+    // the scores sit behind the ⓘ
+    await userEvent.hover(within(panel).getByRole('button', { name: 'About this check' }))
+    expect(within(panel).getByRole('tooltip')).toHaveTextContent(/Layout\s*\d/)
     expect(screen.getByAltText('generated')).toBeInTheDocument() // image shown anyway
   })
 
@@ -156,7 +162,7 @@ describe('Single image', () => {
     ])
     await userEvent.upload(screen.getByLabelText('Labels file for this photo'), new File([bdd], 'labels.json', { type: 'application/json' }))
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
-    expect(await screen.findByText(/1 label for this photo/)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Labels 1' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     await screen.findByAltText('generated')
     const body = fetchMock.mock.calls[0][1]?.body as FormData
@@ -168,11 +174,15 @@ describe('Single image', () => {
     URL.revokeObjectURL = vi.fn()
     render(<App />)
     const photo = new File(['x'], 'dropped.jpg', { type: 'image/jpeg' })
-    const card = screen.getByRole('region', { name: 'Photo and labels' })
+    const card = screen.getByRole('region', { name: 'Before & after' })
     const dataTransfer = { files: [photo], types: ['Files'], dropEffect: 'none' }
     fireEvent.dragOver(card, { dataTransfer })
     expect(card).toHaveClass('dragging')
+    // the empty Before zone wakes up instead of a cover over the card
+    expect(within(card).getByText('Let go to add it').closest('.drop-zone')).toHaveClass('over')
+    expect(card.querySelector('.drop-hint')).toBeNull()
     fireEvent.drop(card, { dataTransfer })
+    expect(within(card).queryByText('Let go to add it')).toBeNull()
     expect(screen.getByAltText('original')).toHaveAttribute('src', 'blob:dropped')
     expect(screen.getByText(/dropped\.jpg/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Generate' })).toBeEnabled()
@@ -187,14 +197,37 @@ describe('Single image', () => {
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     await userEvent.click(screen.getByRole('radio', { name: 'Rainy' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
-    // the spinner sits in the progress card until the server answers with its steps
-    expect(screen.getByRole('heading', { name: 'Making it rain…' })).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Waking up the server')
+    // the spinner sits in the After frame until the server answers with its steps
+    expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent('After · Making it rain…')
+    expect(screen.getByRole('status')).toHaveTextContent('The server is waking up')
+    // the tab says it is working
+    expect(screen.getByRole('link', { name: /Generate/ })).toHaveTextContent('Starting')
     expect(screen.queryByRole('region', { name: /Depth map/ })).not.toBeInTheDocument()
-    reply(json(job({ result: { image: 'AAAA', meta: {} } }), 202))
+    reply(json(job({ result: { image: 'AAAA', meta: {} }, steps: [{ id: 'depth', label: 'Depth map', state: 'done', seconds: 0.5 }] }), 202))
     await screen.findByAltText('generated')
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.getByText('How it was made')).toBeInTheDocument()
+  })
+
+  it('shows the photo time under the photo and picks a new random seed in the run card', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:preview')
+    URL.revokeObjectURL = vi.fn()
+    const fetchMock = answerJobs({ image: 'AAAA', meta: {} })
+    render(<App />)
+    const photoCard = screen.getByRole('region', { name: 'Before & after' })
+    expect(within(photoCard).queryByRole('button', { name: /taken at/i })).not.toBeInTheDocument() // no photo yet
+    await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
+    await userEvent.click(within(photoCard).getByRole('button', { name: /taken at/i }))
+    await userEvent.click(within(photoCard).getByRole('menuitemradio', { name: 'Day' }))
+    const run = screen.getByRole('region', { name: 'Run' })
+    vi.spyOn(Math, 'random').mockReturnValue(0.123456)
+    await userEvent.click(within(run).getByRole('button', { name: 'New random seed' }))
+    expect(within(run).getByLabelText('Seed')).toHaveValue(123456)
+    await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    await screen.findByAltText('generated')
+    const body = fetchMock.mock.calls[0][1]?.body as FormData
+    expect(body.get('seed')).toBe('123456')
+    expect(body.get('source_timeofday')).toBe('daytime')
   })
 
   it('tries the next seed with the same settings', async () => {
@@ -277,7 +310,7 @@ describe('Single image', () => {
     render(<App />)
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('does not report its steps')
+    expect(await screen.findByRole('status')).toHaveTextContent('does not show its steps')
     reply(json({ image: 'AAAA', meta: {} }))
     await screen.findByAltText('generated')
     expect(String(fetchMock.mock.calls[1][0])).toMatch(/\/api\/generate$/)
@@ -301,9 +334,13 @@ describe('Single image', () => {
     render(<App />)
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
-    const card = await screen.findByRole('region', { name: 'Result' })
-    expect(card).toHaveTextContent('Original photo: night, rainy (detected by CLIP)')
-    expect(card).toHaveTextContent('the rainy look may be doubled')
+    await screen.findByAltText('generated')
+    const card = screen.getByRole('region', { name: 'Before & after' })
+    // no line for the photo's look: the picker says what was found, a tag says it is not clear
+    expect(card).toHaveTextContent('Taken at Auto · night')
+    const tag = within(card).getByRole('button', { name: '⚠ rainy photo' })
+    await userEvent.hover(tag)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('The rainy look may show twice.')
     const body = fetchMock.mock.calls[0][1]!.body as FormData
     expect(body.get('source_timeofday')).toBe('auto')
   })
@@ -319,5 +356,34 @@ describe('Single image', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send to review' }))
     expect(screen.getByRole('button', { name: 'In the review queue' })).toBeDisabled()
     expect(screen.getByRole('link', { name: /Review queue/ })).toHaveTextContent('1')
+    // a toast confirms it and leads there
+    const note = await within(screen.getByRole('region', { name: 'Notifications' })).findByRole('status')
+    expect(note).toHaveTextContent('Sent to review')
+    expect(note).toHaveTextContent('a.jpg')
+    await userEvent.click(within(note).getByRole('button', { name: 'Open review' }))
+    expect(await screen.findByRole('region', { name: 'Image under review' }, { timeout: 5000 })).toBeInTheDocument()
   })
+
+  it('says in a toast when a run ends while another tab is shown', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:preview')
+    URL.revokeObjectURL = vi.fn()
+    // the server holds every answer until the other tab is shown
+    let answer: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (answer = resolve))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      await gate
+      return json(job({ result: { image: 'AAAA', meta: {} } }), 202)
+    })
+    render(<App />)
+    await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /Batch/ }))
+    expect(await screen.findByRole('heading', { name: 'Generate · batch' }, { timeout: 5000 })).toBeVisible()
+    answer()
+    const toasts = screen.getByRole('region', { name: 'Notifications' })
+    await waitFor(() => expect(toasts).toHaveTextContent(/image is ready/), { timeout: 5000 })
+    await userEvent.click(within(toasts).getByRole('button', { name: 'Show' }))
+    expect(screen.getByRole('heading', { name: 'Generate' })).toBeVisible()
+    expect(screen.getByAltText('generated')).toBeVisible()
+  }, 15000)
 })

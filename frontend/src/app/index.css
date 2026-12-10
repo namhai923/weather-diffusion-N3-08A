@@ -21,7 +21,6 @@
   --bar: #ffa34c;
   --track: #fddcb3;
   --button: linear-gradient(#b35a00, #a35200); /* white text 4.8:1 */
-  --button-glow: 0 4px 10px rgba(179, 90, 0, 0.28);
 
   --tile-rain: #dbeaff;
   --tile-fog: #fdf0c4;
@@ -37,6 +36,10 @@
   --card-shadow: 0 6px 16px rgba(31, 31, 31, 0.1);
   --focus: #2563eb;
 
+  /* one scrollbar for every scroll box (columns, dialogs, lists, the page): thin, peach on
+     clear; the colour inherits, the width does not (the rule on * below) */
+  scrollbar-color: var(--track) transparent;
+
   font: 16px/1.45 Roboto, system-ui, sans-serif;
   color: var(--ink);
   background: var(--ground);
@@ -47,6 +50,18 @@
 
 body {
   margin: 0;
+}
+
+/* things you press or drag are not text: dragging or double-clicking one never paints its words
+   blue, and a picture in one (or one you pan) does not come off as a ghost copy */
+:is(button, label, summary, nav a, kbd, input[type='range'], .editor-canvas, .wipe-line, .zoom-frame, .legend),
+:is([role='button'], [role='slider'], [role^='menuitem']) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+:is(button, label, a, .editor-canvas, .zoom-frame) img {
+  -webkit-user-drag: none;
 }
 
 h1,
@@ -62,6 +77,13 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+
+/* no grey or blue box flashing over what is tapped on a phone; focus and pressed states are drawn by the app.
+   Every scroll box gets the thin scrollbar (its colour is set on :root) */
+* {
+  -webkit-tap-highlight-color: transparent;
+  scrollbar-width: thin;
 }
 
 :focus-visible {

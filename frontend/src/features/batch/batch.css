@@ -1,4 +1,4 @@
-/* Batch: the photo grid, the run progress, the queue table and the item dialog. Loaded with the batch chunk. */
+/* Batch: the photo grid, the run progress, the photo sheet, "Now making" and the item dialog. Loaded with the batch chunk. */
 .compare-grid {
   position: relative;
   display: grid;
@@ -20,6 +20,7 @@
 
 .batch-import .card-head {
   position: relative;
+  align-items: center;
   margin: 0;
 }
 
@@ -31,11 +32,6 @@
 .import-count b {
   color: var(--ink);
   font-weight: 500;
-}
-
-.batch-import:has(.import-drop input:focus-visible) .import-drop {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
 }
 
 .photo-grid {
@@ -54,6 +50,13 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+}
+
+.thumb-frame {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 10px;
 }
 
 .photo-thumb img,
@@ -93,7 +96,8 @@
   outline-offset: 1px;
 }
 
-/* the last tile of the grid adds more photos */
+/* the tile that adds more photos: the import card's first (its big zone, shrunk), the last of
+   a running batch's photos */
 .photo-add label {
   display: flex;
   flex-direction: column;
@@ -102,23 +106,11 @@
   gap: 2px;
   aspect-ratio: 16 / 9;
   box-sizing: border-box;
-  border: 1.5px dashed var(--muted);
   border-radius: 10px;
-  background: var(--cream-soft);
-  color: var(--muted);
+  color: var(--ink);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-}
-
-.photo-add label span {
-  font-size: 24px;
-  line-height: 1;
-}
-
-.photo-add label:hover {
-  background: var(--cream);
-  color: var(--ink);
 }
 
 .photo-add label:has(input:focus-visible) {
@@ -126,10 +118,15 @@
   outline-offset: 2px;
 }
 
-.import-count .text-button.small {
-  margin-left: 12px;
+.import-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 12px;
 }
 
+/* quiet until pointed at, then the red of the photos' own × */
 .thumb-name {
   overflow: hidden;
   font-size: 12px;
@@ -140,7 +137,7 @@
 
 .thumb-tag {
   position: absolute;
-  top: 9px; /* same centre line as the remove button (top 5px, 26px tall) */
+  bottom: 6px;
   left: 6px;
   padding: 1px 8px;
   border-radius: 999px;
@@ -162,35 +159,104 @@
   gap: 10px;
 }
 
-.summary-tile {
-  border: var(--outline);
-  border-radius: 20px;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
+/* the run card: the count, a bar in the colours of the calls, the pace, a tile per call */
+.progress-card .progress-count {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.progress-card .progress-head {
+  align-items: center;
+}
+
+.progress-card .batch-actions .secondary,
+.progress-card .batch-actions .primary {
+  padding: 5px 14px;
+  font-size: 14px;
   font-weight: 500;
 }
 
+.cancel-rest:not(:disabled):hover {
+  background: #fde2e2;
+  border-color: var(--reject);
+  color: var(--reject);
+}
+
+.run-bar .work {
+  background: repeating-linear-gradient(-45deg, var(--bar) 0 8px, #ffb870 8px 16px);
+  background-size: 22.6px 100%;
+}
+
+.paused .run-bar .work {
+  filter: saturate(0.35);
+}
+
+.progress-pace {
+  margin: -4px 0 0;
+  font-size: 14px;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr);
+  gap: 10px;
+}
+
+.summary-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1.5px solid transparent;
+  border-radius: 16px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.summary-tile svg {
+  flex: none;
+}
+
 .summary-tile b {
-  font-size: 32px;
-  line-height: 1.1;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
 }
 
 .summary-tile small {
-  font-size: 13px;
-  font-weight: 400;
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+button.summary-tile:not(:disabled) {
+  cursor: pointer;
+}
+
+.summary-tile[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.kept-ring {
+  transform: rotate(-90deg);
+}
+
+.kept-ring circle {
+  fill: none;
+  stroke: #bfd6fb;
+  stroke-width: 5;
+}
+
+.kept-ring .value {
+  stroke: #2563eb;
+  stroke-linecap: round;
 }
 
 .tone-review {
   background: var(--bubble);
-}
-
-.table-wrap {
-  overflow-x: auto;
-}
-
-.queue .num {
-  text-align: right;
 }
 
 /* the batch's weather next to its progress */
@@ -207,61 +273,610 @@
   font-weight: 500;
 }
 
-.status-pill.running {
-  color: var(--ink);
-  background: var(--track);
-  border: 1.5px solid var(--orange);
-}
-
 .status-pill.failed {
   color: var(--reject);
   border: 1.5px solid var(--reject);
 }
 
-.no-labels {
-  color: var(--muted);
-}
-
 .empty-rows {
-  padding: 12px 10px;
+  margin: 0;
+  padding: 18px 12px;
+  border: 1.5px dashed #c9c9cf;
+  border-radius: 12px;
+  text-align: center;
 }
 
-.item-dialog {
-  width: min(1100px, 100%);
-  max-height: calc(100svh - 48px);
+/* the batch's photos, each turning into its result in its own place */
+.photo-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.sheet-head h3 {
+  flex: 1;
+}
+
+.sheet-filter {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+/* the padding leaves room for a lifted or ringed thumbnail: the list scrolls, so it clips */
+.bthumb-list {
+  position: relative; /* offsets of the thumbnails are measured from here */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  align-content: start;
+  gap: 10px;
+  max-height: 440px;
   overflow: auto;
-  box-sizing: border-box;
+  margin: 0 -6px;
+  padding: 6px;
+  list-style: none;
+}
+
+.bthumb-list:empty {
+  display: none;
+}
+
+.bthumb {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.bthumb-open {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+button.bthumb-open {
+  cursor: pointer;
+}
+
+button.bthumb-open:hover .bthumb-name {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.bthumb img,
+.bthumb-blank {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 10px;
+  background: var(--cream-soft);
+}
+
+.bthumb .bthumb-result {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+
+.bthumb.running .thumb-frame {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 5px var(--orange);
+}
+
+.bthumb.waiting img,
+.bthumb.cancelled img {
+  opacity: 0.5;
+}
+
+.bthumb-tags {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.bthumb-tags small {
+  padding: 0 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.bthumb-tags .source-tag {
+  color: var(--review);
+}
+
+.bthumb-verdict {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  display: flex;
+}
+
+.bthumb-verdict .badge,
+.bthumb-verdict .status-pill {
+  padding: 1px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.bthumb-verdict .status-pill {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.bthumb-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.bthumb-progress i {
+  display: block;
+  height: 100%;
+  background: var(--orange);
+}
+
+.bthumb-name,
+.bthumb-note {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* always one line tall, so the grid does not grow when an image comes back */
+.bthumb-note {
+  min-height: 1.45em;
+}
+
+.bthumb .thumb-remove {
+  width: 24px;
+  height: 24px;
+}
+
+/* "Now making": the image on the server now, as on the single page */
+.now-making {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.item-dialog .card-head {
-  margin-right: 0;
-  align-items: center;
+.now-making .card-head {
+  margin: 0;
 }
 
-.item-dialog img {
+.now-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.now-pair figure {
+  margin: 0;
+}
+
+.now-pair figcaption {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+/* paused with nothing on the server: the mascot sleeps */
+.now-asleep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 16px;
+  border-radius: 16px;
+  background: #f4f4f5;
+}
+
+.now-asleep p {
+  flex: 1 1 130px;
+  margin: 0;
+}
+
+.now-asleep b {
+  display: block;
+  font-weight: 500;
+}
+
+.now-asleep .muted {
+  font-size: 14px;
+}
+
+.now-asleep .primary {
+  padding: 6px 18px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.now-frame {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
-  object-fit: contain;
+  object-fit: cover;
   border-radius: 16px;
-  background: #f4f4f5;
+}
+
+.now-making .how-made {
+  padding-top: 12px;
+  border-top: 2px solid var(--line);
+}
+
+.item-dialog {
+  width: min(1100px, 100%);
+}
+
+.item-dialog .dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* the dialog scrolls: its parts keep their height instead of shrinking */
+.item-dialog .dialog-body > * {
+  flex-shrink: 0;
 }
 
 .item-dialog figure {
   margin: 0;
 }
 
+/* the item's step cards sit straight in the dialog card */
+.item-dialog .how-made {
+  padding-top: 12px;
+  padding-bottom: 10px;
+  border-top: 2px solid var(--line);
+}
+
+.item-dialog figcaption {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+/* the pinned title row: name and the check's call, then previous / next, download, close */
+.item-dialog .dialog-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.item-title,
+.item-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.item-title > .muted {
+  font-size: 14px;
+}
+
+.item-actions,
+.item-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.item-actions {
+  gap: 12px;
+}
+
+.item-nav span {
+  min-width: 64px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the two pictures: one zoom for both (ItemDialog) */
+.zoom-frame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  background: #f4f4f5;
+  cursor: zoom-in;
+}
+
+.zoom-frame.zoomed {
+  cursor: grab;
+  touch-action: none; /* a finger moves the picture; unzoomed it scrolls the dialog */
+}
+
+.zoom-frame.panning,
+.zoom-frame.panning rect {
+  cursor: grabbing;
+}
+
+.zoom-frame .zoom-old {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  animation: zoom-old-out 0.2s ease-out forwards;
+}
+
+@keyframes zoom-old-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.zoom-frame .checked {
+  height: 100%;
+}
+
+.zoom-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* under the pictures: what the boxes mean, hide them, the zoom */
+.item-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.item-tools .secondary {
+  padding: 4px 13px;
+  font-size: 13px;
+}
+
+.item-tools .zoom-controls {
+  margin-left: auto;
+}
+
+.item-hint {
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.item-hint + .zoom-controls {
+  margin-left: 0;
+}
+
+.item-dialog .after-waiting {
+  height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: var(--cream-soft);
+  border: 2px solid var(--orange);
+  font-weight: 500;
+}
+
 @media (max-width: 760px) {
+  .item-actions {
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+  .item-hint {
+    display: none;
+  }
+  .item-tools .zoom-controls {
+    margin-left: auto;
+  }
   .compare-grid {
     grid-template-columns: 1fr;
   }
-  .queue .wide-only {
+  .now-pair {
+    grid-template-columns: 1fr;
+  }
+  .summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  button.summary-tile svg {
     display: none;
   }
-  .no-labels {
-    display: block;
+  .tone-kept {
+    grid-column: 1 / -1;
+  }
+}
+
+/* a photo's remove button shows on hover (always on touch screens) */
+@media (hover: hover) {
+  .photo-thumb .thumb-remove,
+  .bthumb .thumb-remove {
+    opacity: 0;
+    transform: scale(0.6);
+    transition:
+      opacity 0.2s ease,
+      transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .photo-thumb:hover .thumb-remove,
+  .photo-thumb:focus-within .thumb-remove,
+  .bthumb:hover .thumb-remove,
+  .bthumb:focus-within .thumb-remove {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* chosen photos pop in, lift on hover, shrink away when removed; the Add tile's plus turns */
+@media (prefers-reduced-motion: no-preference) {
+  .photo-thumb {
+    animation: thumb-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--turn, 0) * 110ms) backwards;
+  }
+  .photo-thumb.loading {
+    opacity: 0;
+    animation: none;
+  }
+  .photo-thumb.leaving {
+    animation: thumb-out 0.3s ease-in forwards;
+  }
+  .thumb-frame {
+    transition:
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 0.2s ease;
+  }
+  .photo-thumb:hover .thumb-frame,
+  .bthumb:hover .thumb-frame {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.18);
+  }
+  .photo-thumb img,
+  .bthumb img {
+    transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .photo-thumb:hover img,
+  .bthumb:hover img {
+    transform: scale(1.08);
+  }
+  /* the run card: the bar springs, its working end stripes, tiles lift, the ring draws */
+  .run-bar .work {
+    animation: run-stripes 0.7s linear infinite;
+  }
+  .paused .run-bar .work {
+    animation-play-state: paused;
+  }
+  /* only the lift moves: a fading edge or a hard shadow would show as a thin line */
+  .summary-tile {
+    transition: transform 0.2s ease-out;
+  }
+  button.summary-tile:not(:disabled):hover {
+    transform: translateY(-2px);
+  }
+  button.summary-tile:not(:disabled, [aria-pressed='true']):hover {
+    box-shadow: 0 6px 14px -4px rgba(31, 31, 31, 0.22);
+  }
+  button.summary-tile:not(:disabled):active {
+    transform: scale(0.94);
+  }
+  .kept-ring .value {
+    transition: stroke-dashoffset 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .secondary.cancel-rest:not(:disabled):hover {
+    box-shadow: 0 3px 0 var(--reject);
+  }
+  /* the photo being made glints and fills its own line */
+  .bthumb-progress i {
+    transition: width 0.4s ease;
+  }
+  .bthumb.running .thumb-frame::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%) 0 0 / 220% 100%;
+    animation: thumb-glint 1.5s linear infinite;
+  }
+  /* back: the result wipes in over the photo, then the call stamps on */
+  .bthumb.fresh .bthumb-result {
+    animation: thumb-wipe 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .bthumb.fresh .thumb-frame::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: #fff;
+    box-shadow: 0 0 8px #fff;
+    animation: thumb-edge 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  }
+  .bthumb.fresh .bthumb-verdict {
+    animation: thumb-stamp 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.75s backwards;
+  }
+  .thumb-remove:hover {
+    transform: rotate(90deg);
+  }
+  .photo-add label {
+    transition:
+      background-color 0.15s ease,
+      transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .photo-add label:hover {
+    transform: translateY(-2px);
+  }
+  .photo-add label:active {
+    transform: scale(0.96);
+  }
+}
+
+@keyframes thumb-in {
+  from {
+    opacity: 0;
+    transform: scale(0.7) translateY(10px);
+  }
+}
+
+@keyframes thumb-out {
+  to {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes run-stripes {
+  to {
+    background-position: 22.6px 0;
+  }
+}
+
+@keyframes thumb-glint {
+  from {
+    background-position: 160% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+
+@keyframes thumb-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes thumb-edge {
+  to {
+    left: 100%;
+  }
+}
+
+@keyframes thumb-stamp {
+  from {
+    opacity: 0;
+    transform: scale(2.2) rotate(-14deg);
   }
 }

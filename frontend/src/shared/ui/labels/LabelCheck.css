@@ -3,25 +3,26 @@
 .label-check {
   display: flex;
   flex-wrap: wrap;
-  gap: 22px;
+  gap: 20px;
   align-items: center;
   padding: 18px 20px;
 }
 
+/* as on the polish board: a 104px ring, 12px wide, on a peach track */
 .ring {
   position: relative;
-  width: 116px;
-  height: 116px;
+  width: 104px;
+  height: 104px;
   flex: none;
 }
 
 .ring svg circle {
   fill: none;
-  stroke-width: 14;
+  stroke-width: 12;
 }
 
 .ring-track {
-  stroke: var(--track);
+  stroke: var(--peach);
 }
 
 .ring-value {
@@ -46,16 +47,29 @@
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 700;
 }
 
+.ring.small {
+  width: 52px;
+  height: 52px;
+}
+
+.ring.small svg circle {
+  stroke-width: 14;
+}
+
+.ring.small .ring-label {
+  font-size: 14px;
+}
+
 .label-check-body {
-  flex: 1 1 320px;
+  flex: 1 1 220px;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .label-check-head {
@@ -65,14 +79,19 @@
   gap: 10px;
 }
 
-.label-check-foot {
+/* one muted line of what happened; the reasons and scores are behind its ⓘ */
+.label-check-line {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
-  padding-top: 8px;
-  border-top: 2px solid var(--line);
+  align-items: center;
+  gap: 6px;
   font-size: 14px;
-  color: #3a3a44;
+  color: var(--muted);
+}
+
+/* the confetti flies out of it; it has no corner blob to clip */
+.card.label-check {
+  overflow: visible;
 }
 
 .label-check-actions {
@@ -80,4 +99,36 @@
   flex-direction: column;
   align-items: stretch; /* the buttons share one width */
   gap: 8px;
+}
+
+/* a run is going: the card keeps its place, dimmed, until the new check lands */
+.label-check.waiting .label-check-body h3 {
+  color: var(--muted);
+}
+
+.badge-pop {
+  position: relative;
+  display: inline-flex;
+}
+
+/* the check lands: the ring draws itself, the badge springs in */
+@media (prefers-reduced-motion: no-preference) {
+  .ring-value {
+    animation: ring-draw 1s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .badge-pop .badge {
+    animation: badge-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s backwards;
+  }
+}
+
+@keyframes ring-draw {
+  from {
+    stroke-dasharray: 0 302;
+  }
+}
+
+@keyframes badge-pop {
+  from {
+    transform: scale(0);
+  }
 }

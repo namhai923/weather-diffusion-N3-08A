@@ -20,6 +20,7 @@ function item(fields: Partial<BatchItem> = {}): BatchItem {
     result: null,
     error: null,
     seconds: null,
+    endedAt: null,
     ...fields,
   }
 }

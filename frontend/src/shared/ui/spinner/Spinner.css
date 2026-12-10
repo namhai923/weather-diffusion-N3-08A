@@ -2,8 +2,8 @@
 /* scaled from 148 px; the negative margin gives back the space the scale frees */
 .step-loading .spinner {
   flex: none;
-  transform: scale(0.42);
-  margin: -43px;
+  transform: scale(0.36);
+  margin: -47px;
 }
 
 .step-loading.short .spinner {
