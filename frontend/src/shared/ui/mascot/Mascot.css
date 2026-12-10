@@ -67,6 +67,20 @@
     transform-origin: 78px 4px;
     animation: mascot-tap 2.6s ease-in-out infinite;
   }
+  .mascot-box {
+    stroke-dasharray: 100;
+    animation: mascot-box 5s infinite;
+  }
+  .mascot-box-tag {
+    transform-box: fill-box;
+    transform-origin: 0 100%;
+    animation: mascot-box-tag 5s infinite;
+  }
+  .mascot-box-corner {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: mascot-box-corner 5s infinite;
+  }
   .mascot-eyes {
     animation: mascot-blink 4.2s infinite;
   }
@@ -106,6 +120,58 @@
   }
   48% {
     transform: scaleY(0.1);
+  }
+}
+
+/* the label box: drawn, tagged, held, gone, again */
+@keyframes mascot-box {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  22%,
+  96% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes mascot-box-tag {
+  0%,
+  22% {
+    transform: scale(0);
+  }
+  29% {
+    transform: scale(1.2);
+  }
+  33%,
+  96% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes mascot-box-corner {
+  0%,
+  20% {
+    transform: scale(0);
+  }
+  26% {
+    transform: scale(1.4);
+  }
+  30%,
+  96% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }
 

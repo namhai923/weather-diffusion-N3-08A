@@ -54,25 +54,62 @@ function Clipboard() {
   )
 }
 
+// The label box around the mascot (the labels box): it draws itself, then its tag and corners pop on.
+function LabelBox() {
+  return (
+    <>
+      <rect className="mascot-box" x={-4} y={5} width={70} height={48} pathLength={100} fill="none" stroke="#F0953A" strokeWidth={2.4} />
+      <g className="mascot-box-tag">
+        <path d="M-5.2 5v-10a2.5 2.5 0 0 1 2.5-2.5H22a2.5 2.5 0 0 1 2.5 2.5V5z" fill="#F0953A" />
+        <text x={9.6} y={1.6} fontSize={8.6} fontWeight={700} fill={INK} textAnchor="middle">
+          cloud
+        </text>
+      </g>
+      {[
+        [66, 5],
+        [66, 53],
+        [-4, 53],
+      ].map(([x, y], k) => (
+        <rect
+          key={k}
+          className="mascot-box-corner"
+          style={{ animationDelay: `${k * 0.1}s` }}
+          x={x - 2.6}
+          y={y - 2.6}
+          width={5.2}
+          height={5.2}
+          rx={1}
+          fill="#FFFFFF"
+          stroke={INK}
+          strokeWidth={1.8}
+        />
+      ))}
+    </>
+  )
+}
+
 // The cloud mascot: empty states, drop zones. It blinks; with `watch` its eyes follow the pointer;
 // with `grin` it smiles wider (files held over it); `mood` gives it another mouth (toasts).
 // With `clipboard` it holds one (nothing to review): `size` is then the width of both.
+// With `labeled` it sits in a label box of its own (the labels box), `size` again the whole width.
 export function Mascot({
   size = 64,
   watch = false,
   grin = false,
   mood = grin ? 'done' : 'info',
   clipboard = false,
+  labeled = false,
 }: {
   size?: number
   watch?: boolean
   grin?: boolean
   mood?: MascotMood
   clipboard?: boolean
+  labeled?: boolean
 }) {
   const svg = useRef<SVGSVGElement>(null)
   const look = useRef<SVGGElement>(null)
-  const box = clipboard ? [2, 2, 92, 62] : [0, 0, 64, 52]
+  const box = clipboard ? [2, 2, 92, 62] : labeled ? [-8, -8, 78, 65] : [0, 0, 64, 52]
   useEffect(() => {
     if (!watch || !prefersMotion()) return
     const onMove = (e: PointerEvent) => {
@@ -94,12 +131,13 @@ export function Mascot({
       width={size}
       height={(size * box[3]) / box[2]}
       viewBox={box.join(' ')}
-      overflow={clipboard ? 'visible' : undefined}
+      overflow={clipboard || labeled ? 'visible' : undefined}
       aria-hidden="true"
     >
       <path d={CLOUD} fill="#FFFFFF" stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
       <Face lookRef={look} mouth={MOUTH[mood]} />
       {clipboard && <Clipboard />}
+      {labeled && <LabelBox />}
     </svg>
   )
 }
