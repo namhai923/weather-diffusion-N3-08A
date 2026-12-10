@@ -354,11 +354,11 @@ export function BatchView({
         {items.length === 0 ? (
           <section
             className={`card batch-import${dragging ? ' dragging' : ''}`}
-            aria-label="Photos and labels"
+            aria-label="Photos & labels"
             {...dropProps}
           >
             <div className="card-head">
-              <h3>Photos and labels</h3>
+              <h3>Photos &amp; labels</h3>
               {photos.length > 0 && (
                 <span className="import-count">
                   <span>

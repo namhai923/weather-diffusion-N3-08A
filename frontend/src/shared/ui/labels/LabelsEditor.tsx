@@ -122,7 +122,7 @@ export function LabelsEditor({
       </div>
       {!text && (
         <div className="labels-empty">
-          <Mascot size={44} />
+          <Mascot size={66} labeled />
           <b>Paste labels here</b>
           <span>or</span>
           <button type="button" className="secondary" onClick={onImport}>

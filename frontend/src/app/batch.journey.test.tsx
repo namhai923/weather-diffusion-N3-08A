@@ -38,7 +38,7 @@ describe('Batch mode', { timeout: 15000 }, () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Clear' }))
     // the photo's time is detected, so clear by day may still change a night photo
     expect(run).toHaveTextContent('Clear by day only changes photos taken at dusk or night')
-    const photos = screen.getByRole('region', { name: 'Photos and labels' })
+    const photos = screen.getByRole('region', { name: 'Photos & labels' })
     await userEvent.click(within(photos).getByRole('button', { name: /photos taken at/i }))
     await userEvent.click(within(photos).getByRole('menuitemradio', { name: 'Day' }))
     expect(run).toHaveTextContent('Clear by day changes nothing')
@@ -58,8 +58,8 @@ describe('Batch mode', { timeout: 15000 }, () => {
     await openBatch()
     await userEvent.upload(screen.getByLabelText('Photos'), [photo('a.jpg'), photo('b.jpg')])
     const labels = JSON.stringify([{ name: 'a.jpg', labels: [{ category: 'car', box2d: { x1: 1, y1: 2, x2: 30, y2: 40 } }] }])
-    await userEvent.upload(within(screen.getByRole('region', { name: 'Photos and labels' })).getByLabelText('Labels file'), new File([labels], 'labels.json', { type: 'application/json' }))
-    expect(screen.getByRole('region', { name: 'Photos and labels' })).toHaveTextContent('1 of 2 photos matched')
+    await userEvent.upload(within(screen.getByRole('region', { name: 'Photos & labels' })).getByLabelText('Labels file'), new File([labels], 'labels.json', { type: 'application/json' }))
+    expect(screen.getByRole('region', { name: 'Photos & labels' })).toHaveTextContent('1 of 2 photos matched')
     await userEvent.click(screen.getByRole('radio', { name: 'Night' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate 2 images' }))
 
@@ -144,7 +144,7 @@ describe('Batch mode', { timeout: 15000 }, () => {
     const fetchMock = answerJobs({ image: 'AAAA', meta: {}, verification: check('pass', 1) }, { elapsed_s: 2 })
     await openBatch()
     await userEvent.upload(screen.getByLabelText('Photos'), [photo('a.jpg'), photo('b.jpg')])
-    const card = screen.getByRole('region', { name: 'Photos and labels' })
+    const card = screen.getByRole('region', { name: 'Photos & labels' })
     await userEvent.click(within(card).getByRole('button', { name: 'Labels' }))
     fireEvent.change(within(card).getByRole('textbox', { name: 'Labels' }), { target: { value: '[{"name": "b.jpg"' } })
     expect(within(card).getByRole('alert')).toBeInTheDocument()
@@ -169,7 +169,7 @@ describe('Batch mode', { timeout: 15000 }, () => {
     await userEvent.click(screen.getByText('Drop photos and labels'))
     expect(picker).toHaveBeenCalledTimes(1)
     await userEvent.upload(screen.getByLabelText('Photos'), [photo('a.jpg'), photo('b.jpg')])
-    const card = screen.getByRole('region', { name: 'Photos and labels' })
+    const card = screen.getByRole('region', { name: 'Photos & labels' })
     // with photos in, the big zone is gone: the grid's first tile is the one place to add more
     expect(within(card).queryByText('Drop photos and labels')).not.toBeInTheDocument()
     expect(within(within(card).getByRole('list', { name: 'Chosen photos' })).getAllByRole('listitem')[0]).toHaveTextContent('Add photos')
