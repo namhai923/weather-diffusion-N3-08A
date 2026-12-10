@@ -17,7 +17,7 @@ export const DEFAULT_WEATHER: Weather = {
   source_timeofday: 'auto', // the server detects it
 }
 
-// The weather icons (shared/ui/icons draws one per name).
+// The weather icons (shared/ui/icons/icons.tsx draws one per name).
 export type WeatherIconName =
   | 'clear'
   | 'partly-cloudy'

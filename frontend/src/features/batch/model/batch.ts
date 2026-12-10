@@ -12,10 +12,11 @@ export type BatchItem = {
   boxes: LabeledBox[]
   hasLabels: boolean // the labels file had this image
   status: ItemStatus
-  job: Job | null // latest state while it runs
+  job: Job | null // latest state while it runs, then the finished job (its steps); null on an older server
   result: GenerateResult | null
   error: string | null
   seconds: number | null // generation time on the server
+  endedAt: number | null // ms, when it came back, failed or was cancelled (orders the processed list)
 }
 
 export const isFinished = (i: BatchItem) => i.status === 'done' || i.status === 'failed' || i.status === 'cancelled'

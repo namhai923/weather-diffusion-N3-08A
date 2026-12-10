@@ -1,4 +1,4 @@
-import { WeatherIcon, type WeatherIconName } from './icons'
+import { WeatherIcon, type WeatherIconName } from '../icons/icons'
 import './Spinner.css'
 
 // One weather per turn of the ring (1.6 s), five per loop (8 s); timing lives in App.css.

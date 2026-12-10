@@ -1,0 +1,138 @@
+/* a button with a small note above it, shown while pointed at (the check's reasons, notes) */
+.hover-tip {
+  position: relative;
+  display: inline-flex;
+}
+
+.tip-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tip-button svg {
+  color: var(--muted);
+  transition: color 0.12s;
+}
+
+.tip-button:hover svg,
+.tip-button[aria-expanded='true'] svg {
+  color: var(--ink);
+}
+
+/* the ⓘ fills in while its tip is open */
+.info-icon .ring,
+.info-icon .mark {
+  transition:
+    fill 0.15s ease,
+    stroke 0.15s ease;
+}
+
+.tip-button[aria-expanded='true'] .info-icon .ring {
+  fill: var(--ink);
+}
+
+.tip-button[aria-expanded='true'] .info-icon .mark {
+  stroke: #fff;
+  fill: #fff;
+}
+
+/* a popover over the whole page, so nothing clips it; HoverTip.tsx sets its left, top and
+   --tip-x (the button's middle: it grows from there) */
+.tip {
+  position: fixed;
+  inset: 0 auto auto 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(320px, 100vw - 16px);
+  margin: 0;
+  border: 0;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  --tip-from: 10px; /* which way it springs out: up, away from its button */
+  transform-origin: var(--tip-x, 50%) bottom;
+}
+
+/* no room above */
+.tip.below {
+  --tip-from: -10px;
+  transform-origin: var(--tip-x, 50%) top;
+}
+
+/* most notes are a few "name  short text" rows */
+.tip dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 12px;
+  margin: 0;
+}
+
+.tip dt {
+  font-weight: 700;
+}
+
+.tip dd {
+  margin: 0;
+}
+
+.tip dd::first-letter {
+  text-transform: uppercase;
+}
+
+.tip ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* springs out of its ⓘ, and shrinks back into it when it closes */
+@media (prefers-reduced-motion: no-preference) {
+  .tip {
+    animation:
+      tip-pop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1),
+      tip-fade 0.16s ease-out;
+  }
+  .tip.leaving {
+    pointer-events: none;
+    animation: tip-leave 0.16s ease-in forwards;
+  }
+}
+
+@keyframes tip-pop {
+  from {
+    transform: translateY(var(--tip-from)) scale(0.55);
+  }
+}
+
+@keyframes tip-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes tip-leave {
+  to {
+    opacity: 0;
+    transform: translateY(var(--tip-from)) scale(0.7);
+  }
+}

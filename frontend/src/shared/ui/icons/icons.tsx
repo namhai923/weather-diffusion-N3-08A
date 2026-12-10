@@ -1,7 +1,9 @@
 // WeatherGen's own icon set: 64-unit grid, dark outline, flat fills, friendly faces.
 // Decorative only (aria-hidden); the text next to an icon carries the meaning.
+// The moving parts have classes (wi-rays, wi-drop, wi-fog, wi-flake, wi-sun, wi-sink, wi-moon,
+// wi-star) so a weather chip can act its weather out on hover (WeatherSettings.css).
 import type { ReactNode } from 'react'
-import type { WeatherIconName } from '../lib/presets'
+import type { WeatherIconName } from '../../lib/presets'
 
 const INK = '#1F1F1F'
 const outline = { stroke: INK, strokeWidth: 2.5, strokeLinejoin: 'round', strokeLinecap: 'round' } as const
@@ -37,34 +39,39 @@ const Cloud = ({ fill = '#FFFFFF', dy = 0 }: { fill?: string; dy?: number }) => 
 const Drops = ({ xs, y = 44 }: { xs: number[]; y?: number }) => (
   <g fill="none" stroke="#3B82F6" strokeWidth={4} strokeLinecap="round">
     {xs.map((x) => (
-      <path key={x} d={`M${x} ${y}l-3 9`} />
+      <path key={x} className="wi-drop" d={`M${x} ${y}l-3 9`} />
     ))}
   </g>
 )
 
+// the class sits on a group: CSS moving the flake would replace its own transform
 const Flake = ({ x, y }: { x: number; y: number }) => (
-  <path
-    transform={`translate(${x} ${y})`}
-    d="M0 -4v8M-3.5 -2l7 4M-3.5 2l7 -4"
-    fill="none"
-    stroke={INK}
-    strokeWidth={2}
-    strokeLinecap="round"
-  />
+  <g className="wi-flake">
+    <path
+      transform={`translate(${x} ${y})`}
+      d="M0 -4v8M-3.5 -2l7 4M-3.5 2l7 -4"
+      fill="none"
+      stroke={INK}
+      strokeWidth={2}
+      strokeLinecap="round"
+    />
+  </g>
 )
 
 const ART: Record<WeatherIconName, (face: boolean) => ReactNode> = {
   clear: (f) => (
     <>
-      <path d={RAYS} fill="none" {...outline} />
+      <path className="wi-rays" d={RAYS} fill="none" {...outline} />
       <circle cx={32} cy={32} r={14} fill="#FFD666" {...outline} />
       {f && <Face x={32} y={31} s={0.9} />}
     </>
   ),
   'partly-cloudy': (f) => (
     <>
-      <path d="M24 6v5M8 22h5M12.7 10.7l3.5 3.5M35.3 10.7l-3.5 3.5" fill="none" {...outline} />
-      <circle cx={24} cy={23} r={10} fill="#FFD666" {...outline} />
+      <g className="wi-sun">
+        <path d="M24 6v5M8 22h5M12.7 10.7l3.5 3.5M35.3 10.7l-3.5 3.5" fill="none" {...outline} />
+        <circle cx={24} cy={23} r={10} fill="#FFD666" {...outline} />
+      </g>
       <Cloud dy={4} />
       {f && <Face x={32} y={40} s={0.85} />}
     </>
@@ -94,7 +101,11 @@ const ART: Record<WeatherIconName, (face: boolean) => ReactNode> = {
   fog: (f) => (
     <>
       <Cloud dy={-8} />
-      <path d="M10 46h44M16 53h36M10 60h30" fill="none" stroke="#8A86A6" strokeWidth={4} strokeLinecap="round" />
+      <g fill="none" stroke="#8A86A6" strokeWidth={4} strokeLinecap="round">
+        <path className="wi-fog" d="M10 46h44" />
+        <path className="wi-fog" d="M16 53h36" />
+        <path className="wi-fog" d="M10 60h30" />
+      </g>
       {f && <Face x={31} y={28} s={0.85} />}
     </>
   ),
@@ -116,16 +127,19 @@ const ART: Record<WeatherIconName, (face: boolean) => ReactNode> = {
   ),
   dusk: (f) => (
     <>
-      <path d="M32 14v6M14 24l4 4M50 24l-4 4" fill="none" {...outline} />
-      <path d="M12 46a20 20 0 0 1 40 0z" fill="#F08A24" {...outline} />
+      <g className="wi-sink">
+        <path d="M32 14v6M14 24l4 4M50 24l-4 4" fill="none" {...outline} />
+        <path d="M12 46a20 20 0 0 1 40 0z" fill="#F08A24" {...outline} />
+      </g>
       <path d="M6 46h52M14 54h36" fill="none" {...outline} />
       {f && <Face x={32} y={39} s={0.8} />}
     </>
   ),
   night: (f) => (
     <>
-      <path d="M38 8a24 24 0 1 0 18 34A19 19 0 0 1 38 8z" fill="#FFD666" {...outline} />
+      <path className="wi-moon" d="M38 8a24 24 0 1 0 18 34A19 19 0 0 1 38 8z" fill="#FFD666" {...outline} />
       <path
+        className="wi-star"
         d="M50 10l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z"
         fill="#FFFFFF"
         stroke={INK}
@@ -146,23 +160,14 @@ export function WeatherIcon({ name, size = 64 }: { name: WeatherIconName; size?:
   )
 }
 
-// The cloud mascot: logo, greeting and empty states.
-export function Mascot({ size = 64 }: { size?: number }) {
-  return (
-    <svg width={size} height={(size * 52) / 64} viewBox="0 0 64 52" aria-hidden="true">
-      <path d={CLOUD} fill="#FFFFFF" {...outline} strokeWidth={3} />
-      <Face x={31} y={36} s={1} />
-    </svg>
-  )
-}
-
 export function Logo() {
   return (
     // viewBox fitted so the box centre is the cloud body's centre (x 21, y 21.5; the sun pokes
     // out above, hence overflow visible): the logo is centred in the folded sidebar and the
     // cloud, not the sun, lines up with the word beside it
     <svg width={42} height={37} viewBox="0 3 42 37" overflow="visible" aria-hidden="true">
-      <circle cx={30} cy={11} r={8} fill="#FFC53D" stroke={INK} strokeWidth={2} />
+      {/* the sun peeks up when the logo is pointed at (motion.css) */}
+      <circle className="logo-sun" cx={30} cy={11} r={8} fill="#FFC53D" stroke={INK} strokeWidth={2} />
       <path
         d="M6 32h26a8 8 0 0 0 0-16 11 11 0 0 0-21 3 7 7 0 0 0-5 13z"
         fill="#FFFFFF"
@@ -206,10 +211,96 @@ export function NavIcon({ name }: { name: keyof typeof NAV_PATHS }) {
   )
 }
 
-export function ArrowIcon() {
+// Two arrows in a circle: pick a new random value (the seed).
+export function RerollIcon() {
   return (
-    <svg width={22} height={22} viewBox="0 0 24 24" aria-hidden="true" {...line}>
-      <path d="M4 12h15M13 6l6 6-6 6" />
+    <svg width={18} height={18} viewBox="0 0 24 24" aria-hidden="true" {...line}>
+      <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
+      <path d="M4 3v5h5" />
+      <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" />
+      <path d="M20 21v-5h-5" />
+    </svg>
+  )
+}
+
+// A bin; its lid (`.bin-lid`) can be lifted by the button it sits in.
+export function TrashIcon() {
+  return (
+    <svg width={15} height={15} viewBox="0 0 24 24" aria-hidden="true" overflow="visible" {...line} strokeWidth={2.2}>
+      <path className="bin-lid" d="M4 6.5h16M9 6.5V4h6v2.5" />
+      <path d="M6 10l1 10h10l1-10M10.5 13v4M13.5 13v4" />
+    </svg>
+  )
+}
+
+// A clock: when the photo was taken.
+export function ClockIcon() {
+  return (
+    <svg width={14} height={14} viewBox="0 0 24 24" aria-hidden="true" {...line} strokeWidth={2.2}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
+  )
+}
+
+// Download: an arrow over a tray (the arrow is its own group, so it can bob and drop in).
+export function DownloadIcon() {
+  return (
+    <svg width={22} height={22} viewBox="0 0 24 24" aria-hidden="true" {...line} strokeWidth={2.4}>
+      <g className="download-arrow">
+        <path d="M12 4v11M7 10l5 5 5-5" />
+      </g>
+      <path d="M5 20h14" />
+    </svg>
+  )
+}
+
+// A small round face for toasts: smiles when something worked, frowns when it failed.
+const MOOD_FILL = { done: '#BBF7D0', info: '#FFF0C5', warn: '#FED7AA', error: '#FECACA' } as const
+const MOUTH = {
+  done: 'M11.4 18.4q4.6 4 9.2 0',
+  info: 'M12.4 19q3.6 2.4 7.2 0',
+  warn: 'M12.6 19.8h6.8',
+  error: 'M11.6 21.2q4.4-3.6 8.8 0',
+} as const
+
+export function MoodIcon({ mood, size = 32 }: { mood: keyof typeof MOOD_FILL; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx={16} cy={16} r={14} fill={MOOD_FILL[mood]} stroke={INK} strokeWidth={2} />
+      <circle cx={11.6} cy={13.6} r={1.7} fill={INK} />
+      <circle cx={20.4} cy={13.6} r={1.7} fill={INK} />
+      <path d={MOUTH[mood]} fill="none" stroke={INK} strokeWidth={1.8} strokeLinecap="round" />
+      {mood !== 'error' && (
+        <>
+          <circle cx={7.6} cy={17.4} r={1.8} fill="#FFB4A8" />
+          <circle cx={24.4} cy={17.4} r={1.8} fill="#FFB4A8" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+export function CloseIcon() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 24 24" aria-hidden="true" {...line}>
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  )
+}
+
+export function TickIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3.5 9.5l4 4 7-8.5" />
+    </svg>
+  )
+}
+
+export function BackIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6.5 3.5L3 7l3.5 3.5M3 7h7.5a4 4 0 010 8H8" />
     </svg>
   )
 }

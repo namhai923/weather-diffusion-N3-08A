@@ -33,10 +33,10 @@ THUMB_WIDTH = 384  # px; the processing view shows the pictures small
 # the generator reports depth to physics, app.generation reports "source" (the photo's look)
 # and "check" (the label check), or reports them with skipped=True when they do not run.
 STEPS = (
-    ("source", "Photo look"),
-    ("depth", "Depth map"),
+    ("source", "Your photo"),
+    ("depth", "Distance"),
     ("scene", "Scene"),
-    ("controls", "Canny edges"),
+    ("controls", "Outlines"),
     ("prompt", "Prompt"),
     ("diffusion", "Diffusion"),
     ("physics", "Weather on top"),

@@ -1,0 +1,179 @@
+/* The cloud mascot: blinking eyes, the loading mascot, drifting clouds. Motion only when the
+   system allows it; held still otherwise. */
+.mascot-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.mascot-loader {
+  position: relative;
+  flex: none;
+}
+
+.mascot-loader > svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* still: the sun shows, the other weathers wait */
+.loader-acc {
+  opacity: 0;
+}
+
+.loader-acc:first-child {
+  opacity: 1;
+}
+
+.drift-clouds {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: inline-size; /* the drift runs the frame's width */
+}
+
+.drift-clouds svg {
+  position: absolute;
+  left: 8%;
+  top: 14%;
+  opacity: 0.6;
+}
+
+.drift-clouds svg + svg {
+  left: auto;
+  right: 12%;
+  top: 58%;
+}
+
+.mascot-asleep {
+  flex: none;
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mascot-breath {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: mascot-breath 3s ease-in-out infinite;
+  }
+  .mascot-z {
+    animation: mascot-z 2.4s infinite backwards;
+  }
+  .mascot-z + .mascot-z {
+    animation-delay: 0.8s;
+  }
+  .mascot-pencil {
+    transform-origin: 78px 4px;
+    animation: mascot-tap 2.6s ease-in-out infinite;
+  }
+  .mascot-eyes {
+    animation: mascot-blink 4.2s infinite;
+  }
+  .loader-acc {
+    opacity: 0;
+    animation: loader-acc 6.4s ease-in-out infinite;
+  }
+  .loader-acc:nth-child(2) {
+    animation-delay: 1.6s;
+  }
+  .loader-acc:nth-child(3) {
+    animation-delay: 3.2s;
+  }
+  .loader-acc:nth-child(4) {
+    animation-delay: 4.8s;
+  }
+  .loader-cloud {
+    animation: loader-bob 1.6s ease-in-out infinite;
+  }
+  .drift-clouds svg {
+    left: 0;
+    animation: cloud-drift 18s linear infinite;
+  }
+  .drift-clouds svg + svg {
+    right: auto;
+    animation-duration: 24s;
+    animation-delay: -11s;
+  }
+}
+
+@keyframes mascot-blink {
+  0%,
+  46%,
+  50%,
+  100% {
+    transform: scaleY(1);
+  }
+  48% {
+    transform: scaleY(0.1);
+  }
+}
+
+/* the pencil taps twice, then waits */
+@keyframes mascot-tap {
+  0%,
+  55%,
+  100% {
+    transform: none;
+  }
+  62%,
+  74% {
+    transform: rotate(9deg);
+  }
+  68%,
+  80% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes loader-acc {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  6%,
+  21% {
+    opacity: 1;
+    transform: none;
+  }
+  25%,
+  100% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes loader-bob {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes cloud-drift {
+  from {
+    transform: translateX(-80px);
+  }
+  to {
+    transform: translateX(calc(100cqw + 80px));
+  }
+}
+
+@keyframes mascot-breath {
+  50% {
+    transform: scale(1.03, 0.95);
+  }
+}
+
+@keyframes mascot-z {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(8px, -10px);
+  }
+}

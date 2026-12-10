@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import type { SourceTimeOfDay, Weather } from '../../api/client'
-import { WeatherIcon, type WeatherIconName } from '../icons'
+import { ClockIcon, WeatherIcon, type WeatherIconName } from '../icons/icons'
+import { useMenu } from '../menu/useMenu'
+import '../menu/Menu.css'
 import { TIMES_OF_DAY, WEATHERS, matchingWeather, timeOfDay } from '../../lib/presets'
 import './WeatherSettings.css'
 
@@ -38,18 +40,29 @@ function Chip({
   label: string
   onPick: () => void
 }) {
+  // pressed by the person: one orange ring bursts out, also when the chip was already on
+  // (a click reaches the radio from its label and from arrow keys; not when on from the start)
+  const [burst, setBurst] = useState(0)
   return (
     <label className="chip">
-      <input className="visually-hidden" type="radio" name={name} checked={on} onChange={onPick} />
+      <input
+        className="visually-hidden"
+        type="radio"
+        name={name}
+        checked={on}
+        onChange={onPick}
+        onClick={() => setBurst((n) => n + 1)}
+      />
       <WeatherIcon name={icon} size={24} />
       {label}
+      {burst > 0 && <span key={burst} className="chip-burst" aria-hidden="true" onAnimationEnd={() => setBurst(0)} />}
     </label>
   )
 }
 
 // The weather of the output, the same card in single and batch mode: a weather (only the
-// weather sliders) and a time of day (only the sun altitude), then Fine-tune for the sliders,
-// the source photo's time and the seed. No weather chip is on once a slider is moved.
+// weather sliders) and a time of day (only the sun altitude), then Fine-tune for the sliders.
+// No weather chip is on once a slider is moved.
 // `name` keeps the radio groups of the two views apart.
 export function WeatherSettings({
   name,
@@ -97,11 +110,11 @@ export function WeatherSettings({
           ))}
         </div>
       </fieldset>
-      <details className="more">
+      <details className="more smooth">
         <summary>Fine-tune{!preset && <span className="custom-tag">custom</span>}</summary>
         <div className="sliders">
           {SLIDERS.map((s) => (
-            <label key={s.key} className="slider">
+            <div key={s.key} className="slider">
               <span className="slider-head">
                 <WeatherIcon name={s.icon} size={24} />
                 <span>{s.label}</span>
@@ -113,37 +126,73 @@ export function WeatherSettings({
                 min={0}
                 max={100}
                 value={weather[s.key]}
+                className="filled"
+                style={{ '--fill': `${weather[s.key]}%` } as CSSProperties}
                 onChange={(e) => set({ [s.key]: Number(e.target.value) })}
               />
-            </label>
+            </div>
           ))}
         </div>
-        <label className="field inline">
-          <span>Photo taken at</span>
-          <select
-            aria-label="Photo taken at"
-            value={weather.source_timeofday}
-            onChange={(e) => set({ source_timeofday: e.target.value as SourceTimeOfDay })}
-          >
-            {SOURCE_TIMES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field inline">
-          <span>Seed</span>
-          <input
-            type="number"
-            aria-label="Seed"
-            min={0}
-            value={weather.seed}
-            onChange={(e) => set({ seed: Number(e.target.value) })}
-          />
-        </label>
       </details>
       {children}
     </section>
+  )
+}
+
+// Short names on the pill ("Taken at Auto"); the menu keeps the long ones.
+const SHORT_TIME: Record<SourceTimeOfDay, string> = { auto: 'Auto', daytime: 'Day', 'dawn/dusk': 'Dusk', night: 'Night' }
+
+// When the source photo was taken, under the photo in single and batch. "Auto" lets the server
+// detect it (CLIP); the others overrule the detection. A pill like "+ Labels" beside it, with
+// the label inside, and the same menu (useMenu). `detected` = what the server found for an
+// Auto run ("day"), shown as "Auto · day".
+export function PhotoTimeField({
+  label = 'Taken at',
+  value,
+  onChange,
+  disabled = false,
+  detected,
+}: {
+  label?: string
+  value: SourceTimeOfDay
+  onChange: (value: SourceTimeOfDay) => void
+  disabled?: boolean
+  detected?: string | null
+}) {
+  const menu = useMenu()
+  const found = value === 'auto' && detected ? ` · ${detected}` : ''
+  return (
+    <span className="photo-time-box menu-box" ref={menu.box}>
+      <button
+        ref={menu.button}
+        type="button"
+        className="secondary photo-time"
+        disabled={disabled}
+        {...menu.buttonProps}
+        onClick={menu.toggle}
+      >
+        <ClockIcon />
+        {label} <small>{SHORT_TIME[value] + found}</small>
+      </button>
+      {menu.open && (
+        <span {...menu.menuProps} aria-label={label}>
+          {SOURCE_TIMES.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              role="menuitemradio"
+              aria-checked={t.value === value}
+              onClick={() => {
+                menu.close()
+                onChange(t.value)
+              }}
+            >
+              {t.label}
+              {t.value === 'auto' && detected && <> <small>· {detected}</small></>}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
   )
 }

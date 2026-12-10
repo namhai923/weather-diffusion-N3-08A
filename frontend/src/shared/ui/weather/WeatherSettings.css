@@ -16,6 +16,53 @@
   margin-left: auto;
 }
 
+/* when the photo was taken, under the photo: label then the select, not stretched */
+/* "Taken at Auto": a .secondary pill with a clock and a chevron, the same height and text as
+   "+ Labels" beside it; its menu is menu/Menu.css */
+.photo-time-box {
+  display: inline-flex;
+  width: fit-content;
+  margin-top: 8px;
+}
+
+.photo-time {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 26px 6px 11px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.photo-time svg {
+  flex: none;
+}
+
+.photo-time small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.photo-time::after {
+  content: '';
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-75%) rotate(45deg);
+  pointer-events: none;
+}
+
+/* the chevron turns up while the menu is open */
+.photo-time[aria-expanded='true']::after {
+  transform: translateY(-25%) rotate(-135deg);
+}
+
 /* a short field on one line: label left, input right */
 .field.inline {
   flex-direction: row;
@@ -124,5 +171,186 @@ label.chip:has(input:focus-visible),
   .weather-card .more {
     margin-top: 8px;
     padding-top: 6px;
+  }
+}
+
+/* a picked chip throws one orange ring outwards (the span comes with the pick) */
+.chip {
+  position: relative;
+}
+
+.chip-burst {
+  position: absolute;
+  inset: -2px;
+  border-radius: 99px;
+  border: 2px solid var(--orange);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* on hover a chip acts its weather out: rays turn, drops fall, fog drifts, flakes fall, the
+   sun sinks or rises, the moon rocks and its star twinkles (classes in icons.tsx) */
+.chip .wi-rays,
+.chip .wi-sun,
+.chip .wi-sink,
+.chip .wi-moon,
+.chip .wi-star,
+.chip .wi-flake {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chip {
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s ease;
+  }
+  .chip:hover {
+    transform: translateY(-1px);
+  }
+  .chip:active {
+    transform: scale(0.95);
+  }
+  .chip-burst {
+    animation: chip-burst 0.5s ease-out;
+  }
+  .chip .wi-rays {
+    transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .chip:hover .wi-rays {
+    transform: rotate(45deg);
+  }
+  .chip:hover .wi-sun {
+    animation: wi-rise 1.2s ease-in-out infinite alternate;
+  }
+  .chip:hover .wi-drop {
+    animation: wi-fall 0.6s linear infinite;
+  }
+  .chip:hover .wi-drop:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+  .chip:hover .wi-drop:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+  .chip:hover .wi-fog {
+    animation: wi-drift 1.2s ease-in-out infinite alternate;
+  }
+  .chip:hover .wi-fog:nth-child(2) {
+    animation-delay: -0.6s;
+  }
+  .chip:hover .wi-flake {
+    animation: wi-flake 1.2s linear infinite;
+  }
+  .chip:hover .wi-flake:nth-child(odd) {
+    animation-delay: -0.6s;
+  }
+  .chip:hover .wi-sink {
+    animation: wi-sink 1.4s ease-in-out infinite alternate;
+  }
+  .chip:hover .wi-moon {
+    animation: wi-rock 0.8s ease-in-out infinite alternate;
+  }
+  .chip:hover .wi-star {
+    animation: wi-twinkle 0.8s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes chip-burst {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.2, 1.6);
+  }
+}
+
+@keyframes wi-fall {
+  0% {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+
+@keyframes wi-drift {
+  from {
+    transform: translateX(-4px);
+  }
+  to {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes wi-flake {
+  from {
+    transform: translateY(-4px) rotate(0);
+  }
+  to {
+    transform: translateY(6px) rotate(90deg);
+  }
+}
+
+@keyframes wi-sink {
+  to {
+    transform: translateY(5px);
+  }
+}
+
+@keyframes wi-rise {
+  to {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes wi-rock {
+  from {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes wi-twinkle {
+  from {
+    opacity: 0.2;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+/* Fine-tune opens like "How it was made" (details.smooth): its sliders rise in one by one */
+@media (prefers-reduced-motion: no-preference) {
+  .more[open] .slider {
+    animation: slider-in 0.36s cubic-bezier(0.2, 0.8, 0.3, 1.15) both;
+  }
+  .more[open] .slider:nth-child(2) {
+    animation-delay: 45ms;
+  }
+  .more[open] .slider:nth-child(3) {
+    animation-delay: 90ms;
+  }
+  .more[open] .slider:nth-child(4) {
+    animation-delay: 135ms;
+  }
+  .more[open] .slider:nth-child(n + 5) {
+    animation-delay: 180ms;
+  }
+}
+
+@keyframes slider-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
 }

@@ -1,0 +1,66 @@
+/* A button's small menu ("+ Labels", "Taken at"): low on cards that clip, so it opens upwards
+   and springs out of its button like a tip. */
+.menu-box {
+  position: relative;
+  flex: none;
+}
+
+.menu-box > .menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  padding: 6px;
+  border: var(--outline);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+  transform-origin: bottom left;
+  --tip-from: 8px;
+}
+
+.menu-box [role^='menuitem'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu-box [role^='menuitem']:hover,
+.menu-box [role^='menuitem']:focus-visible {
+  background: var(--cream);
+  outline: none;
+}
+
+/* the chosen one of a set: cream with an orange ring, like a chosen chip */
+.menu-box [role='menuitemradio'][aria-checked='true'] {
+  font-weight: 600;
+  background: var(--cream-soft);
+  box-shadow: inset 0 0 0 1.5px var(--orange);
+}
+
+.menu-box [role^='menuitem'] small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .menu-box > .menu {
+    animation:
+      tip-pop 0.26s cubic-bezier(0.34, 1.56, 0.64, 1),
+      tip-fade 0.14s ease-out;
+  }
+}

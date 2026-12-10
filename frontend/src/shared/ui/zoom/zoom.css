@@ -1,0 +1,66 @@
+/* A zoomed picture: the layer that is scaled and moved, and the − 100% + pill. */
+.zoom-layer {
+  height: 100%;
+  transform-origin: 0 0;
+}
+
+.zoom-layer.smooth {
+  transition: transform 0.18s ease-out;
+}
+
+/* the layer is scaled with CSS, so lines and dashes are divided by the zoom to stay thin */
+.zoom-layer .overlay rect {
+  stroke-width: calc(2px / var(--zoom, 1));
+}
+
+.zoom-layer .overlay rect.lost {
+  stroke-dasharray: calc(8px / var(--zoom, 1)) calc(5px / var(--zoom, 1));
+}
+
+.zoom-layer .overlay rect.invented {
+  stroke-dasharray: calc(2px / var(--zoom, 1)) calc(4px / var(--zoom, 1));
+}
+
+.zoom-controls {
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  border: var(--outline);
+  border-radius: 99px;
+  padding: 2px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.zoom-controls button {
+  min-width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.zoom-controls .zoom-level {
+  min-width: 52px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-controls button:hover:not(:disabled) {
+  background: var(--pill);
+}
+
+.zoom-controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zoom-layer.smooth {
+    transition: none;
+  }
+}

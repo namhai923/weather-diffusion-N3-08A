@@ -1,0 +1,52 @@
+/* The dialog backdrop: dims the page, centres the dialog. */
+.overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(31, 31, 31, 0.35);
+}
+
+/* the box clips, the body scrolls (see Dialog.tsx). The body stays clear of the rounded corners
+   (margin), so its scrollbar is a short pill inside the box; margin + padding = the card's
+   16px 18px, so the content sits where it did */
+.dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100svh - 48px);
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 0;
+}
+
+.dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  margin: 14px 4px 14px 0;
+  padding: 2px 14px 2px 18px;
+}
+
+/* a click inside focuses the box; keys pressed then must not ring the whole dialog */
+.dialog:focus {
+  outline: none;
+}
+
+/* the pinned head: padding = the card's, the body under it starts right away */
+.dialog-head {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  padding: 16px 18px 12px;
+  transition: box-shadow 0.2s ease;
+}
+
+.dialog-head.scrolled {
+  box-shadow: 0 8px 14px -10px rgba(31, 31, 31, 0.4);
+}
+
+.dialog-head + .dialog-body {
+  margin-top: 0;
+}

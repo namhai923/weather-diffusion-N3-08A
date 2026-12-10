@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Job, Weather } from '../../../shared/api/client'
-import { isImage, isJson, useFileDrop } from '../../../shared/ui/useFileDrop'
-import { ArrowIcon, Mascot } from '../../../shared/ui/icons'
+import { isImage, isJson, useFileDrop, useZoneHover } from '../../../shared/ui/fileDrop/useFileDrop'
+import { DownloadLink } from '../../../shared/ui/download/DownloadLink'
+import { DriftingClouds, Mascot, MascotLoader } from '../../../shared/ui/mascot/Mascot'
+import { DropHint } from '../../../shared/ui/fileDrop/DropHint'
+import { HoverTip } from '../../../shared/ui/tip/HoverTip'
 import { useLabels } from '../../../shared/ui/labels/useLabels'
 import { LabelsInput } from '../../../shared/ui/labels/LabelsInput'
 import {
@@ -9,64 +12,118 @@ import {
   clearDayNote,
   describeSource,
   describeWeather,
+  lookOf,
   weatherVerb,
   type Mode,
 } from '../../../shared/lib/presets'
-import { ProcessingView, StepGrid } from './Processing'
-import { failureText, runGeneration, type FinishedRun } from '../../../shared/api/run'
+import { RunningFrame } from '../../../shared/ui/steps/RunProgress'
+import { HowItWasMade } from '../../../shared/ui/steps/StepGrid'
+import { outputName } from '../../../shared/lib/export'
+import { failureText, runGeneration, stepSummary, type FinishedRun } from '../../../shared/api/run'
 import { CheckedImage, LabelCheck } from '../../../shared/ui/labels/LabelCheck'
-import { WeatherSettings } from '../../../shared/ui/weather/WeatherSettings'
+import { PhotoTimeField, WeatherSettings } from '../../../shared/ui/weather/WeatherSettings'
 import { RunCard } from '../../../shared/ui/run/RunCard'
 import { useEstimate } from '../../../shared/ui/run/useRunTiming'
 import type { RunTiming } from '../../../shared/lib/runTiming'
+import type { Toasts } from '../../../shared/ui/toast/toasts'
 import '../single.css'
 
-// Generate one image: the photo and its optional labels (chosen or dropped on the photo card),
-// the weather and time of day, the step-by-step view while it runs, then the result with the
-// label check and how it was made. `header` is the shared top bar.
+// Generate one image. One Before & after card holds the photo (chosen or dropped on the card)
+// with its optional labels, and the After frame: a placeholder, the run's progress, then the
+// result with the check's boxes. Under it the label check and "How it was made", which shows
+// from the click and fills in step by step, so nothing above it moves during a run.
+// `header` is the shared top bar.
 // onSendToReview: the app hands the run to the review queue (features never import each other).
+// A run that ends while another tab is shown says so in a toast; onShow brings this view back.
 export function SingleView({
   header,
   timing,
+  toasts,
+  active = true,
+  onShow,
+  onOpenReview,
   onSendToReview,
+  onStatus,
 }: {
   header: ReactNode
   timing: RunTiming // shared with batch: every finished run improves the estimate
+  toasts?: Toasts
+  active?: boolean // this view is the one shown
+  onShow?: () => void
+  onOpenReview?: () => void
   onSendToReview: (run: FinishedRun, requested?: boolean) => void
+  onStatus?: (status: string | null) => void // shown next to the tab while a run goes
 }) {
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [photoSize, setPhotoSize] = useState<{ w: number; h: number } | null>(null)
   const [weather, setWeather] = useState<Weather>(START_WEATHER)
   const [useDiffusion, setUseDiffusion] = useState(false)
-  const labelsInput = useLabels('boxes') // a labels file or pasted boxes
+  const labelsInput = useLabels('boxes', file ? [file.name] : [], toasts) // pasted boxes or a labels file
   // the shown result with what it was made from (for "Send to review")
   const [finished, setFinished] = useState<FinishedRun | null>(null)
   const result = finished?.result ?? null
   const resultWeather = finished?.weather ?? null
   const [sentFor, setSentFor] = useState<FinishedRun | null>(null)
-  const [runBoxes, setRunBoxes] = useState({ boxes: 0, labels: 0 }) // for the processing view
+  // this result is in the review queue (not before any result: both are null then)
+  const sent = finished !== null && sentFor === finished
+  // the image and its run record share one name: {stem}_{weather id}_s{seed}
+  const outName = finished ? outputName(finished.file.name, lookOf(finished.weather).id, finished.weather.seed) : null
+  const photoLabels = (file && labelsInput.labels.forPhoto(file.name)) || []
+  const [pointed, setPointed] = useState<number | null>(null) // the label pointed at, on the photo or in the text
+  const [runBoxes, setRunBoxes] = useState({ boxes: 0, labels: 0 }) // for the step cards
+  const [runs, setRuns] = useState(0) // finished runs: each new result wipes in
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // what the server found on the photo; hidden while a new run goes
+  const source = !busy ? (result?.source ?? null) : null
+  const notClearId = useId()
   // the job of the current run, kept after it is done for "How it was made"
   const [job, setJob] = useState<Job | null>(null)
   const [legacy, setLegacy] = useState(false) // the server has no job API, so no steps
-  const resultRef = useRef<HTMLElement>(null)
+  const cardRef = useRef<HTMLElement>(null)
+  // read when a run ends, so a run that ends on another tab can say so
+  const activeRef = useRef(active)
+  // a layout effect: set as the tab switches, before a run can end
+  useLayoutEffect(() => {
+    activeRef.current = active
+  }, [active])
 
-  // a new result comes in under the photo card: bring it into view
+  // a new result shows in the After frame: bring the card into view. With "How it was made" open
+  // the page follows its steps first (user's choice), so the jump waits until the run details
+  // have come in (onShown below); closed, it jumps at once.
+  const jumpPending = useRef(false)
+  const jumpToResult = () => cardRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
   useEffect(() => {
-    if (result) resultRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+    if (!result) return
+    if (cardRef.current?.parentElement?.querySelector('.how-made[open]')) jumpPending.current = true
+    else cardRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
   }, [result])
+  // the result's own animations (the wipe, the boxes, the check's ring) played while the page was
+  // down at the steps, so they play again once the jump has brought the card back into view
+  const [replays, setReplays] = useState(0)
+  const onStepsShown = () => {
+    if (!jumpPending.current) return
+    jumpPending.current = false
+    jumpToResult()
+    setTimeout(() => setReplays((n) => n + 1), 400)
+  }
 
   // revoke the last preview URL when it changes and on unmount
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview])
 
   const mode: Mode = useDiffusion ? 'diffusion' : 'preview'
+  const status = busy ? (legacy ? 'Working' : (stepSummary(job) ?? 'Starting')) : null
+  useEffect(() => onStatus?.(status), [status, onStatus])
   const clearNote = clearDayNote(weather)
   const estimate = useEstimate(timing, mode)
-  // the step-by-step view from the click to the result
-  const processing = busy && job !== null
-  const madeBy = !busy && result && job?.status === 'done' && job.result === result ? job : null
+  // the steps of the running job, or of the job that made the shown result; the card stays
+  // in place from the click to the result and fills in as the server reports
+  const madeBy = job && !legacy && (busy || (result && job.status === 'done' && job.result === result)) ? job : null
+  // the After caption: the weather being made, else the shown result's, else the settings
+  const shownWeather = (!busy && resultWeather) || weather
+  // both frames take the photo's shape, so Before and After line up
+  const ratio = { '--ratio': photoSize ? `${photoSize.w} / ${photoSize.h}` : '16 / 9' } as CSSProperties
 
   function onFile(f: File | null) {
     setFile(f)
@@ -84,6 +141,7 @@ export function SingleView({
     if (photo) onFile(photo)
     if (json) void labelsInput.setFile(json)
   })
+  const { hovered, hoverProps } = useZoneHover()
 
   async function run(w: Weather) {
     if (!file) return
@@ -98,9 +156,23 @@ export function SingleView({
       })
       timing.record(mode, run.seconds)
       setFinished(run)
+      setRuns((n) => n + 1)
+      if (!activeRef.current)
+        toasts?.show({
+          title: `Your ${describeWeather(w).label.toLowerCase()} image is ready`,
+          body: `${file.name} · ${Math.round(run.seconds)} s`,
+          action: onShow && { label: 'Show', run: onShow },
+        })
     } catch (e) {
       setError(failureText(e))
       setJob(null)
+      if (!activeRef.current)
+        toasts?.show({
+          tone: 'error',
+          title: 'The image could not be made',
+          body: failureText(e),
+          action: onShow && { label: 'Show', run: onShow },
+        })
     } finally {
       setBusy(false)
     }
@@ -110,6 +182,11 @@ export function SingleView({
     if (!finished) return
     onSendToReview(finished, true)
     setSentFor(finished)
+    toasts?.show({
+      title: 'Sent to review',
+      body: `${finished.file.name} · ${describeWeather(finished.weather).label}`,
+      action: onOpenReview && { label: 'Open review', run: onOpenReview },
+    })
   }
 
   function anotherSeed() {
@@ -123,157 +200,217 @@ export function SingleView({
       <main className="main">
         {header}
 
-        {processing && job ? (
-          <ProcessingView
-            job={job}
-            title={weatherVerb(weather)}
-            weather={weather}
-            boxes={runBoxes.boxes}
-            labels={runBoxes.labels}
-            estimate={Math.max(1, Math.round(estimate.seconds))}
-            legacy={legacy}
-            source={preview}
-          />
-        ) : (
-          <>
-            <div className="hello">
-              <h2>Hi! What's the weather?</h2>
-              <Mascot size={64} />
-              <p className="bubble">
-                Drop a clear-day photo, pick a weather, and I'll check <b>every label</b> on the result.
-              </p>
-            </div>
 
-            <section
-              className={`card compare single-import${dragging ? ' dragging' : ''}`}
-              aria-label="Photo and labels"
-              {...dropProps}
-            >
-              <div className="card-head">
-                <h3>Photo and labels</h3>
-              </div>
-              <figure className="before">
-                <input
-                  id="photo-input"
-                  className="visually-hidden"
-                  type="file"
-                  accept="image/*"
-                  aria-label="Photo"
-                  onChange={(e) => onFile(e.target.files?.[0] ?? null)}
-                />
-                {preview ? (
-                  <div className="photo-frame">
-                    <img
-                      src={preview}
-                      alt="original"
-                      onLoad={(e) => setPhotoSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-                    />
+        <section
+          ref={cardRef}
+          className={`card compare before-after${dragging ? ' dragging' : ''}`}
+          aria-label="Before & after"
+          style={ratio}
+          {...dropProps}
+        >
+          {result && !busy && (
+            <DownloadLink
+              className="corner-arrow"
+              image={result.image}
+              name={outName ?? 'weathergen'}
+              label="Download the result"
+            />
+          )}
+          <div className="card-head">
+            <h3>Before &amp; after</h3>
+            {(photoLabels.length > 0 || (result?.verification && !busy)) && (
+              <p className="legend">
+                {photoLabels.length > 0 && <span className="yours">your labels</span>}
+                {result?.verification && !busy && (
+                  <>
+                    <span className="kept">kept</span>
+                    <span className="lost">lost</span>
+                    <span className="invented" title="Found on the result, with no label">
+                      new
+                    </span>
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+          <div className="pair">
+            <figure className="before">
+              <input
+                id="photo-input"
+                className="visually-hidden"
+                type="file"
+                accept="image/*"
+                aria-label="Photo"
+                disabled={busy}
+                onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+              />
+              {preview ? (
+                <div className="frame photo-frame">
+                  <img
+                    src={preview}
+                    alt="original"
+                    onLoad={(e) => setPhotoSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+                  />
+                  {/* the labels, as soon as there are any: the check runs only after Generate */}
+                  {photoSize && photoLabels.length > 0 && (
+                    <svg
+                      className="overlay"
+                      viewBox={`0 0 ${photoSize.w} ${photoSize.h}`}
+                      preserveAspectRatio="xMidYMid slice"
+                      role="img"
+                      aria-label={`${photoLabels.length} label${photoLabels.length === 1 ? '' : 's'}`}
+                    >
+                      {photoLabels.map(({ box: [x1, y1, x2, y2], category }, k) => (
+                        <rect
+                          key={k}
+                          className={`yours${pointed === k ? ' lit' : ''}`}
+                          x={x1}
+                          y={y1}
+                          width={x2 - x1}
+                          height={y2 - y1}
+                          onPointerEnter={() => setPointed(k)}
+                          onPointerLeave={() => setPointed(null)}
+                        >
+                          {category && <title>{category}</title>}
+                        </rect>
+                      ))}
+                    </svg>
+                  )}
+                  {!busy && (
                     <label className="change-photo" htmlFor="photo-input">
                       Change photo
                     </label>
-                  </div>
-                ) : (
-                  <label className="empty pick import-drop" htmlFor="photo-input">
-                    <Mascot size={56} />
-                    <b>Drop a clear-day photo here</b>
-                    <span>or click to choose one</span>
-                  </label>
-                )}
-                {file && (
-                  <figcaption>
-                    {file.name}
-                    {photoSize && <span className="file-name"> · {photoSize.w} × {photoSize.h}</span>}
-                  </figcaption>
-                )}
-              </figure>
-              <LabelsInput state={labelsInput} photos={file ? [file] : []} />
-              {dragging && (
-                <div className="drop-hint" aria-hidden="true">
-                  Drop a photo or a BDD labels file
-                </div>
-              )}
-            </section>
-
-            {result && (
-              <section ref={resultRef} className="card compare result-card" aria-label="Result">
-                <a
-                  className="corner-arrow"
-                  href={`data:image/jpeg;base64,${result.image}`}
-                  download="weathergen.jpg"
-                  aria-label="Download the result"
-                >
-                  <ArrowIcon />
-                </a>
-                <div className="card-head">
-                  <h3>
-                    Result
-                    {resultWeather && (
-                      <span className="file-name">
-                        {' '}
-                        · {describeWeather(resultWeather).label} · seed {resultWeather.seed}
-                      </span>
-                    )}
-                  </h3>
-                  {result.verification && (
-                    <p className="legend">
-                      <span className="kept">kept</span>
-                      <span className="lost">lost</span>
-                      <span className="invented">new, no label</span>
-                    </p>
                   )}
                 </div>
-                <CheckedImage src={`data:image/jpeg;base64,${result.image}`} verification={result.verification} />
-                {result.source && (
-                  <p className={`source-note${result.source.not_clear ? ' warn' : ''}`}>
-                    Original photo: <b>{describeSource(result.source)}</b>
-                    {result.source.method === 'clip' ? ' (detected by CLIP)' : ' (guessed from brightness)'}
-                    {result.source.not_clear &&
-                      `. The generator expects a clear photo, so the ${result.source.weather} look may be doubled.`}
-                  </p>
+              ) : (
+                <label
+                  className={`frame empty pick drop-zone${dragging ? ' over' : hovered ? ' hovered' : ''}`}
+                  htmlFor="photo-input"
+                  {...hoverProps}
+                >
+                  {/* the batch zone's look; the whole zone opens the picker, so the button is
+                      only its look (a <span>) */}
+                  <Mascot size={56} grin={dragging || hovered} />
+                  <b>{dragging ? 'Let go to add it' : 'Drop a photo and labels'}</b>
+                  <span>or</span>
+                  <span className="secondary choose-files" aria-hidden="true">
+                    Choose a photo
+                  </span>
+                  <small>a clear-day photo</small>
+                </label>
+              )}
+              <figcaption>
+                <b>Before</b>
+                {file ? (
+                  <span className="file-name">
+                    {' '}
+                    · {file.name}
+                    {photoSize && ` · ${photoSize.w} × ${photoSize.h}`}
+                  </span>
+                ) : (
+                  <span className="file-name"> · your photo</span>
                 )}
-              </section>
-            )}
+              </figcaption>
+            </figure>
 
-            {result && (
-              <LabelCheck
-                verification={result.verification}
-                error={result.verification_error}
-                actions={
-                  <>
-                    <button type="button" className="secondary" onClick={anotherSeed} disabled={busy}>
-                      Try another seed
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={sendToReview}
-                      disabled={busy || sentFor === finished}
-                    >
-                      {sentFor === finished ? 'In the review queue' : 'Send to review'}
-                    </button>
-                    <details className="meta">
-                      <summary>Metadata</summary>
-                      <pre>{JSON.stringify(result.meta, null, 2)}</pre>
-                    </details>
-                  </>
-                }
-              />
-            )}
-
-            {madeBy && (
-              <details className="card how-made" open>
-                <summary>
-                  How it was made <span>· {Math.max(1, Math.round(madeBy.elapsed_s))} s on the server</span>
-                </summary>
-                <StepGrid
-                  job={madeBy}
-                  weather={resultWeather ?? undefined}
-                  boxes={runBoxes.boxes}
-                  labels={runBoxes.labels}
+            <figure className="after" aria-label="Result" role="region">
+              {busy ? (
+                <RunningFrame
+                  className="frame"
+                  job={job}
+                  source={preview}
+                  estimate={Math.max(1, Math.round(estimate.seconds))}
+                  legacy={legacy}
                 />
-              </details>
-            )}
-          </>
+              ) : result ? (
+                // keyed by the run, so each new result wipes in and its boxes pop in
+                <div key={`${runs}-${replays}`} className="frame result-in">
+                  <CheckedImage src={`data:image/jpeg;base64,${result.image}`} verification={result.verification} />
+                </div>
+              ) : (
+                <div className="frame empty after-empty">
+                  <DriftingClouds />
+                  {/* spinner board E: the cloud bobs while the weather around it changes */}
+                  <MascotLoader size={84} />
+                  <span>Your {describeWeather(weather).label.toLowerCase()} picture</span>
+                </div>
+              )}
+              <figcaption>
+                <b>After</b>
+                <span className="file-name">
+                  {' '}
+                  · {busy ? `${weatherVerb(weather)}…` : describeWeather(shownWeather).label} · seed{' '}
+                  {shownWeather.seed}
+                </span>
+              </figcaption>
+            </figure>
+          </div>
+          <LabelsInput
+            state={labelsInput}
+            photos={file ? [file] : []}
+            link={{ index: pointed, onIndex: setPointed }}
+            lead={
+              file && (
+                <>
+                  <PhotoTimeField
+                    value={weather.source_timeofday}
+                    onChange={(source_timeofday) => setWeather({ ...weather, source_timeofday })}
+                    disabled={busy}
+                    detected={source && resultWeather?.source_timeofday === 'auto' ? describeSource({ ...source, weather: null }) : null}
+                  />
+                  {source?.not_clear && (
+                    // the generator expects a clear photo: say so only when it is not
+                    <HoverTip id={notClearId} className="not-clear" label={`⚠ ${source.weather} photo`}>
+                      Clear photos work best. The {source.weather} look may show twice.
+                    </HoverTip>
+                  )}
+                </>
+              )
+            }
+          />
+          {/* with a photo shown there is no drop zone left: the whole card says it */}
+          {dragging && preview && <DropHint>Drop a photo or a BDD labels file</DropHint>}
+        </section>
+
+        {(result || busy) && (
+          // while a run goes the card waits for the new check, with the same buttons (off),
+          // so it keeps its place and size
+          <LabelCheck
+            key={replays}
+            verification={busy ? null : result?.verification}
+            error={busy ? null : result?.verification_error}
+            title={busy ? 'Label check' : undefined}
+            waiting={busy}
+            celebrate
+            actions={
+              <>
+                <button type="button" className="secondary" onClick={anotherSeed} disabled={busy}>
+                  Try another seed
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={sendToReview}
+                  disabled={busy || sent}
+                >
+                  {sent ? 'In the review queue' : 'Send to review'}
+                </button>
+              </>
+            }
+          />
+        )}
+
+        {madeBy && (
+          <HowItWasMade
+            job={madeBy}
+            weather={busy ? weather : (resultWeather ?? undefined)}
+            boxes={runBoxes.boxes}
+            labels={runBoxes.labels}
+            source={preview}
+            record={!busy && result && outName ? { meta: result.meta ?? {}, name: outName } : null}
+            follow
+            onShown={onStepsShown}
+          />
         )}
       </main>
 
@@ -281,15 +418,32 @@ export function SingleView({
         <fieldset className="settings-lock" disabled={busy}>
           <WeatherSettings name="single" weather={weather} onChange={setWeather} />
 
-          <RunCard label="Run" useDiffusion={useDiffusion} onUseDiffusion={setUseDiffusion} estimate={estimate}>
-            {clearNote && <p className={`hint${clearNote.warn ? ' warn' : ''}`}>{clearNote.text}</p>}
-            <button type="button" className="primary" onClick={() => run(weather)} disabled={!file || busy || labelsInput.labels.error !== null}>
-              {busy ? 'Generating…' : 'Generate'}
-            </button>
-            {error && (
-              <p role="alert" className="error">
-                {error}
-              </p>
+          <RunCard
+            label="Run"
+            useDiffusion={useDiffusion}
+            onUseDiffusion={setUseDiffusion}
+            estimate={estimate}
+            seed={weather.seed}
+            onSeed={(seed) => setWeather({ ...weather, seed })}
+          >
+            {(eta, etaId) => (
+              <>
+                {clearNote && <p className={`hint${clearNote.warn ? ' warn' : ''}`}>{clearNote.text}</p>}
+                <button
+                  type="button"
+                  className="primary"
+                  aria-describedby={busy ? undefined : etaId}
+                  onClick={() => run(weather)}
+                  disabled={!file || busy || labelsInput.labels.error !== null}
+                >
+                  {busy ? 'Generating…' : <>Generate {eta}</>}
+                </button>
+                {error && (
+                  <p role="alert" className="error">
+                    {error}
+                  </p>
+                )}
+              </>
             )}
           </RunCard>
         </fieldset>

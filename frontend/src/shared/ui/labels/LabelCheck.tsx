@@ -1,11 +1,26 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import type { Box, Verification } from '../../api/client'
+import { targetName } from '../../lib/checkText'
+import { lostText } from '../../lib/lostText'
+import { Confetti } from '../motion/Confetti'
+import { useCountUp } from '../motion/useCountUp'
+import { HoverTip, InfoIcon } from '../tip/HoverTip'
 import './LabelCheck.css'
 
 // Generated image with the check's boxes on top: kept (green), lost (red), invented (amber).
 // The SVG uses the image's pixel size as its viewBox and the same "contain" fit as the image,
-// so source-pixel boxes line up with the picture.
-export function CheckedImage({ src, verification }: { src: string; verification?: Verification | null }) {
+// so source-pixel boxes line up with the picture. `onBox`: the boxes can be clicked (to zoom in).
+export function CheckedImage({
+  src,
+  verification,
+  onBox,
+  alt = 'generated',
+}: {
+  src: string
+  alt?: string
+  verification?: Verification | null
+  onBox?: (box: Box, image: { w: number; h: number }) => void
+}) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null)
   const rect = (box: Box, cls: string, key: string, title: string) => (
     <rect
@@ -15,6 +30,11 @@ export function CheckedImage({ src, verification }: { src: string; verification?
       y={box[1]}
       width={box[2] - box[0]}
       height={box[3] - box[1]}
+      onClick={(e) => {
+        if (!onBox || !size) return
+        e.stopPropagation()
+        onBox(box, size)
+      }}
     >
       <title>{title}</title>
     </rect>
@@ -23,12 +43,13 @@ export function CheckedImage({ src, verification }: { src: string; verification?
     <div className="checked">
       <img
         src={src}
-        alt="generated"
+        alt={alt}
+        decoding="sync"
         onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
       />
       {verification && size && (
         <svg
-          className="overlay"
+          className={`overlay${onBox ? ' pickable' : ''}`}
           viewBox={`0 0 ${size.w} ${size.h}`}
           preserveAspectRatio="xMidYMid meet"
           aria-hidden="true"
@@ -47,95 +68,122 @@ export function CheckedImage({ src, verification }: { src: string; verification?
 
 const DECISION = {
   pass: { badge: 'Pass', headline: 'All labels still fit' },
-  review: { badge: 'Review', headline: 'Have a look before you keep it' },
-  reject: { badge: 'Reject', headline: 'Some labels may not fit any more' },
+  review: { badge: 'Needs review', headline: 'Have a look before you keep it' },
+  reject: { badge: 'Rejected', headline: 'Some labels may not fit any more' },
 } as const
 
-const RING_R = 48
+// "Pass" / "Needs review" / "Rejected" in the decision's colour.
+export function DecisionBadge({ decision }: { decision: keyof typeof DECISION }) {
+  return <span className={`badge ${decision}`}>{DECISION[decision].badge}</span>
+}
+
+const RING_R = 42
 const RING_C = 2 * Math.PI * RING_R
 
-function Ring({ kept, total, decision }: { kept: number; total: number; decision?: keyof typeof DECISION }) {
+// The kept share as a ring; it draws itself and its number counts up when a check lands.
+// `small`: the 52px one on the label check step of "How it was made".
+export function Ring({ kept, total, decision, small = false }: { kept: number; total: number; decision?: keyof typeof DECISION; small?: boolean }) {
   const share = total > 0 ? kept / total : 0
+  const shown = useCountUp(kept)
+  const size = small ? 52 : 104
   return (
-    <div className="ring">
-      <svg width={116} height={116} viewBox="0 0 116 116" aria-hidden="true">
-        <circle cx={58} cy={58} r={RING_R} className="ring-track" />
+    <div className={`ring${small ? ' small' : ''}`}>
+      <svg width={size} height={size} viewBox="0 0 104 104" aria-hidden="true">
+        <circle cx={52} cy={52} r={RING_R} className="ring-track" />
         {total > 0 && (
           <circle
-            cx={58}
-            cy={58}
+            cx={52}
+            cy={52}
             r={RING_R}
             className={`ring-value ${decision ?? ''}`}
             strokeDasharray={`${(share * RING_C).toFixed(1)} ${RING_C.toFixed(1)}`}
-            transform="rotate(-90 58 58)"
+            transform="rotate(-90 52 52)"
           />
         )}
       </svg>
-      <p className="ring-label">{total > 0 ? `${kept}/${total}` : '–'}</p>
+      <p className="ring-label">{total > 0 ? `${shown}/${total}` : '–'}</p>
     </div>
   )
 }
 
-// Decision, its reasons and the key numbers. The image is kept whatever the decision says;
+// Decision, one line of what happened, and the details behind an ⓘ (the reasons, weather and
+// layout scores), as on the polish board. The image is kept whatever the decision says;
 // the person decides. `actions` are the buttons shown next to it (e.g. "Try another seed").
+// `waiting`: a run is going, the card holds its place dimmed until the new check comes.
+// `celebrate`: a pass throws a little confetti (single only, not on every batch image).
 export function LabelCheck({
   verification,
   error,
   actions,
+  title = 'Not checked',
+  waiting = false,
+  celebrate = false,
 }: {
   verification?: Verification | null
   error?: string | null
   actions?: ReactNode
+  title?: string // heading when there is no verification
+  waiting?: boolean
+  celebrate?: boolean
 }) {
   if (!verification) {
     return (
-      <section className="card label-check" aria-label="Label check">
+      <section className={`card label-check${waiting ? ' waiting' : ''}`} aria-label="Label check">
         <Ring kept={0} total={0} />
         <div className="label-check-body">
-          <h3>Not checked</h3>
-          <p className="muted">{error ?? 'The check did not run.'}</p>
+          <h3>{title}</h3>
+          {!waiting && <p className="muted">{error ?? 'The check did not run.'}</p>}
         </div>
         <div className="label-check-actions">{actions}</div>
       </section>
     )
   }
-  const v = verification
+  return <Checked v={verification} actions={actions} celebrate={celebrate} />
+}
+
+// What the check found in one muted line, and the details behind its ⓘ.
+export function CheckLine({ v }: { v: Verification }) {
+  const tipId = useId()
   const lost = v.objects.filter((o) => !o.kept)
-  const reference = v.label_source === 'labels' ? 'labeled objects' : 'objects found on the original'
+  // the note is short (user: little text): the summary line already says what was kept and lost
+  const reference = v.label_source === 'labels' ? 'your labels' : 'objects in the original'
+  const target = v.target_text ? targetName(v.target_text) : 'the weather'
+  const summary = [
+    v.baseline > 0 ? `${v.kept} of ${v.baseline} kept` : 'Nothing to compare',
+    lost.length > 0 ? lostText(lost) : null,
+    v.invented > 0 ? `${v.invented} new without a label` : null,
+  ].filter(Boolean)
+  return (
+    <div className="label-check-line">
+      <span className="label-check-says">{summary.join(' · ')}</span>
+      <HoverTip id={tipId} className="label-check-about" label={<InfoIcon label="About this check" />}>
+        <dl>
+          <dt>Compared with</dt> <dd>{reference}</dd>
+          {v.weather_ok !== null && (
+            <>
+              <dt>Weather</dt> <dd>{v.weather_ok ? `looks like ${target}` : `doesn't look like ${target}`}</dd>
+            </>
+          )}
+          <dt>Layout</dt> <dd>{Math.round(v.layout_ssim * 100)}% like the original</dd>
+        </dl>
+      </HoverTip>
+    </div>
+  )
+}
+
+function Checked({ v, actions, celebrate }: { v: Verification; actions?: ReactNode; celebrate: boolean }) {
   return (
     <section className="card label-check" aria-label="Label check">
       <Ring kept={v.kept} total={v.baseline} decision={v.decision} />
       <div className="label-check-body">
         <div className="label-check-head">
-          <span className={`badge ${v.decision}`}>{DECISION[v.decision].badge}</span>
+          <span className="badge-pop">
+            <DecisionBadge decision={v.decision} />
+            {celebrate && v.decision === 'pass' && <Confetti />}
+          </span>
           <h3>{DECISION[v.decision].headline}</h3>
         </div>
-        {v.baseline > 0 && (
-          <p>
-            {v.kept} of {v.baseline} {reference} kept
-            {v.invented > 0 && ` · ${v.invented} new object(s) without a label`}
-          </p>
-        )}
-        {v.reasons.length > 0 && (
-          <ul className="reasons">
-            {v.reasons.map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
-        )}
-        <p className="label-check-foot">
-          <span>
-            <b>Lost</b> {lost.length > 0 ? lost.map((o) => o.category).join(', ') : 'none'}
-          </span>
-          {v.weather_agreement !== null && (
-            <span>
-              <b>Weather</b> {v.weather_agreement.toFixed(2)} for “{v.target_text}”
-            </span>
-          )}
-          <span>
-            <b>Layout</b> {v.layout_ssim.toFixed(2)}
-          </span>
-        </p>
+        <CheckLine v={v} />
       </div>
       <div className="label-check-actions">{actions}</div>
     </section>

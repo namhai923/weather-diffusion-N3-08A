@@ -1,8 +1,9 @@
 // The batch run: many photos in one weather, run as Generation runs, two at a time. It owns
-// the items, the queue and pause / resume / cancel the rest; a finished batch records its mean
-// time per image in the run timing.
+// the items, the queue and pause / resume / cancel the rest; photos can be added to a running
+// batch and waiting ones taken out. A finished batch records its mean time per image in the
+// run timing.
 // It lives outside React; the view reads it with useBatchRun and only renders.
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { LabeledBox } from '../../../shared/api/client'
 import { failureText, runGeneration, type FinishedRun } from '../../../shared/api/run'
 import type { Look, Mode } from '../../../shared/lib/presets'
@@ -25,9 +26,11 @@ export type BatchRunSnapshot = {
 export type BatchPlan = {
   photos: File[]
   look: Look // one weather for the whole batch
-  labelsFor: (photoName: string) => LabeledBox[] | undefined // undefined: no labels for this photo
+  labelsFor: LabelsFor
   useDiffusion: boolean
 }
+
+type LabelsFor = (photoName: string) => LabeledBox[] | undefined // undefined: no labels for this photo
 
 export type BatchRunOptions = {
   onFinished?: (run: FinishedRun) => void // each image that came back (the app sends it to review)
@@ -46,6 +49,25 @@ export function createBatchRun({ onFinished, timing, run = runGeneration, inFlig
   let paused = false
   let mode: Mode = 'preview'
   let finishedHandler = onFinished
+  let look: Look | null = null
+  let nextKey = 0
+
+  function newItem(file: File, labelsFor: LabelsFor): BatchItem {
+    const boxes = labelsFor(file.name)
+    return {
+      key: `${nextKey++}:${look!.id}`,
+      file,
+      look: look!,
+      boxes: boxes ?? [],
+      hasLabels: boxes !== undefined,
+      status: 'waiting',
+      job: null,
+      result: null,
+      error: null,
+      seconds: null,
+      endedAt: null,
+    }
+  }
 
   function set(fields: Partial<BatchRunSnapshot>) {
     snap = { ...snap, ...fields }
@@ -85,11 +107,12 @@ export function createBatchRun({ onFinished, timing, run = runGeneration, inFlig
               : { job, status: job.status === 'queued' ? 'queued' : 'running', seconds: job.elapsed_s },
           ),
       )
-      patch(item.key, { status: 'done', result: done.result, job: null, seconds: done.seconds })
+      // the job stays with the item: its steps are the item's "How it was made"
+      patch(item.key, { status: 'done', result: done.result, seconds: done.seconds, endedAt: now() })
       // every finished image goes to the review queue; the human makes the last call
       finishedHandler?.(done)
     } catch (e) {
-      patch(item.key, { status: 'failed', error: failureText(e), job: null })
+      patch(item.key, { status: 'failed', error: failureText(e), job: null, endedAt: now() })
     } finally {
       inFlight--
       pump()
@@ -107,23 +130,11 @@ export function createBatchRun({ onFinished, timing, run = runGeneration, inFlig
       finishedHandler = handler
     },
 
-    start({ photos, look, labelsFor, useDiffusion }: BatchPlan) {
+    start({ photos, look: batchLook, labelsFor, useDiffusion }: BatchPlan) {
       if (snap.state === 'running' || snap.state === 'paused') return
-      const items: BatchItem[] = photos.map((file, n) => {
-        const boxes = labelsFor(file.name)
-        return {
-          key: `${n}:${look.id}`,
-          file,
-          look,
-          boxes: boxes ?? [],
-          hasLabels: boxes !== undefined,
-          status: 'waiting',
-          job: null,
-          result: null,
-          error: null,
-          seconds: null,
-        }
-      })
+      look = batchLook
+      nextKey = 0
+      const items = photos.map((file) => newItem(file, labelsFor))
       paused = false
       mode = useDiffusion ? 'diffusion' : 'preview'
       set({ items, state: 'running', startedAt: now(), finishedAt: null })
@@ -143,11 +154,26 @@ export function createBatchRun({ onFinished, timing, run = runGeneration, inFlig
       pump()
     },
 
+    // more photos at the end of a running (or paused) batch, in its weather
+    add(photos: File[], labelsFor: LabelsFor) {
+      if ((snap.state !== 'running' && snap.state !== 'paused') || photos.length === 0) return
+      set({ items: [...snap.items, ...photos.map((file) => newItem(file, labelsFor))] })
+      pump()
+    },
+
+    // take a photo that has not started yet out of the batch
+    remove(key: string) {
+      if (!snap.items.some((i) => i.key === key && i.status === 'waiting')) return
+      set({ items: snap.items.filter((i) => i.key !== key) })
+      pump()
+    },
+
     // the images not started yet are cancelled; the ones on the server finish
     cancelRest() {
       if (snap.state !== 'running' && snap.state !== 'paused') return
       paused = false
-      set({ items: snap.items.map((i) => (i.status === 'waiting' ? { ...i, status: 'cancelled' } : i)), state: 'running' })
+      const at = now()
+      set({ items: snap.items.map((i) => (i.status === 'waiting' ? { ...i, status: 'cancelled', endedAt: at } : i)), state: 'running' })
       if (inFlight === 0) finish()
     },
 
@@ -162,4 +188,20 @@ export function createBatchRun({ onFinished, timing, run = runGeneration, inFlig
 
 export function useBatchRun(batch: BatchRun): BatchRunSnapshot {
   return useSyncExternalStore(batch.subscribe, batch.getSnapshot)
+}
+
+// True for a moment after the batch ends, when it ended well and in front of the person.
+export function useCelebration(state: RunState, good: boolean, active: boolean): boolean {
+  const [last, setLast] = useState(state)
+  const [on, setOn] = useState(false)
+  if (state !== last) {
+    setLast(state)
+    setOn(state === 'finished' && good && active)
+  }
+  useEffect(() => {
+    if (!on) return
+    const timer = setTimeout(() => setOn(false), 2600)
+    return () => clearTimeout(timer)
+  }, [on])
+  return on
 }

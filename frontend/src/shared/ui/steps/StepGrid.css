@@ -1,0 +1,848 @@
+/* "How it was made": one card per pipeline step (single result, batch item dialog). */
+.step-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* the cards read in step order, left to right, top to bottom; the diffusion card spans two
+     rows next to the weather and check cards stacked, about its own height, so it has no
+     empty space under it */
+  grid-template-areas:
+    'depth scene controls'
+    'prompt prompt prompt'
+    'diffusion diffusion physics'
+    'diffusion diffusion check';
+  /* cards in one row share its height, so the row below starts on one line */
+  align-items: stretch;
+  gap: 14px;
+}
+
+.step-grid.with-input {
+  grid-template-areas:
+    'input depth scene'
+    'controls prompt prompt'
+    'diffusion diffusion physics'
+    'diffusion diffusion check';
+}
+
+.area-input {
+  grid-area: input;
+}
+
+.area-depth {
+  grid-area: depth;
+}
+
+.area-scene {
+  grid-area: scene;
+}
+
+.area-controls {
+  grid-area: controls;
+}
+
+.area-prompt {
+  grid-area: prompt;
+}
+
+.area-diffusion {
+  grid-area: diffusion;
+}
+
+.area-physics {
+  grid-area: physics;
+}
+
+.area-check {
+  grid-area: check;
+}
+
+.step-number {
+  margin-right: -4px;
+}
+
+/* the weather spinner, small, in the output area of the running step */
+.step-img.step-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--cream-soft);
+  color: var(--ink);
+  border: 1.5px dashed var(--orange);
+  box-sizing: border-box;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  padding: 6px;
+}
+
+/* a running step keeps its picture's shape: the spinner and its line fit inside the frame, so the
+   card does not grow while the step runs and shrink when its picture comes in */
+.step-img.step-loading:not(.short) {
+  min-height: 0;
+  overflow: hidden;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.step-img.step-loading.short {
+  text-align: left;
+  aspect-ratio: auto;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+}
+
+/* the finished steps under the result */
+.how-made > summary {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.how-made > summary span {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* the gap under the summary belongs to the cards, so it shrinks away with them when the
+   disclosure closes (a margin on the summary would vanish in one step) */
+.how-made > .step-grid {
+  margin-top: 20px;
+}
+
+.segment-keys {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.segment-keys.reserve {
+  visibility: hidden;
+}
+
+/* the prompt card: at least one height, waiting or filled, and it fills its row; long prompts
+   scroll inside (the chips do not count towards its height). It is two or three columns wide,
+   so a lower floor holds the chips and the settings line. */
+.prompt-body {
+  flex: 1 1 auto;
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prompt-body .chips {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  align-content: flex-start;
+}
+
+/* P1: the prompt's numbers as meters, "Change" orange, the holds dark */
+.prompt-meters {
+  flex: none;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 18px;
+  font-size: 12.5px;
+}
+
+.prompt-meters > div {
+  display: grid;
+  grid-template-columns: 84px 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+/* a phone: one meter per line, or the bars are too short to read */
+@media (max-width: 560px) {
+  .prompt-meters {
+    grid-template-columns: 1fr;
+  }
+}
+
+.prompt-meters dt {
+  color: var(--muted);
+}
+
+.prompt-meters dd {
+  display: contents;
+  font-variant-numeric: tabular-nums;
+}
+
+.meter {
+  height: 6px;
+  border-radius: 99px;
+  background: #ececef;
+  overflow: hidden;
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--orange);
+}
+
+.meter.hold i {
+  background: #3f3f46;
+}
+
+.prompt-preview {
+  flex: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* the tool behind a step, small and grey at the card's foot (the room under the note) */
+.step-tech {
+  margin-top: auto;
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: #f2f2f4;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* "Your photo": what it looks like and its labels, as two small tags */
+.step-tags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.step-tags li {
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: #f2f2f4;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* D1: diffusion once done, one line (and the boxes held) as tall as the count, bar and note
+   it replaces */
+.diffusion-done {
+  min-height: 117px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+
+/* K1: the check's verdict, small */
+.check-verdict {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.check-verdict .badge {
+  font-size: 12px;
+  padding: 2px 10px;
+}
+
+.check-verdict p {
+  margin: 4px 0 0;
+}
+
+.check-verdict .ok {
+  color: var(--pass);
+  font-weight: 700;
+}
+
+.check-verdict .off {
+  color: var(--reject);
+  font-weight: 700;
+}
+
+/* waiting or running, the prompt's frame fills its box (the wide card would make a 16:6 frame
+   taller than the box) */
+.prompt-body > .step-img,
+.prompt-body > .empty-img.short {
+  flex: 1 1 auto;
+  aspect-ratio: auto;
+}
+
+/* the check card: as tall as its spinner, centred in its row */
+.check-body {
+  min-height: 62px;
+  margin: auto 0;
+  display: flex;
+  align-items: center;
+}
+
+.check-body > .step-loading {
+  width: 100%;
+}
+
+.segment-keys li::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 3px;
+  vertical-align: -1px;
+  border: 1px solid rgba(0, 0, 0, 0.3);
+}
+
+.seg-sky::before {
+  background: #60a5fa;
+}
+
+.seg-road::before {
+  background: #a78bfa;
+}
+
+.seg-ground::before {
+  background: #86efac;
+}
+
+.seg-vehicle::before {
+  background: #fb923c;
+}
+
+.seg-light::before {
+  background: #facc15;
+}
+
+.diffusion-card .step-img {
+  order: -1;
+}
+
+.skipped-card {
+  align-self: stretch;
+}
+
+/* diffusion off (the quick preview): its note in the middle of the card, not at the bottom */
+.skipped-card .step-note {
+  margin: auto 0;
+  min-height: 0;
+  text-align: center;
+}
+
+.step-card {
+  border: var(--outline);
+  border-radius: 22px;
+  box-shadow: var(--card-shadow);
+  background: var(--surface);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* a thicker edge, with half a pixel less padding, so the card keeps its size while it runs */
+.step-card.running {
+  border: 2px solid var(--orange);
+  padding: 13.5px;
+  background: var(--cream-soft);
+}
+
+.step-card.waiting,
+.step-card.skipped {
+  border: 1.5px dashed #8a8a94;
+  box-shadow: none;
+  color: var(--muted);
+}
+
+.step-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.step-dot {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1.5px solid #8a8a94;
+  box-sizing: border-box;
+}
+
+.done .step-dot {
+  background: var(--pass);
+  border: 0;
+}
+
+.running .step-dot {
+  background: var(--orange);
+  border: 0;
+  color: #fff;
+}
+
+/* N1: the note sits right under the picture; a stretched card's spare room goes below it */
+.step-note {
+  min-height: calc(2 * 1.45em); /* two lines: a note that gets shorter or longer does not move the grid */
+  line-height: 1.45;
+  font-size: 13px;
+  color: #3a3a44;
+}
+
+.step-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #111;
+}
+
+.step-img.blurry {
+  filter: blur(1.5px);
+}
+
+.empty-img {
+  background: #f2f2f4;
+}
+
+.empty-img.short {
+  aspect-ratio: 16 / 6;
+}
+
+.chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chips li {
+  background: var(--tile-rain);
+  border-radius: 99px;
+  padding: 3px 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.chips li.dropped {
+  background: #f2f2f4;
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.mono {
+  font: 12px/1.4 ui-monospace, Consolas, monospace;
+  background: #f7f7f8;
+  border-radius: 10px;
+  padding: 8px;
+}
+
+.big {
+  font-size: 34px;
+  font-weight: 700;
+}
+
+.big span {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+/* the run's record in words, across the whole grid under the step cards */
+.step-grid > .run-details {
+  grid-column: 1 / -1;
+}
+
+.run-details dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px 20px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.run-details dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.run-details dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.run-record {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 2px 8px 2px 4px;
+  margin-left: -4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #8a4a00;
+}
+
+.run-record svg {
+  width: 18px;
+  height: 18px;
+  color: var(--orange);
+}
+
+.run-record:hover,
+.run-record:focus-visible {
+  background: var(--cream-soft);
+}
+
+@media (max-width: 760px) {
+  .step-grid,
+  .step-grid.with-input {
+    grid-template-columns: 1fr;
+    grid-template-areas: none;
+  }
+  .step-grid > .step-card {
+    grid-area: auto;
+  }
+}
+
+/* before the server reports its first step: three shimmering cards */
+.step-skeleton {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.step-skeleton span {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1.5px dashed #d4d4d8;
+}
+
+.step-skeleton i {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #ececef 0, #f8f8fa 40%, #ececef 80%) 0 / 300% 100%;
+}
+
+.step-skeleton i:first-child {
+  height: 64px;
+}
+
+.step-skeleton i:last-child {
+  width: 60%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .step-skeleton i {
+    animation: skeleton 1.3s linear infinite;
+  }
+}
+
+@keyframes skeleton {
+  to {
+    background-position: -150% 0;
+  }
+}
+
+/* ---- motion of "How it was made" (board scratchpad/ui/howmade-motion.html, user's picks H2-H12; H8, the check sweep, and H9, the thread, removed after use).
+   The base rules below hold still; everything that moves sits in the reduced-motion query. */
+
+/* H3: the running card's edge is drawn on its pseudo elements */
+.step-grid > .step-card {
+  position: relative;
+}
+
+/* H10: one pip per step on the summary */
+.step-pips {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 10px;
+  vertical-align: 2px;
+}
+
+.step-pips i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d4d4d8;
+}
+
+.step-pips i.done {
+  background: var(--pass);
+}
+
+.step-pips i.running {
+  background: var(--orange);
+}
+
+/* H7: the physics picture holds the weather burst */
+.lands {
+  position: relative;
+}
+
+.weather-burst {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* H2: a step that finishes while you watch: the dot pops green, the check draws, a ring fades */
+  .step-dot.just-done {
+    position: relative;
+    animation: dot-pop 0.34s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  }
+  .step-dot.just-done path {
+    stroke-dasharray: 14;
+    animation: tick-draw 0.3s ease-out 0.12s both;
+  }
+  .step-dot.just-done::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid var(--pass);
+    animation: dot-ring 0.55s ease-out 0.12s both;
+  }
+
+  /* H3: the running card's edge is a slow march of orange dashes with a soft breathing halo
+     (on pseudo elements, so the card's own animation stays free for H11) */
+  .step-card.running {
+    border-color: transparent;
+  }
+  .step-card.running::before,
+  .step-card.running::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .step-card.running::before {
+    padding: 2px;
+    background: repeating-linear-gradient(-45deg, var(--orange) 0 7px, transparent 7px 12px) 0 0 / 200% 200%;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    animation: step-march 1.1s linear infinite;
+  }
+  .step-card.running::after {
+    animation: step-breathe 1.8s ease-in-out infinite;
+  }
+
+  /* H4: each picture comes in its own way */
+  .step-img.arrive-scan {
+    animation: arrive-scan 1.1s cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+  .step-img.arrive-spread {
+    animation: arrive-spread 1s ease-out both;
+  }
+  .step-img.arrive-trace {
+    animation: arrive-trace 0.9s steps(14) both;
+  }
+  .step-img.arrive-develop {
+    animation: arrive-develop 1.2s ease-out both;
+  }
+
+  /* H5: the prompt's phrases pop in in order; cut ones get a strike drawn through */
+  .chips.arrive li {
+    animation: chip-pop 0.32s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+    animation-delay: calc(var(--i) * 60ms);
+  }
+  .chips.arrive li.dropped {
+    position: relative;
+    text-decoration: none;
+  }
+  .chips.arrive li.dropped::after {
+    content: '';
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 50%;
+    height: 1.5px;
+    background: currentColor;
+    transform-origin: left;
+    animation: chip-strike 0.35s ease both;
+    animation-delay: calc(var(--i) * 60ms + 320ms);
+  }
+
+  /* H6: the preview comes into focus and gets its colour back as the steps go */
+  .diffusion-card .step-img.blurry {
+    filter: blur(calc((1 - var(--f, 1)) * 7px + 1.5px)) saturate(calc(0.35 + 0.65 * var(--f, 1)));
+    transition: filter 0.6s linear;
+  }
+
+  /* H7: a short burst of the weather over the picture with it on */
+  .burst-rain {
+    background: repeating-linear-gradient(105deg, transparent 0 9px, rgba(255, 255, 255, 0.55) 9px 10px, transparent 10px 22px) 0 0 / 60px 60px;
+    animation: burst-rain 1.6s linear both;
+  }
+  .burst-snow {
+    background:
+      radial-gradient(circle, #fff 0 1.6px, transparent 2.2px) 0 0 / 26px 26px,
+      radial-gradient(circle, rgba(255, 255, 255, 0.8) 0 1.2px, transparent 1.8px) 13px 9px / 34px 34px;
+    animation: burst-snow 1.8s linear both;
+  }
+  .burst-fog {
+    background: linear-gradient(90deg, transparent, rgba(235, 237, 240, 0.85) 40%, rgba(235, 237, 240, 0.85) 60%, transparent) -100% 0 / 60% 100% no-repeat;
+    animation: burst-fog 1.8s ease-in-out both;
+  }
+
+  /* H10: the running pip pulses */
+  .step-pips i {
+    transition: background-color 0.3s;
+  }
+  .step-pips i.running {
+    animation: pip-pulse 1s ease-in-out infinite;
+  }
+
+  /* H11: the disclosure grows and turns its arrow (details.smooth in app/motion.css); the cards
+     rise in step order */
+  .how-made[open] .step-grid > .step-card {
+    animation: step-deal 0.42s cubic-bezier(0.2, 0.8, 0.3, 1.15) both;
+  }
+  .how-made[open] .step-grid > .step-card:nth-child(3) { animation-delay: 50ms; }
+  .how-made[open] .step-grid > .step-card:nth-child(4) { animation-delay: 100ms; }
+  .how-made[open] .step-grid > .step-card:nth-child(5) { animation-delay: 150ms; }
+  .how-made[open] .step-grid > .step-card:nth-child(6) { animation-delay: 200ms; }
+  .how-made[open] .step-grid > .step-card:nth-child(7) { animation-delay: 250ms; }
+  .how-made[open] .step-grid > .step-card:nth-child(8) { animation-delay: 300ms; }
+  .how-made[open] .step-grid > .step-card:nth-child(n + 9) { animation-delay: 350ms; }
+
+  /* H12: the run details' rows come in one by one after the page has scrolled to the card
+     (0.45 s), each value rolling down into its row, then the download arrow bobs twice */
+  .run-details dl > div {
+    overflow: hidden; /* the value rolls in from above its row */
+  }
+  .how-made[open] .run-details dl > div {
+    animation: detail-row 0.4s cubic-bezier(0.2, 0.8, 0.3, 1.1) both;
+    animation-delay: calc(0.45s + var(--i) * 140ms);
+  }
+  .how-made[open] .run-details dd {
+    animation: detail-roll 0.5s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+    animation-delay: calc(0.55s + var(--i) * 140ms);
+  }
+  .how-made[open] .run-record svg {
+    animation: record-bob 0.5s ease 1.35s 2;
+  }
+  .run-record:hover svg {
+    animation: record-bob 0.6s ease-in-out infinite;
+  }
+}
+
+@keyframes dot-pop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.2); }
+}
+
+@keyframes tick-draw {
+  from { stroke-dashoffset: 14; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes dot-ring {
+  from { transform: scale(1); opacity: 0.8; }
+  to { transform: scale(1.8); opacity: 0; }
+}
+
+@keyframes step-march {
+  to { background-position: 16.97px 0; }
+}
+
+@keyframes step-breathe {
+  50% { box-shadow: 0 0 0 6px rgba(219, 120, 16, 0.14); }
+}
+
+@keyframes arrive-scan {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes arrive-spread {
+  from { clip-path: circle(0% at 50% 70%); }
+  to { clip-path: circle(80% at 50% 70%); }
+}
+
+@keyframes arrive-trace {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes arrive-develop {
+  from { filter: blur(10px) brightness(1.6) saturate(0); opacity: 0.3; }
+}
+
+@keyframes chip-pop {
+  from { opacity: 0; transform: scale(0.6); }
+}
+
+@keyframes chip-strike {
+  from { transform: scaleX(0); }
+}
+
+@keyframes burst-rain {
+  0% { opacity: 0; background-position: 0 -60px; }
+  15% { opacity: 1; }
+  80% { opacity: 0.9; }
+  100% { opacity: 0; background-position: -24px 140px; }
+}
+
+@keyframes burst-snow {
+  0% { opacity: 0; background-position: 0 -30px, 13px -40px; }
+  15% { opacity: 1; }
+  80% { opacity: 0.9; }
+  100% { opacity: 0; background-position: 10px 60px, 3px 50px; }
+}
+
+@keyframes burst-fog {
+  0% { opacity: 0; background-position: -100% 0; }
+  30% { opacity: 1; }
+  100% { opacity: 0; background-position: 200% 0; }
+}
+
+@keyframes pip-pulse {
+  50% { transform: scale(1.45); }
+}
+
+@keyframes step-deal {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+}
+
+@keyframes detail-row {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+@keyframes detail-roll {
+  from { transform: translateY(-110%); }
+}
+
+@keyframes record-bob {
+  50% { transform: translateY(3px); }
+}
