@@ -7,6 +7,8 @@ def box_dict(box) -> dict:
     """{"x1", "y1", "x2", "y2"} from an (x1, y1, x2, y2) sequence or a BDD label dict
     (with or without "box2d"); {} if the box has no coordinates."""
     if isinstance(box, dict):
+        if "box" in box:
+            return box_dict(box["box"])
         b = box.get("box2d", box)
         if not all(k in b for k in ("x1", "y1", "x2", "y2")):
             return {}

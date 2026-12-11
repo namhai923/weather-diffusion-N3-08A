@@ -27,6 +27,8 @@ Apple MPS. Settings live in the module that uses them (set them there, e.g.
 weather_gen.plan.RAIN_PRIOR = False): diffusion (BOX_PIN_*, STRENGTH_RANGE, *_WEIGHT),
 physics (*_EFFECT_SCALE, PREVIEW_SUN_SHADING), plan (DUSK_PRIOR, RAIN_PRIOR).
 The development history and benchmark results are in README.md.
+
+generate_e() uses the same generator as D and relights source contours under the target weather.
 """
 
 from .controlnet import ControlNetPipeline
@@ -35,7 +37,7 @@ from .device import detect_device
 from .diffusion import DiffusionRun, diffuse
 from .models import Models, shared_models
 from .physics import PhysicsScales, apply_fog, apply_rain, apply_snow, apply_sun_shading
-from .pipeline import generate, strength_sweep
+from .pipeline import generate, generate_e, strength_sweep
 from .plan import EditPath, EditPlan
 from .prompt import build_prompt
 from .scene import Precondition, PreconditionInfo, SceneMasks, precondition_scene
@@ -79,6 +81,7 @@ __all__ = [
     "detect_device",
     "diffuse",
     "generate",
+    "generate_e",
     "precondition_scene",
     "shared_models",
     "strength_sweep",
