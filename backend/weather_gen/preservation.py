@@ -1,4 +1,4 @@
-"""Relight source structure in the generated scene for implementation E."""
+"""Relight source structure in the generated scene: the generator's last step."""
 
 import cv2
 import numpy as np

@@ -107,11 +107,7 @@ def generate_and_check(
         img,
         weather,
         use_diffusion=use_diffusion,
-        preservation=True,
-        # with their categories: E treats traffic signs and lights differently
-        protected_boxes=[
-            {"box": g.box, "category": g.category} if g.category else g.box for g in labels
-        ],
+        protected_boxes=[g.protected_box for g in labels],
         models=models,
     )
 

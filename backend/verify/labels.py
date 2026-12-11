@@ -18,6 +18,12 @@ class GTBox:
         """Detector class this box is checked against (None: not checkable, e.g. traffic sign)."""
         return BDD_TO_COCO.get(self.category)
 
+    @property
+    def protected_box(self):
+        """As the generator's protected_boxes takes it, with the category when known: traffic
+        signs and lights get their details restored more strongly."""
+        return {"box": self.box, "category": self.category} if self.category else self.box
+
 
 @dataclass(frozen=True)
 class LabeledImage:

@@ -197,7 +197,7 @@ def test_progress_reports_reach_only_the_listening_thread():
     models = wg.Models.offline("disabled in tests")
     with progress.reporting(lambda step, data: seen.append(step)):
         wg.generate(img, wg.Weather(fog_density=60), use_diffusion=False, models=models)
-    assert seen == ["depth", "scene", "prompt", "controls", "physics"]
+    assert seen == ["depth", "scene", "prompt", "controls", "physics", "details"]
 
     seen.clear()
     wg.generate(img, wg.Weather(fog_density=60), use_diffusion=False, models=models)

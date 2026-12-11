@@ -35,6 +35,7 @@ jobs:
               - '.github/workflows/**'
             backend:
               - 'backend/**'
+              - 'notebooks/weather_e/**'
               - '.github/workflows/**'
 
   # Job names are the required status checks in the main branch ruleset.

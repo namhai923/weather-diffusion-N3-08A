@@ -4,8 +4,8 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from .boxes import box_slices
-from .imaging import LUMA_WEIGHTS
+from weather_gen.boxes import box_slices
+from weather_gen.imaging import LUMA_WEIGHTS
 
 
 def _blur(values: np.ndarray, radius: float) -> np.ndarray:

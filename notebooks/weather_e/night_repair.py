@@ -6,10 +6,9 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from verify.check import Verification
 from weather_gen.boxes import box_slices
 from weather_gen.imaging import LUMA_WEIGHTS
-
-from .check import Verification
 
 _VEHICLES = {"car", "truck", "bus"}
 
@@ -127,7 +126,7 @@ def polish_night_scene(
     photo_score: Callable[[Image.Image], float],
 ) -> tuple[Image.Image, Verification, str]:
     """Preserve verified objects, layout agreement and photographic appearance."""
-    from weather_gen.night_scene import finish_night_scene, night_foreground_only
+    from .night_scene import finish_night_scene, night_foreground_only
 
     polished = finish_night_scene(original, daytime, labels)
     already_kept = {obj.index for obj in baseline.objects if obj.kept}
