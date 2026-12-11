@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
 import type { Box } from '../../api/client'
 
 export const MIN_ZOOM = 1
@@ -50,7 +50,8 @@ export function zoomToBox(box: Box, image: { w: number; h: number }, w: number, 
 // Zoom and pan state of one viewport, or of two of the same size that show the same spot
 // (`twin`: before and after). Wheel zooms around the pointer (the listener is not passive, so
 // the page does not scroll under the image, except down when the image is not zoomed).
-export function useZoom(viewport: RefObject<HTMLElement | null>, twin?: RefObject<HTMLElement | null>) {
+// Two fingers zoom and move it; `onPinch` is told when they start, to drop a drag begun by the first.
+export function useZoom(viewport: RefObject<HTMLElement | null>, twin?: RefObject<HTMLElement | null>, onPinch?: () => void) {
   const [view, setView] = useState<View>(FIT)
   const viewRef = useRef(view)
   useEffect(() => {
@@ -83,6 +84,59 @@ export function useZoom(viewport: RefObject<HTMLElement | null>, twin?: RefObjec
     }
     els.forEach((el) => el.addEventListener('wheel', onWheel, { passive: false }))
     return () => els.forEach((el) => el.removeEventListener('wheel', onWheel))
+  }, [viewport, twin])
+
+  const pinchStarts = useEffectEvent(() => onPinch?.())
+  useEffect(() => {
+    const els = [viewport.current, twin?.current].filter((el) => el != null)
+    const fingers = new Map<number, { x: number; y: number }>()
+    const spread = () => {
+      const [a, b] = [...fingers.values()]
+      return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+    }
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return
+      if (e.isPrimary) fingers.clear() // a first finger: nothing can be left over
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (fingers.size < 2) return
+      e.stopPropagation()
+      if (fingers.size === 2) pinchStarts()
+    }
+    const onMove = (e: PointerEvent) => {
+      if (!fingers.has(e.pointerId)) return
+      const was = fingers.size === 2 ? spread() : null
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (fingers.size > 1) e.stopPropagation()
+      if (!was) return
+      const now = spread()
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+      const [w, h] = [r.width || 1, r.height || 1]
+      setView((v) => {
+        const z = zoomAt(v, now.d / was.d, was.x - r.left, was.y - r.top, w, h)
+        return clampView({ ...z, x: z.x + now.x - was.x, y: z.y + now.y - was.y }, w, h)
+      })
+    }
+    const onUp = (e: PointerEvent) => void fingers.delete(e.pointerId)
+    // the page must not scroll under two fingers
+    const onTouch = (e: TouchEvent) => e.touches.length > 1 && e.cancelable && e.preventDefault()
+    for (const el of els) {
+      el.addEventListener('pointerdown', onDown, true)
+      el.addEventListener('pointermove', onMove, true)
+      el.addEventListener('pointerup', onUp, true)
+      el.addEventListener('pointercancel', onUp, true)
+      el.addEventListener('touchstart', onTouch, { passive: false })
+      el.addEventListener('touchmove', onTouch, { passive: false })
+    }
+    return () => {
+      for (const el of els) {
+        el.removeEventListener('pointerdown', onDown, true)
+        el.removeEventListener('pointermove', onMove, true)
+        el.removeEventListener('pointerup', onUp, true)
+        el.removeEventListener('pointercancel', onUp, true)
+        el.removeEventListener('touchstart', onTouch)
+        el.removeEventListener('touchmove', onTouch)
+      }
+    }
   }, [viewport, twin])
 
   return {

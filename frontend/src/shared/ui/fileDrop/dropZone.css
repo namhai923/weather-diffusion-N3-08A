@@ -35,6 +35,17 @@
   }
 }
 
+/* single's Before is as wide as half a card: narrow, it is too low for all of it */
+@media (min-width: 761px) and (max-width: 1280px) {
+  .pair .drop-zone {
+    gap: 6px;
+  }
+  .pair .drop-zone > span:not(.secondary),
+  .pair .drop-zone small {
+    display: none;
+  }
+}
+
 .choose-files {
   cursor: pointer;
   font-size: 14px;

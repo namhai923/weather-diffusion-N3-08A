@@ -37,7 +37,7 @@
 .photo-grid {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(132px, 45%), 1fr));
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -313,7 +313,7 @@ button.summary-tile:not(:disabled) {
 .bthumb-list {
   position: relative; /* offsets of the thumbnails are measured from here */
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(132px, 45%), 1fr));
   align-content: start;
   gap: 10px;
   max-height: 440px;
@@ -607,6 +607,7 @@ button.bthumb-open:hover .bthumb-name {
   border-radius: 16px;
   background: #f4f4f5;
   cursor: zoom-in;
+  touch-action: pan-y; /* two fingers zoom the picture, not the page */
 }
 
 .zoom-frame.zoomed {
@@ -706,7 +707,7 @@ button.bthumb-open:hover .bthumb-name {
   button.summary-tile svg {
     display: none;
   }
-  .tone-kept {
+  .summary .tone-kept {
     grid-column: 1 / -1;
   }
 }
@@ -878,5 +879,27 @@ button.bthumb-open:hover .bthumb-name {
   from {
     opacity: 0;
     transform: scale(2.2) rotate(-14deg);
+  }
+}
+
+/* a narrow phone: the dialog's buttons stay on one line */
+@media (max-width: 380px) {
+  .item-actions {
+    width: 100%;
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .item-nav {
+    gap: 4px;
+  }
+  .item-nav span {
+    min-width: 48px;
+  }
+  .item-actions > .secondary {
+    padding-inline: 14px;
+  }
+  .batch-actions .secondary,
+  .batch-actions .primary {
+    padding-inline: 12px;
   }
 }

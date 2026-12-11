@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { Logo, NavIcon } from '../shared/ui/icons/icons'
+import { useMedia } from '../shared/ui/media/useMedia'
 import { Bump } from '../shared/ui/motion/Bump'
 import { placeThumb, slideThumb } from '../shared/ui/motion/slideThumb'
 import { inQueue, useReviewQueue, type ReviewQueue } from '../features/review'
@@ -27,9 +28,12 @@ export function Sidebar({
   status?: Partial<Record<View, string | null>>
 }) {
   const { items } = useReviewQueue(reviewQueue)
-  const [folded, setFolded] = useState(readFolded)
+  const [chosen, setFolded] = useState(readFolded)
+  // a tablet or a small window has no room for the names: icons only, whatever was chosen
+  const narrow = useMedia('(min-width: 761px) and (max-width: 1100px)')
+  const folded = chosen || narrow
   function toggle() {
-    const next = !folded
+    const next = !chosen
     setFolded(next)
     try {
       localStorage.setItem(FOLDED_KEY, next ? '1' : '0')
@@ -79,7 +83,7 @@ export function Sidebar({
         <p className="nav-heading">Review</p>
         {item('review', 'Review queue', 'review', todo)}
       </div>
-      <button
+      {!narrow && <button
         type="button"
         className="nav-item sidebar-toggle"
         aria-label={folded ? 'Show the menu' : 'Fold the menu'}
@@ -92,7 +96,7 @@ export function Sidebar({
           <path d="M9 4v16M16 10l-2 2 2 2" />
         </svg>
         <span className="nav-label">Fold menu</span>
-      </button>
+      </button>}
     </nav>
   )
 }

@@ -127,7 +127,8 @@
     width: auto;
     left: 12px;
     right: 12px;
-    top: 12px;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    bottom: auto; /* a toast shown before the phone was turned keeps its bottom-left place */
     padding: 0;
     transform: none;
   }

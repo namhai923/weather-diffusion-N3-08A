@@ -50,3 +50,13 @@
 .dialog-head + .dialog-body {
   margin-top: 0;
 }
+
+/* a phone: nearly the whole screen */
+@media (max-width: 760px), (max-height: 500px) {
+  .overlay-backdrop {
+    padding: 10px;
+  }
+  .dialog {
+    max-height: calc(100svh - 20px);
+  }
+}
