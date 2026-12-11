@@ -36,9 +36,21 @@ the diffusion step:
 5. **Physics after diffusion.** Fog (Koschmieder model on the depth map), rain streaks and
    snowflakes are added last. They cannot move objects, so they keep labels intact and give
    exact, continuous control.
+6. **Details restored.** The last step brings the photo's own edges, signs
+   and lights back under the new light, most strongly inside the labeled boxes. Fog, where
+   distant objects should fade, softens it.
 
 Every output comes with a metadata record of what actually ran (prompts, strength, pinned
 boxes, models loaded), so results can be reproduced and audited.
+
+## The web app
+
+- **Generate**: one photo, with weather and time-of-day choices, optional labels (pasted or
+  from a BDD100K file), and a view of every step as it runs.
+- **Batch**: up to 200 photos in one weather, with live pass / review / reject counts and a
+  zip export.
+- **Review queue**: a person makes the last call on each image (keep as is, fix the labels,
+  regenerate or dump) and exports the kept images with their labels and decisions.
 
 ## Research and design decisions
 
@@ -55,7 +67,7 @@ boxes, models loaded), so results can be reproduced and audited.
 
 ## Development and benchmark
 
-Four implementations were built and benchmarked on Kaggle (GPU T4) with the same BDD100K
+Four implementations (A to D) were built and benchmarked on Kaggle (GPU T4) with the same BDD100K
 images and the same checks: a detector compares labels before and after generation, CLIP
 checks the target weather, and image-quality scores check realism.
 
@@ -66,7 +78,7 @@ checks the target weather, and image-quality scores check realism.
 | C | Triple ControlNet (Canny + Depth + Tile), relighting and detail restore |
 | D | C plus the best ideas of A and B |
 
-D won and is the generator in this repository:
+D won this round. It has since been replaced by E (below), which builds on it:
 
 | Metric | Result |
 |---|---|
@@ -87,6 +99,11 @@ D was improved in steps, each tested on the benchmark:
 
 A later code-quality pass was benchmarked again against D v2: no regression.
 
+**Implementation E** is D plus the details-restored step. It is the only generator in this
+repository: the app and the verification both run it. The numbers above are for D; the
+benchmark notebook for E (`notebooks/kaggle_weather_e.ipynb`, against D on the same images)
+has no results recorded here yet.
+
 **Known limits.** Small and far objects (traffic lights, distant pedestrians) are the main
 source of lost labels. Night images keep fewer labels (0.56). One crowded parked-car image
 fails with every implementation.
@@ -100,5 +117,11 @@ batch run reports the kept rate by condition and object size, and images per hou
 and returns it with the image; the web app shows the decision, the reasons and the kept,
 lost and new boxes. The check never drops an image: a human makes the final call.
 
-**Still to do.** A GPU verification run on a larger BDD100K sample, calibration of the pass
-thresholds against human review, and per-condition throughput on the T4.
+**Still to do.**
+
+- Record the benchmark of E against D, above all for small and far objects and for night, where D
+  loses most labels.
+- Run the full verification on a GPU with a larger BDD100K sample
+  (`notebooks/kaggle_verify.ipynb`): labels kept and images per hour for each weather.
+- Review a sample by hand in the review queue. This gives the human-confirmed share of correct
+  labels, and tells whether the pass and reject thresholds need to move.

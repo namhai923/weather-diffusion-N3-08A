@@ -48,7 +48,6 @@ def generate(
     precip_effect_scale: Optional[float] = None,
     snow_effect_scale: Optional[float] = None,
     models: Optional[Models] = None,
-    preservation: bool = False,
 ):
     """Turn img into the weather w describes, keeping its geometry so the original boxes stay valid.
 
@@ -58,11 +57,9 @@ def generate(
     (x1, y1, x2, y2 or BDD label dicts), pinned during denoising when box_pin=True.
     The *_effect_scale arguments override the post-diffusion physics strength (None = module
     defaults). The dusk and rain priors are flags in weather_gen.plan (DUSK_PRIOR, RAIN_PRIOR).
-    preservation=True runs E, which preserves source contours under the generated lighting.
     models: the depth, segmentation and diffusion adapters (default shared_models();
     Models.offline() runs the preview without any model)."""
-    if preservation:
-        protected_boxes = tuple(() if protected_boxes is None else protected_boxes)
+    protected_boxes = tuple(() if protected_boxes is None else protected_boxes)
     img = img.convert("RGB")
     plan = EditPlan.for_image(w, img)
     w = plan.weather
@@ -151,18 +148,14 @@ def generate(
         progress.report("controls", canny=c_map, depth=d_map)
         scales = PhysicsScales()  # preview: the plain physics model
 
-    d_final, physics_run = _apply_physics(base, plan, distance, scales, preview=not use_diffusion)
-    final_img = d_final
+    weathered, physics_run = _apply_physics(base, plan, distance, scales, preview=not use_diffusion)
     if progress.active():
-        progress.report("physics", image=d_final)
-    if preservation:
-        final_img, protection = relight_details(img, d_final, protected_boxes, plan=plan)
-        if progress.active():
-            progress.report("details", image=final_img, before=d_final)
+        progress.report("physics", image=weathered)
+    final_img, details = relight_details(img, weathered, protected_boxes, plan=plan)
+    if progress.active():
+        progress.report("details", image=final_img, before=weathered)
     meta = build_meta(plan, pre, masks, run, depth, physics_run, device=resolved_device, used_diffusion=use_diffusion)
-    if preservation:
-        meta["implementation"] = "E"
-        meta["preservation"] = protection
+    meta["preservation"] = details
 
     if not return_intermediates:
         return final_img, meta
@@ -173,10 +166,8 @@ def generate(
         "depth_control": d_map.resize(img.size, Image.Resampling.BILINEAR),
         "canny": c_map.resize(img.size, Image.Resampling.NEAREST),
         "before_physics": base,  # diffusion output or the preconditioned preview
+        "before_details": weathered,  # with the weather on, before relight_details
     }
-    if preservation:
-        # Reuse the same diffusion output, weather seed and settings for an aligned D/E comparison.
-        intermediates["d_final"] = d_final
     return final_img, meta, intermediates
 
 
@@ -300,7 +291,7 @@ def build_meta(
         "used_canny": bool(used_diffusion),
         "used_tile_controlnet": run.tile,
         "preconditioned": pre is not None,
-        "implementation": "D",
+        "implementation": "E",
         "box_pin": run.pin_cells > 0,
         "box_pin_skipped": run.box_pin_skipped,  # why no box was pinned (None when pinned)
         "box_pin_cells": run.pin_cells,
@@ -323,11 +314,6 @@ def build_meta(
         "prompt_dropped": run.prompt_dropped,
         "negative_dropped": run.negative_dropped,
     }
-
-
-def generate_e(img: Image.Image, w: Weather, *args, **kwargs):
-    """Relight source contours with the same generator and settings as D."""
-    return generate(img, w, *args, preservation=True, **kwargs)
 
 
 def strength_sweep(img: Image.Image, w: Weather, strengths=(0.36, 0.44, 0.52, 0.60), **kwargs):

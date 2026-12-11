@@ -58,7 +58,7 @@ def run_batch(
     results: list[Result] = []
     for path, labeled in images:
         original = Image.open(path).convert("RGB")
-        boxes = [g.box for g in labeled.boxes]
+        boxes = [g.protected_box for g in labeled.boxes]
         original_detections = detector.detect(original)  # once per image, reused per condition
         for cond in conditions:
             start = time.perf_counter()

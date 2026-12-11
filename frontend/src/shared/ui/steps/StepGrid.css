@@ -9,7 +9,7 @@
     'prompt prompt prompt'
     'diffusion diffusion physics'
     'diffusion diffusion details'
-    'check check check';
+    'check record record';
   /* cards in one row share its height, so the row below starts on one line */
   align-items: stretch;
   gap: 14px;
@@ -21,7 +21,7 @@
     'controls prompt prompt'
     'diffusion diffusion physics'
     'diffusion diffusion details'
-    'check check check';
+    'check record record';
 }
 
 /* a server without the "Details restored" step: the check takes its place, so no slot is empty */
@@ -32,6 +32,13 @@
       'prompt prompt prompt'
       'diffusion diffusion physics'
       'diffusion diffusion check';
+  }
+  .step-grid:not(:has(> .area-details)) > .run-details {
+    grid-area: auto / 1 / auto / -1;
+  }
+  /* no run details (an image that could not be made): the check takes the row */
+  .step-grid:has(> .area-details):not(:has(> .run-details)) > .area-check {
+    grid-column: 1 / -1;
   }
   .step-grid.with-input:not(:has(> .area-details)) {
     grid-template-areas:
@@ -491,13 +498,13 @@
 }
 
 /* the run's record in words, across the whole grid under the step cards */
-.step-grid > .run-details {
-  grid-column: 1 / -1;
+.run-details {
+  grid-area: record;
 }
 
 .run-details dl {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 8px 20px;
   margin: 0;
   font-size: 14px;
@@ -546,6 +553,9 @@
   }
   .step-grid > .step-card {
     grid-area: auto;
+  }
+  .step-grid > .run-details.waiting {
+    display: none;
   }
 }
 
@@ -725,6 +735,10 @@
   .closeup-before {
     animation: closeup-wipe 1s cubic-bezier(0.6, 0, 0.3, 1) 1.1s both;
   }
+  .closeup-out {
+    transform-origin: 0 0;
+    animation: closeup-zoom 0.6s cubic-bezier(0.5, 0, 0.2, 1) 2.4s reverse both;
+  }
   .closeup-in > i {
     width: 2px;
     background: #fff;
@@ -761,7 +775,7 @@
 
   /* H7: a short burst of the weather over the picture with it on */
   .burst-rain {
-    background: repeating-linear-gradient(105deg, transparent 0 9px, rgba(255, 255, 255, 0.55) 9px 10px, transparent 10px 22px) 0 0 / 60px 60px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cpath d='M20 8l-3.6 26M52 40l-4.8 34M95 14l-2.8 20M128 60l-4.2 30M34 86l-3.1 22M78 104l-5.0 36M112 118l-3.4 24M142 8l-3.9 28M18 122l-3.6 26M60 6l-2.5 18' stroke='white' stroke-opacity='.7' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 150px 150px; /* separate streaks, none cut by the tile's edge */
     animation: burst-rain 1.6s linear both;
   }
   .burst-snow {
@@ -887,10 +901,10 @@
 }
 
 @keyframes burst-rain {
-  0% { opacity: 0; background-position: 0 -60px; }
+  0% { opacity: 0; background-position: 0 0; }
   15% { opacity: 1; }
   80% { opacity: 0.9; }
-  100% { opacity: 0; background-position: -24px 140px; }
+  100% { opacity: 0; background-position: -70px 500px; }
 }
 
 @keyframes burst-snow {

@@ -344,6 +344,8 @@ def test_run_batch_writes_images_meta_csvs_and_summary(tmp_path):
     )
     assert (out / "src_fog.jpg").is_file() and (out / "src_night.jpg").is_file()
     record = json.loads((out / "src_fog.json").read_text())
+    assert record["implementation"] == "E"  # the batch measures what the app ships
+    assert record["preservation"]["detail_box_count"] == 1
     assert record["source"] == "src.jpg" and record["condition"] == "fog"
     assert record["verification"]["decision"] == "pass"
     assert record["verification"]["reasons"] == []

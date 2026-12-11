@@ -9,5 +9,5 @@ ignore = ["B008"]  # FastAPI declares File()/Form() in argument defaults by desi
 per-file-ignores = { "weather_gen/*.py" = ["E501", "E702", "E731", "E741", "B007", "B905"] }
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["."]
+testpaths = ["tests", "../notebooks/weather_e"]
+pythonpath = [".", "../notebooks"]

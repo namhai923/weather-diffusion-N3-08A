@@ -6,12 +6,11 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from verify.adapters import Detection, Detector
+from verify.check import layout_ssim
+from verify.labels import GTBox
+from verify.matching import match
 from weather_gen.boxes import box_slices
-
-from .adapters import Detection, Detector
-from .check import layout_ssim
-from .labels import GTBox
-from .matching import match
 
 
 def match_labels(boxes: Sequence[GTBox], detections: Sequence[Detection]) -> dict[int, float]:

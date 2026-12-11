@@ -16,6 +16,7 @@ project does and how it was developed, see the [README](../README.md).
 | `backend/tests/` | API and physics tests (CPU only, depth model stubbed) |
 | `backend/requirements*.txt` | `requirements.txt` (CPU preview), `requirements-gpu.txt` (diffusion), `requirements-verify.txt` (verification: YOLO, OpenCLIP), `requirements-dev.txt` (tests and lint) |
 | `frontend/` | WeatherGen, the React + Vite + TypeScript web app: weather and time-of-day chips (shared by single and batch) with fine-tune sliders, photo chosen or dropped on Before, labels in one text box, pasted or imported from a BDD100K file (drawn on Before), a step-by-step view while a job runs (depth map, Canny edges, prompt, diffusion preview), before/after with the label check (decision, reasons, kept / lost / new boxes); batch mode (`#/batch`): many photos × chosen weathers × times of day, optional BDD100K label file, live pass/review/reject counts, zip export with `results.csv`; review queue (`#/review`): the human's last call per image (keep as is, keep with fixed labels, regenerate, dump), label editor, saved in the browser, zip export with `decisions.csv` |
+| `notebooks/kaggle_weather_e.ipynb`, `notebooks/weather_e/` | Kaggle notebook: benchmark of E against D, and its own code (night to day experiments, extra metrics; tested by the backend's pytest, not used by the app). It clones the repo's `main` branch |
 | `notebooks/kaggle_verify.ipynb` | Kaggle notebook: runs `python -m verify run` with diffusion on BDD100K val (T4 x2) |
 | `.github/workflows/ci.yml` | CI: frontend lint/typecheck/test/build, backend ruff/pytest |
 | `.github/workflows/deploy-backend.yml` | CD: deploys the backend to Modal on pushes to `main` |
@@ -136,7 +137,7 @@ The web app starts a job instead of waiting on one long request:
 The step cards ("How it was made", `shared/ui/steps/StepGrid.tsx`: `StepGrid` +
 `HowItWasMade`, a disclosure closed by default) show one card per step, read in step order:
 your photo / depth / scene, then edges and the wide prompt, then the big diffusion preview with
-the weather and details cards stacked beside it, then the wide check. Each card keeps one size from waiting to done. Each card
+the weather and details cards stacked beside it, then the check with the run details beside it. Each card keeps one size from waiting to done. Each card
 shows its step's output as soon as it arrives; the running step shows a small weather spinner
 with what it is doing. Once the image is back, a "Run details" card (`RunDetails.tsx`, prop
 `record` = the result's meta + the output name) closes the grid with only what no card shows:
@@ -292,7 +293,8 @@ returns the image and its label check, exactly like single mode.
   last one fades over "All reviewed"); new boxes land one
   by one and lost ones pulse. "Wipe" is a fourth view (`WipeLine` in `LabelEditor`). Regenerate shows
   the step pictures (`RegenSteps.tsx`; a quick run's steps are replayed after it ends, and the new image
-  waits for them, 7 s at most), then "· was 1" by the check's call and "Bring back" with a small picture by the buttons, back to the old
+  waits for them, 14 s at most; each picture shows under its own step's name, the weather
+  passes over its picture, and the details zoom into the spot that changed most, sharpen and zoom back out), then "· was 1" by the check's call and "Bring back" with a small picture by the buttons, back to the old
   image (kept in memory until the next call or reload). With every image decided, `AllDone.tsx` takes the
   picture's place until a row or arrow opens an image again.
 The human makes the last call on every generated image; the check only sorts the queue.

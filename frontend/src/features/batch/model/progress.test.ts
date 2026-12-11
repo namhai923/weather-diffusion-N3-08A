@@ -12,7 +12,12 @@ describe('checkNote', () => {
 
   it('explains a review with every label kept', () => {
     expect(checkNote(verification({ decision: 'review', objects: [car(true)], weather_ok: false }))).toBe('weather too weak')
-    expect(checkNote(verification({ decision: 'review', objects: [], weather_ok: null, reasons: ['nothing to check'] }))).toBe('nothing to check')
+    expect(checkNote(verification({ decision: 'review', weather_ok: null }))).toBe('Weather not checked')
+    expect(checkNote(verification({ decision: 'review', gt_boxes: 0, checkable: 0, baseline: 0, kept: 0 }))).toBe('Nothing to check')
+    expect(checkNote(verification({ decision: 'review', gt_boxes: 6, checkable: 6, baseline: 0, kept: 0 }))).toBe('Nothing could be checked')
+    expect(checkNote(verification({ decision: 'review', gt_boxes: 6, checkable: 6, baseline: 1, kept: 1 }))).toBe('Only 1 of 6 labels matched')
+    // the server's sentence is never read
+    expect(checkNote(verification({ decision: 'review', gt_boxes: 6, baseline: 1, kept: 1, reasons: ['reworded'] }))).toBe('Only 1 of 6 labels matched')
   })
 
   it('says a pass kept everything', () => {
