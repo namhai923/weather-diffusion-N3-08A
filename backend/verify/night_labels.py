@@ -18,8 +18,10 @@ def match_labels(boxes: Sequence[GTBox], detections: Sequence[Detection]) -> dic
     """Return the IoU of each one-to-one match of the correct class at IoU >= 0.5."""
     categories = [box.coco_class for box in boxes]
     pairs = match(
-        [box.box for box in boxes], categories,
-        [d.box for d in detections], [d.label for d in detections],
+        [box.box for box in boxes],
+        categories,
+        [d.box for d in detections],
+        [d.label for d in detections],
     )
     return {i: overlap for i, _, overlap in pairs}
 
@@ -73,9 +75,11 @@ def refine_night_labels(
         ]
         jointly_kept = set.intersection(*(set(m) for m in current))
         for name, candidate in candidates:
-            matches = refs if candidate is reference else [
-                match_labels(boxes, model.detect(candidate)) for model in detectors
-            ]
+            matches = (
+                refs
+                if candidate is reference
+                else [match_labels(boxes, model.detect(candidate)) for model in detectors]
+            )
             candidate_rank = rank(matches)
             if candidate_rank <= rank(chosen_matches):
                 continue
@@ -101,12 +105,17 @@ def refine_night_labels(
             status = "matched_by_one"
         else:
             status = "unconfirmed"
-        detail.append({
-            "index": i, "category": box.category, "box": list(box.box), "status": status,
-            "source_votes": sum(i in matches for matches in originals),
-            "reference_votes": sum(i in matches for matches in refs),
-            "iou_votes": ious,
-        })
+        detail.append(
+            {
+                "index": i,
+                "category": box.category,
+                "box": list(box.box),
+                "status": status,
+                "source_votes": sum(i in matches for matches in originals),
+                "reference_votes": sum(i in matches for matches in refs),
+                "iou_votes": ious,
+            }
+        )
     return chosen, {
         "method": method,
         "protected_labels": len(protected),

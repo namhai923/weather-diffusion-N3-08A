@@ -38,7 +38,7 @@ def _vehicle_patch(source, daylight, label):
     scale = min(72, 65 / max(0.5, bright - dark))
     remapped = np.median(luminance) + np.clip((log_light - middle) * scale, -56, 58)
 
-    yy, xx = np.ogrid[rows.start:rows.stop, cols.start:cols.stop]
+    yy, xx = np.ogrid[rows.start : rows.stop, cols.start : cols.stop]
     distance = np.hypot(
         np.maximum(np.maximum(y.start - yy, yy - y.stop), 0),
         np.maximum(np.maximum(x.start - xx, xx - x.stop), 0),
@@ -71,8 +71,11 @@ def repair_night_vehicles(
     """Use source-supported, unoccluded vehicles only and keep the initial E on failure."""
     baseline = verify(daytime)
     missing = {
-        obj.index for obj in baseline.objects
-        if not obj.kept and obj.category in _VEHICLES and obj.index < len(labels)
+        obj.index
+        for obj in baseline.objects
+        if not obj.kept
+        and obj.category in _VEHICLES
+        and obj.index < len(labels)
         and not (labels[obj.index].get("attributes") or {}).get("occluded", False)
     }
     if not missing:
@@ -130,8 +133,11 @@ def polish_night_scene(
     already_kept = {obj.index for obj in baseline.objects if obj.kept}
     photo_floor = photo_score(daytime) - 0.03
     for mode, strength in (
-        ("full", 1.0), ("full", 0.75), ("full", 0.5),
-        ("foreground", 1.0), ("full", 0.25),
+        ("full", 1.0),
+        ("full", 0.75),
+        ("full", 0.5),
+        ("foreground", 1.0),
+        ("full", 0.25),
     ):
         if mode == "foreground":
             candidate = night_foreground_only(daytime, polished)
