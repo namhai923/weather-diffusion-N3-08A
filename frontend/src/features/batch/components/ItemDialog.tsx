@@ -46,6 +46,7 @@ function ZoomFrame({
     setPanning(false)
   }
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary) return
     const p = press.current
     if (!p) return
     const [dx, dy] = [e.clientX - p.x, e.clientY - p.y]
@@ -63,6 +64,7 @@ function ZoomFrame({
       ref={frame}
       className={`zoom-frame${zoom.zoomed ? ' zoomed' : ''}${panning ? ' panning' : ''}`}
       onPointerDown={(e) => {
+        if (!e.isPrimary) return
         dragged.current = false
         if (e.button === 0) press.current = { x: e.clientX, y: e.clientY, start: zoom.position() }
       }}

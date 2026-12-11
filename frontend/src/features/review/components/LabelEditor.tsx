@@ -11,6 +11,7 @@ import type { Box, LabeledBox, Verification } from '../../../shared/api/client'
 import { BDD_CATEGORIES, sameBox, toBdd } from '../model/review'
 import { useMenu } from '../../../shared/ui/menu/useMenu'
 import '../../../shared/ui/menu/Menu.css'
+import { useMedia } from '../../../shared/ui/media/useMedia'
 import { ZOOM_STEP, useZoom } from '../../../shared/ui/zoom/useZoom'
 import { ZoomControls } from '../../../shared/ui/zoom/ZoomControls'
 
@@ -161,7 +162,8 @@ export function LabelEditor({
   const drag = useRef<Drag | null>(null)
   const svg = useRef<SVGSVGElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
-  const zoom = useZoom(viewport)
+  const zoom = useZoom(viewport, undefined, dropDrag)
+  const finger = useMedia('(pointer: coarse)')
   const [panning, setPanning] = useState(false)
   const [hidden, setHidden] = useState(false) // labels hidden to see the picture under them
 
@@ -333,6 +335,8 @@ export function LabelEditor({
   function startMove(e: ReactPointerEvent, index: number) {
     if (tool !== 'select' || e.button !== 0) return
     e.stopPropagation()
+    // a finger on a box may only be scrolling the page: a tap picks the box, then it moves
+    if (e.pointerType === 'touch' && !zoom.zoomed && selected !== index) return
     svg.current?.setPointerCapture?.(e.pointerId)
     setSelected(index)
     drag.current = {
@@ -369,6 +373,14 @@ export function LabelEditor({
     setDraft(labels.map((l, k) => (k === d.index ? { ...l, box } : l)))
   }
 
+  // the drag stops where it began: the page took the finger to scroll, or a second one came to pinch
+  function dropDrag() {
+    drag.current = null
+    setDraft(null)
+    setDrawing(null)
+    setPanning(false)
+  }
+
   function onUp() {
     const d = drag.current
     drag.current = null
@@ -397,8 +409,8 @@ export function LabelEditor({
     height: b[3] - b[1],
   })
   // handles keep their size on screen at any zoom
-  const handle = Math.max(8, (size?.w ?? 1280) / 80) / zoom.view.s
-  const tagSize = Math.max(16, (size?.w ?? 1280) / 45) / zoom.view.s // "+ Add" on a new object
+  const handle = Math.max(8, (size?.w ?? 1280) / (finger ? 26 : 80)) / zoom.view.s
+  const tagSize = Math.max(16, (size?.w ?? 1280) / (finger ? 26 : 45)) / zoom.view.s // "+ Add" on a new object
   const sel = selected !== null && !passedIn ? shown[selected] : null
 
   return (
@@ -554,7 +566,7 @@ export function LabelEditor({
                 onPointerDown={onDown}
                 onPointerMove={onMove}
                 onPointerUp={onUp}
-                onPointerCancel={onUp}
+                onPointerCancel={dropDrag}
                 onDoubleClick={(e) => {
                   if (e.target !== svg.current || tool !== 'select') return
                   if (zoom.zoomed) zoom.fit()

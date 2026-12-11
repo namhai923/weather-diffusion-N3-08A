@@ -76,6 +76,7 @@ export function HoverTip({
   label: ReactNode // the button's content
   children: ReactNode // the popover's content
 }) {
+  const box = useRef<HTMLSpanElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const [hover, setHover] = useState(false)
   const [focus, setFocus] = useState(false)
@@ -86,6 +87,17 @@ export function HoverTip({
     setWasOpen(open)
     setLeaving(!open && prefersMotion())
   }
+  // a finger cannot point elsewhere: a tap outside closes it
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || box.current?.contains(e.target as Node)) return
+      setHover(false)
+      setFocus(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
+  }, [open])
   useEffect(() => {
     if (!leaving) return
     const t = setTimeout(() => setLeaving(false), 160)
@@ -93,6 +105,7 @@ export function HoverTip({
   }, [leaving])
   return (
     <span
+      ref={box}
       className={`hover-tip${className ? ` ${className}` : ''}`}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
