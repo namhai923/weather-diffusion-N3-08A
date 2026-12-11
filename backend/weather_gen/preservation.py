@@ -150,6 +150,6 @@ def biggest_change(before: Image.Image, after: Image.Image, share: float = 0.2) 
     total = cv2.integral(change)
     mean = (total[h:, w:] - total[:-h, w:] - total[h:, :-w] + total[:-h, :-w]) / (w * h)
     y, x = np.unravel_index(int(mean.argmax()), mean.shape)
-    if mean[y, x] < 1:
+    if mean[y, x] < 0.2:  # fog leaves only a faint change (0.5-1 without labels)
         return None
     return int(x), int(y), int(x) + w, int(y) + h

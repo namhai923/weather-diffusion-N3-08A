@@ -136,7 +136,7 @@ The web app starts a job instead of waiting on one long request:
 The step cards ("How it was made", `shared/ui/steps/StepGrid.tsx`: `StepGrid` +
 `HowItWasMade`, a disclosure closed by default) show one card per step, read in step order:
 your photo / depth / scene, then edges and the wide prompt, then the big diffusion preview with
-the weather and details cards stacked beside it, then the wide check. Each card keeps one size from waiting to done. Each card
+the weather and details cards stacked beside it, then the check with the run details beside it. Each card keeps one size from waiting to done. Each card
 shows its step's output as soon as it arrives; the running step shows a small weather spinner
 with what it is doing. Once the image is back, a "Run details" card (`RunDetails.tsx`, prop
 `record` = the result's meta + the output name) closes the grid with only what no card shows:
@@ -292,7 +292,8 @@ returns the image and its label check, exactly like single mode.
   last one fades over "All reviewed"); new boxes land one
   by one and lost ones pulse. "Wipe" is a fourth view (`WipeLine` in `LabelEditor`). Regenerate shows
   the step pictures (`RegenSteps.tsx`; a quick run's steps are replayed after it ends, and the new image
-  waits for them, 7 s at most), then "· was 1" by the check's call and "Bring back" with a small picture by the buttons, back to the old
+  waits for them, 14 s at most; each picture shows under its own step's name, the weather
+  passes over its picture, and the details zoom into the spot that changed most, sharpen and zoom back out), then "· was 1" by the check's call and "Bring back" with a small picture by the buttons, back to the old
   image (kept in memory until the next call or reload). With every image decided, `AllDone.tsx` takes the
   picture's place until a row or arrow opens an image again.
 The human makes the last call on every generated image; the check only sorts the queue.
