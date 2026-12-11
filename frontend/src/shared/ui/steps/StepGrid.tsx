@@ -6,6 +6,8 @@ import { WeatherSpinner } from '../spinner/Spinner'
 import { stepSummary } from '../../api/run'
 import { useCountUp } from '../motion/useCountUp'
 import { prefersMotion } from '../motion/prefersMotion'
+import { CloseupIn } from './CloseupIn'
+import { physicsLabel, precipOf, type Precip } from './precip'
 import { RunDetails, type RunRecord } from './RunDetails'
 import { useArrived, useStagedJob } from './stepMotion'
 import './StepGrid.css'
@@ -36,20 +38,6 @@ const DOING: Record<JobStepId, string> = {
 }
 
 const SLOW = { details: 900 } // ms a phase: time for its close-up
-
-type Precip = 'rain' | 'snow' | 'fog' | null
-
-// The weather the physics layer adds: names its card and picks the burst that passes over its
-// picture when it comes in (H7).
-function precipOf(w: Weather | undefined): Precip {
-  if (!w) return null
-  if (w.snow >= 25) return 'snow'
-  if (w.precipitation >= 25) return 'rain'
-  if (w.fog_density >= 25) return 'fog'
-  return null
-}
-
-const PHYSICS_LABEL = { rain: 'Rain on top', snow: 'Snow on top', fog: 'Fog on top' } as const
 
 // How a step's picture comes in when it arrives while you watch (H4): the depth map is scanned
 // top to bottom, the scene colours spread out from the road, the edges are traced left to right,
@@ -272,18 +260,10 @@ function DetailsOutput({ step, art, jobKey }: { step: JobStep; art: Job['artifac
   const arrived = useArrived(!!zoom, jobKey)
   if (!zoom)
     return <Output step={step} src={art.details} jobKey={jobKey} arrival="develop" alt="The final picture, its details restored" />
-  const [x, y, w] = zoom.at
-  const whole = art.physics ?? art.details
   return (
     <div className="closeup">
       <img className="step-img" src={jpeg(zoom.after)} alt="A close-up of the final picture, its details restored" />
-      {arrived && (
-        <span className="closeup-in" aria-hidden="true" style={{ '--x': x, '--y': y, '--s': 1 / w } as CSSProperties}>
-          <img className="closeup-before" src={jpeg(zoom.before)} alt="" />
-          <i />
-          {whole && <img className="closeup-whole" src={jpeg(whole)} alt="" />}
-        </span>
-      )}
+      {arrived && <CloseupIn zoom={zoom} from={art.physics ?? art.details} />}
     </div>
   )
 }
@@ -498,7 +478,7 @@ export function StepGrid({
             step={physics}
             number={number('physics')}
             jobKey={key}
-            label={precip ? PHYSICS_LABEL[precip] : 'Weather on top'}
+            label={physicsLabel(precip)}
             tech="physics"
             className="area-physics"
             note={`Drawn on top: nothing moves${seconds(physics.seconds)}`}
@@ -547,6 +527,12 @@ export function StepGrid({
         )}
 
         {showRecord && <RunDetails record={record} reveal={follow && recordArrived} onShown={onShown} />}
+        {/* its place beside the check while the run goes on, so the check keeps its width */}
+        {(job.status === 'queued' || job.status === 'running') && check && (
+          <div className="step-card waiting run-details" aria-hidden="true">
+            <p className="step-title">Run details</p>
+          </div>
+        )}
       </div>
   )
 }

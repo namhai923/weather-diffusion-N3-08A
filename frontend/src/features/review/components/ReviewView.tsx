@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { type Job } from '../../../shared/api/client'
+import { type Job, type Weather } from '../../../shared/api/client'
 import { AllDone } from './AllDone'
 import { stampCall } from './stampCall'
 import { LabelEditor } from './LabelEditor'
@@ -345,7 +345,7 @@ export function ReviewView({
   const [show, setShow] = useState<Show>('after')
   const [flickBefore, setFlickBefore] = useState(false)
   const [holdBefore, setHoldBefore] = useState(false)
-  const [regen, setRegen] = useState<{ id: string; job: Job | null; legacy: boolean } | null>(null)
+  const [regen, setRegen] = useState<{ id: string; job: Job | null; legacy: boolean; weather: Weather } | null>(null)
   const [regenError, setRegenError] = useState<string | null>(null)
   // the moving extra of a call: the decided row sliding out of the list
   const [celebrate, setCelebrate] = useState(false) // the last image was just decided
@@ -493,7 +493,7 @@ export function ReviewView({
     const item = current
     const weather = pickWeather(item.weather, pick)
     let older = false // an older server shows no steps
-    setRegen({ id: item.id, job: null, legacy: false })
+    setRegen({ id: item.id, job: null, legacy: false, weather })
     setRegenError(null)
     try {
       const file = new File([item.source], item.sourceName, { type: item.source.type || 'image/jpeg' })
@@ -501,7 +501,7 @@ export function ReviewView({
         { file, weather, useDiffusion, labels: item.labels },
         ({ job, legacy }) => {
           older = legacy
-          setRegen({ id: item.id, job, legacy })
+          setRegen({ id: item.id, job, legacy, weather })
         },
       )
       timing.record(useDiffusion ? 'diffusion' : 'preview', run.seconds)
@@ -509,7 +509,7 @@ export function ReviewView({
       if (!older && prefersMotion() && activeRef.current && shownIdRef.current === item.id)
         await new Promise<void>((done) => {
           stepsShown.current = done
-          setTimeout(done, 10000)
+          setTimeout(done, 14000)
         })
       const { result, weather: old, useDiffusion: oldMode, edited, decision, decidedAt } = item
       setTried({ id: item.id, seed: weather.seed, was: { result, weather: old, useDiffusion: oldMode, edited, decision, decidedAt } })
@@ -726,7 +726,7 @@ export function ReviewView({
                   />
                   {busy && (
                     <div className="stage-busy">
-                      <RegenSteps job={regen.job} legacy={regen.legacy} source={sourceUrl} onShown={() => stepsShown.current?.()} />
+                      <RegenSteps job={regen.job} legacy={regen.legacy} weather={regen.weather} source={sourceUrl} onShown={() => stepsShown.current?.()} />
                       <span className="stage-tag" role="status">
                         Trying seed {current.weather.seed + 1}
                       </span>

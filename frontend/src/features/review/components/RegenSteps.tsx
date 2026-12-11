@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent } from 'react'
-import type { Job, JobStep } from '../../../shared/api/client'
+import type { Job, JobStep, Weather } from '../../../shared/api/client'
 import { CheckedImage, DecisionBadge } from '../../../shared/ui/labels/LabelCheck'
+import { CloseupIn } from '../../../shared/ui/steps/CloseupIn'
+import { physicsLabel, precipOf } from '../../../shared/ui/steps/precip'
 import { RunningFrame } from '../../../shared/ui/steps/RunProgress'
 import { PromptChips } from '../../../shared/ui/steps/StepGrid'
 import { useStagedJob } from '../../../shared/ui/steps/stepMotion'
@@ -22,29 +24,31 @@ function pictureOf(step: JobStep, job: Job): string | undefined {
   return made[step.id]
 }
 
-const SLOW = { prompt: 900 } // time to read the words
+const SLOW = { prompt: 900, physics: 750, details: 1550, check: 740 } // ms a phase: time to read the words, for the weather to pass, for the close-up, to see the boxes being looked for
 
 // A regenerate, over the review's picture: what the newest step made, large (a picture, the
-// prompt's words, then the check going over the new image and its boxes landing), all steps as a strip
+// prompt's words, then the check's boxes looked for on the new image and coloured), all steps as a strip
 // under it. A quick run ends between two polls, so its steps are replayed one at a time;
 // `onShown` says when the last one has been seen. Until the server reports steps (and on a
 // phone, where the strip would be stamps) it is the running frame of single and batch.
 export function RegenSteps({
   job,
   legacy,
+  weather,
   source,
   onShown,
 }: {
   job: Job | null
   legacy: boolean
+  weather: Weather
   source: string | null
   onShown: () => void
 }) {
   if (!job || legacy) return <RunningFrame job={job} legacy={legacy} source={source} />
-  return <Steps live={job} source={source} onShown={onShown} />
+  return <Steps live={job} weather={weather} source={source} onShown={onShown} />
 }
 
-function Steps({ live, source, onShown }: { live: Job; source: string | null; onShown: () => void }) {
+function Steps({ live, weather, source, onShown }: { live: Job; weather: Weather; source: string | null; onShown: () => void }) {
   const job = useStagedJob(live, undefined, SLOW)
   const ended = job.status === 'done'
   const checked = ended ? live.result?.verification : null
@@ -60,22 +64,37 @@ function Steps({ live, source, onShown }: { live: Job; source: string | null; on
 
   const at = steps.findIndex((s) => s.state === 'running')
   const now = at >= 0 ? steps[at] : undefined
-  const prompt = live.artifacts.prompt // shown through its whole turn, not only once it is done
+  // what a step made is shown through its whole turn, under its own name, not only once it is
+  // done (the replay is behind the server, which has it already)
+  const prompt = live.artifacts.prompt
+  // the check: its boxes wait, white and dashed, until the call colours them
+  const looking = now?.id === 'check' && !!live.result?.verification
   const newest = steps
-    .filter((s) => pictureOf(s, job) || (s.id === 'prompt' && s.state !== 'waiting' && prompt))
+    .filter((s) => pictureOf(s, live) || (s.id === 'prompt' && s.state !== 'waiting' && prompt))
     .at(-1)
-  const picture = newest && pictureOf(newest, job)
+  const picture = newest && pictureOf(newest, live)
+  const zoom = live.artifacts.details_zoom
+  const precip = precipOf(weather)
+  const label = (s: JobStep) => (s.id === 'physics' ? physicsLabel(precip) : s.label)
   return (
     <div className="regen-steps">
       <RunningFrame job={job} source={source} className="regen-phone" />
-      <div className="regen-now">
-        {checked && live.result ? (
+      <div className={`regen-now${looking ? ' looking' : ''}`}>
+        {live.result && (checked || looking) ? (
           <>
-            <CheckedImage src={jpeg(live.result.image)} verification={checked} alt="" />
-            <span className="regen-verdict">
-              <DecisionBadge decision={checked.decision} />
-            </span>
+            <CheckedImage src={jpeg(live.result.image)} verification={live.result.verification} alt="" />
+            {checked && (
+              <span className="regen-verdict">
+                <DecisionBadge decision={checked.decision} />
+              </span>
+            )}
           </>
+        ) : newest && picture && (newest.id === 'physics' || newest.id === 'details') ? (
+          <div key={newest.id} className="regen-frame">
+            <img src={jpeg(picture)} alt="" />
+            {newest.id === 'physics' && precip && <span className={`weather-burst burst-${precip}`} aria-hidden="true" />}
+            {newest.id === 'details' && zoom && <CloseupIn zoom={zoom} from={live.artifacts.physics} to={picture} />}
+          </div>
         ) : newest && picture ? (
           <img key={newest.id} src={jpeg(picture)} alt="" />
         ) : newest && prompt ? (
@@ -86,9 +105,8 @@ function Steps({ live, source, onShown }: { live: Job; source: string | null; on
         ) : (
           source && <img className="faded" src={source} alt="" />
         )}
-        {now?.id === 'check' && <span className="regen-scan" aria-hidden="true" />}
         <p role="status">
-          {now ? `Step ${at + 1} of ${steps.length} · ${now.label}` : ended ? 'Done' : 'Starting'}
+          {now ? `Step ${at + 1} of ${steps.length} · ${label(now)}` : ended ? 'Done' : 'Starting'}
           {now?.id === 'diffusion' && job.diffusion && (
             <small>
               {job.diffusion.step} of {job.diffusion.steps}
@@ -111,7 +129,7 @@ function Steps({ live, source, onShown }: { live: Job; source: string | null; on
                 ) : (
                   s.state === 'running' && <i className="regen-spin" />
                 )}</span>
-              {s.label}
+              {label(s)}
             </li>
           )
         })}

@@ -1495,6 +1495,24 @@
   background: #18181b;
 }
 
+/* the weather and details pictures: what passes over them keeps to the picture */
+.regen-now {
+  container-type: size;
+}
+
+.regen-frame {
+  position: absolute;
+  inset: 0;
+  width: min(100cqw, 100cqh * 16 / 9);
+  aspect-ratio: 16 / 9;
+  margin: auto;
+  overflow: hidden;
+}
+
+.regen-frame .weather-burst {
+  border-radius: 0;
+}
+
 .regen-now img {
   position: absolute;
   inset: 0;
@@ -1548,16 +1566,19 @@
   font-size: 14px;
 }
 
-/* the label check: a light goes over the picture, then the boxes land and the call is stamped */
-.regen-scan {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 90px;
-  margin-left: -45px;
-  border-right: 3px solid #fff;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4));
+/* the label check: the boxes it looks for, white and dashed, then in their colours, and the call
+   is stamped */
+.regen-now .overlay rect {
+  transition: stroke 0.3s;
+}
+
+.regen-now.looking .overlay rect {
+  stroke: #fff;
+  stroke-dasharray: 5 4;
+}
+
+.regen-now.looking .overlay rect.invented {
+  visibility: hidden;
 }
 
 .regen-verdict {
@@ -1660,13 +1681,15 @@
   .regen-now > img {
     animation: regen-in 0.35s ease-out;
   }
-  .regen-scan {
-    animation: regen-scan 1.4s ease-in-out infinite;
-  }
   .regen-now .overlay rect {
     transform-box: fill-box;
     transform-origin: center;
     animation: box-land 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s backwards;
+  }
+  .regen-now.looking .overlay rect {
+    animation:
+      box-land 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s backwards,
+      look-march 0.5s linear infinite;
   }
   .regen-now .overlay rect:nth-child(2n) {
     animation-delay: 0.22s;
@@ -1700,12 +1723,9 @@
   }
 }
 
-@keyframes regen-scan {
-  from {
-    left: 0;
-  }
+@keyframes look-march {
   to {
-    left: 100%;
+    stroke-dashoffset: -9;
   }
 }
 
