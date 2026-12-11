@@ -91,6 +91,37 @@ describe('entryLines', () => {
 })
 
 describe('parseBddLabels', () => {
+  const label = { category: 'car', box2d: { x1: 1, y1: 2, x2: 30, y2: 40 } }
+  const lane = { category: 'lane', poly2d: [] }
+  const oneImage = { name: 'a', attributes: { weather: 'clear' }, labels: [lane, label] }
+  it.each([
+    ['one image', oneImage],
+    ['one image, labels/100k', { name: 'a', frames: [{ timestamp: 10000, objects: [lane, label] }] }],
+    ['a list of images', [oneImage, { name: 'b.jpg', labels: null }]],
+    ['a dataset', { frames: [{ ...oneImage, name: 'a.jpg' }], config: {} }],
+  ])('reads %s', (_, value) => {
+    const text = JSON.stringify(value)
+    for (const kind of ['boxes', 'bdd'] as const) {
+      expect(resolveLabels(kind, typed(text)).forPhoto('a.jpg')).toEqual([car]) // pasted
+      const draft = imported(kind, text, ['a.jpg'])
+      expect(resolveLabels(kind, draft)).toMatchObject({ error: null, given: true })
+      expect(resolveLabels(kind, draft).forPhoto('a.jpg')).toEqual([car])
+    }
+  })
+
+  it('takes labels that name no image: for the one photo, or the photo named like the file', () => {
+    const bare = JSON.stringify([label])
+    expect(resolveLabels('boxes', typed(bare)).forPhoto('a.jpg')).toEqual([car])
+    expect(resolveLabels('boxes', imported('boxes', JSON.stringify({ labels: [label] }), ['a.jpg'])).forPhoto('a.jpg')).toEqual([car])
+    const draft = fillLabels('bdd', importLabels('bdd', 'a.json', JSON.stringify({ labels: [label] })), ['a.jpg'])
+    expect(resolveLabels('bdd', draft).forPhoto('a.jpg')).toEqual([car])
+  })
+
+  it('still says what is wrong with something else', () => {
+    expect(resolveLabels('boxes', typed('{"a": 1}')).error).toMatch(/^Each box must be/)
+    expect(resolveLabels('bdd', typed('{"a": 1}')).error).toMatch(/^Expected BDD100K labels/)
+  })
+
   it('keys boxes by file stem', () => {
     expect(parseBddLabels(bdd('dir/b.jpg')).get('dir/b')).toHaveLength(1)
   })

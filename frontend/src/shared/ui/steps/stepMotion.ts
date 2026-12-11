@@ -21,6 +21,7 @@ const ARTIFACTS: Partial<Record<JobStepId, (keyof Job['artifacts'])[]>> = {
   controls: ['canny'],
   prompt: ['prompt'],
   physics: ['physics'],
+  details: ['details', 'details_zoom'],
 }
 
 const PHASE_MS = 350

@@ -177,6 +177,32 @@ def test_reasons_explain_reject_and_review():
     assert [o.box for o in kept_all.objects] == [(10, 10, 150, 120), (200, 20, 250, 60)]
 
 
+@pytest.mark.parametrize(
+    ("other", "why"),
+    [
+        ("car", "5 not found on the original"),
+        (
+            "traffic sign",
+            "5 cannot be checked by the detector",
+        ),
+    ],
+)
+def test_one_object_of_six_is_not_a_pass(other, why):
+    box = (10, 10, 100, 100)
+    gt = [GTBox(box, "car")] + [GTBox((150, 10 * k, 170, 10 * k + 9), other) for k in range(5)]
+    ver = vf.verify_pair(
+        solid(ORIGINAL),
+        solid(GENERATED),
+        gt,
+        detector=FakeDetector({ORIGINAL: [det(box)], GENERATED: [det(box)]}),
+        judge=FakeJudge(0.9),
+        target_text="a photo of a street at night",
+    )
+    assert (ver.gt_boxes, ver.kept, ver.kept_rate) == (6, 1, 1.0)  # what was found is kept
+    assert ver.decision == "review"
+    assert ver.reasons == (f"only 1 of 6 labeled objects matched; {why}",)
+
+
 def test_reasons_when_nothing_can_be_checked():
     signs = [GTBox((5, 5, 20, 20), "traffic sign")]
     ver = vf.verify_pair(solid(ORIGINAL), solid(GENERATED), signs, detector=FakeDetector({}))

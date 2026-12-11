@@ -26,6 +26,7 @@ export function DiffusionSwitch({ on, onChange }: { on: boolean; onChange: (on: 
           <dt>Off</dt> <dd>Quick preview, effects only</dd>
         </dl>
       </HoverTip>
+      <small className="credits-note">Uses Modal credits</small>
     </div>
   )
 }

@@ -129,3 +129,27 @@ def relight_details(
     if plan.night_to_day:
         output, stats["signals_relighted"] = suppress_signal_bloom(raw, output, protected_boxes)
     return Image.fromarray(np.rint(np.clip(output, 0, 255)).astype(np.uint8)), stats
+
+
+def biggest_change(before: Image.Image, after: Image.Image, share: float = 0.2) -> tuple[int, int, int, int] | None:
+    """The 16:9 window, `share` of the width, where the details changed most: (x1, y1, x2, y2).
+
+    Compares the fine contrast, so a change of the overall light does not count. None when
+    nothing changed enough to show, or the image is too small.
+    """
+    fine = []
+    for image in (before, after):
+        luma = np.asarray(image.convert("RGB"), dtype=np.float32) @ LUMA_WEIGHTS
+        fine.append(luma - _blur(luma, 5.5))
+    change = np.abs(fine[1] - fine[0])
+    height, width = change.shape
+    w = round(width * share)
+    h = round(w * 9 / 16)
+    if w < 32 or h >= height:
+        return None
+    total = cv2.integral(change)
+    mean = (total[h:, w:] - total[:-h, w:] - total[h:, :-w] + total[:-h, :-w]) / (w * h)
+    y, x = np.unravel_index(int(mean.argmax()), mean.shape)
+    if mean[y, x] < 1:
+        return None
+    return int(x), int(y), int(x) + w, int(y) + h

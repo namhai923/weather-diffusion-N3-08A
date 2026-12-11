@@ -7,7 +7,7 @@ import { useCountUp } from '../motion/useCountUp'
 import { HoverTip, InfoIcon } from '../tip/HoverTip'
 import './LabelCheck.css'
 
-// Generated image with the check's boxes on top: kept (green), lost (red), invented (amber).
+// An image (the generated one, or the original) with the check's boxes on top: kept (green), lost (red), invented (amber).
 // The SVG uses the image's pixel size as its viewBox and the same "contain" fit as the image,
 // so source-pixel boxes line up with the picture. `onBox`: the boxes can be clicked (to zoom in).
 export function CheckedImage({
@@ -15,10 +15,12 @@ export function CheckedImage({
   verification,
   onBox,
   alt = 'generated',
+  before = false,
 }: {
   src: string
   alt?: string
   verification?: Verification | null
+  before?: boolean // the original: the same objects, without what is new on the result
   onBox?: (box: Box, image: { w: number; h: number }) => void
 }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null)
@@ -57,7 +59,7 @@ export function CheckedImage({
           {verification.objects.map((o) =>
             rect(o.box, o.kept ? 'kept' : 'lost', `o${o.index}`, `${o.category} (${o.size}) ${o.kept ? 'kept' : 'lost'}`),
           )}
-          {verification.invented_objects.map((d, k) =>
+          {!before && verification.invented_objects.map((d, k) =>
             rect(d.box, 'invented', `i${k}`, `new ${d.label} (${d.score.toFixed(2)})`),
           )}
         </svg>
@@ -67,7 +69,7 @@ export function CheckedImage({
 }
 
 const DECISION = {
-  pass: { badge: 'Pass', headline: 'All labels still fit' },
+  pass: { badge: 'Pass', headline: 'Labels still fit' },
   review: { badge: 'Needs review', headline: 'Have a look before you keep it' },
   reject: { badge: 'Rejected', headline: 'Some labels may not fit any more' },
 } as const
@@ -145,11 +147,13 @@ export function LabelCheck({
 export function CheckLine({ v }: { v: Verification }) {
   const tipId = useId()
   const lost = v.objects.filter((o) => !o.kept)
+  const unseen = v.checkable - v.baseline // the detector misses them on the original too
+  const unchecked = v.gt_boxes - v.checkable // classes it does not know, e.g. traffic signs
   // the note is short (user: little text): the summary line already says what was kept and lost
   const reference = v.label_source === 'labels' ? 'your labels' : 'objects in the original'
   const target = v.target_text ? targetName(v.target_text) : 'the weather'
   const summary = [
-    v.baseline > 0 ? `${v.kept} of ${v.baseline} kept` : 'Nothing to compare',
+    v.gt_boxes > 0 ? `${v.kept} of ${v.gt_boxes} matched` : 'Nothing to compare',
     lost.length > 0 ? lostText(lost) : null,
     v.invented > 0 ? `${v.invented} new without a label` : null,
   ].filter(Boolean)
@@ -159,6 +163,16 @@ export function CheckLine({ v }: { v: Verification }) {
       <HoverTip id={tipId} className="label-check-about" label={<InfoIcon label="About this check" />}>
         <dl>
           <dt>Compared with</dt> <dd>{reference}</dd>
+          {unseen + unchecked > 0 && (
+            <>
+              <dt>Not compared</dt>{' '}
+              <dd>
+                {[unseen > 0 && `${unseen} not found in your photo`, unchecked > 0 && `${unchecked} can't be checked`]
+                  .filter(Boolean)
+                  .join(', ')}
+              </dd>
+            </>
+          )}
           {v.weather_ok !== null && (
             <>
               <dt>Weather</dt> <dd>{v.weather_ok ? `looks like ${target}` : `doesn't look like ${target}`}</dd>
@@ -174,14 +188,14 @@ export function CheckLine({ v }: { v: Verification }) {
 function Checked({ v, actions, celebrate }: { v: Verification; actions?: ReactNode; celebrate: boolean }) {
   return (
     <section className="card label-check" aria-label="Label check">
-      <Ring kept={v.kept} total={v.baseline} decision={v.decision} />
+      <Ring kept={v.kept} total={v.gt_boxes} decision={v.decision} />
       <div className="label-check-body">
         <div className="label-check-head">
           <span className="badge-pop">
             <DecisionBadge decision={v.decision} />
             {celebrate && v.decision === 'pass' && <Confetti />}
           </span>
-          <h3>{DECISION[v.decision].headline}</h3>
+          <h3>{v.decision === 'pass' && v.kept === v.gt_boxes ? 'All labels still fit' : DECISION[v.decision].headline}</h3>
         </div>
         <CheckLine v={v} />
       </div>

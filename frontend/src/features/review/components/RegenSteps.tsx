@@ -17,6 +17,7 @@ function pictureOf(step: JobStep, job: Job): string | undefined {
     controls: a.canny,
     diffusion: a.preview,
     physics: a.physics,
+    details: a.details,
   }
   return made[step.id]
 }

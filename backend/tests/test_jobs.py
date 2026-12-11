@@ -8,7 +8,7 @@ from PIL import Image
 
 import verify as vf
 import weather_gen as wg
-from app.jobs import JobQueue
+from app.jobs import JobQueue, details_zoom
 from app.main import app, get_models, get_verifier
 from verify.adapters import Detection
 from verify.source import describe_source
@@ -89,6 +89,7 @@ def test_preview_job_reports_every_step_and_returns_the_result(client):
         "prompt": "done",
         "diffusion": "skipped",  # the preview never runs the model
         "physics": "done",
+        "details": "done",
         "check": "done",
     }
     art = job["artifacts"]
@@ -98,6 +99,8 @@ def test_preview_job_reports_every_step_and_returns_the_result(client):
     assert art["prompt"]["strength"] is None  # preview: no diffusion strength
     assert len(art["prompt"]["work_size"]) == 2  # [w, h] diffusion would run at
     assert art["physics"]  # the picture with the weather on
+    assert art["details"]  # the final picture
+    assert job["result"]["meta"]["implementation"] == "E"
     assert art["source"]["method"] == "brightness"  # the fake judge cannot classify
     assert "segmentation" not in art  # offline models: no SegFormer, so no scene picture
     assert art["segmentation_error"] == "disabled in tests"
@@ -105,6 +108,20 @@ def test_preview_job_reports_every_step_and_returns_the_result(client):
     # same body as POST /api/generate
     assert set(job["result"]) == {"image", "meta", "verification", "verification_error", "source"}
     assert job["result"]["verification"]["decision"] in ("pass", "review", "reject")
+
+
+def test_details_zoom_shows_the_spot_that_changed_most():
+    before = Image.new("RGB", (1280, 720), (90, 90, 90))
+    after = before.copy()
+    for x in range(900, 1000, 8):  # sharp stripes come back in one place
+        after.paste((200, 200, 200), (x, 300, x + 4, 380))
+    zoom = details_zoom(before, after)
+    left, top, width = zoom["at"]
+    assert left * 1280 <= 900 and (left + width) * 1280 >= 996
+    assert top * 720 <= 300 and top * 720 + 144 >= 380
+    assert zoom["before"] != zoom["after"]
+    # the whole picture getting lighter is not a detail
+    assert details_zoom(before, Image.new("RGB", (1280, 720), (140, 140, 140))) is None
 
 
 def test_steps_that_do_not_run_are_skipped(client):

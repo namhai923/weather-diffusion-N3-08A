@@ -3,13 +3,13 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   /* the cards read in step order, left to right, top to bottom; the diffusion card spans two
-     rows next to the weather and check cards stacked, about its own height, so it has no
-     empty space under it */
+     rows next to the weather and details cards stacked (its picture grows to fit) */
   grid-template-areas:
     'depth scene controls'
     'prompt prompt prompt'
     'diffusion diffusion physics'
-    'diffusion diffusion check';
+    'diffusion diffusion details'
+    'check check check';
   /* cards in one row share its height, so the row below starts on one line */
   align-items: stretch;
   gap: 14px;
@@ -20,7 +20,26 @@
     'input depth scene'
     'controls prompt prompt'
     'diffusion diffusion physics'
-    'diffusion diffusion check';
+    'diffusion diffusion details'
+    'check check check';
+}
+
+/* a server without the "Details restored" step: the check takes its place, so no slot is empty */
+@media (min-width: 761px) {
+  .step-grid:not(:has(> .area-details)) {
+    grid-template-areas:
+      'depth scene controls'
+      'prompt prompt prompt'
+      'diffusion diffusion physics'
+      'diffusion diffusion check';
+  }
+  .step-grid.with-input:not(:has(> .area-details)) {
+    grid-template-areas:
+      'input depth scene'
+      'controls prompt prompt'
+      'diffusion diffusion physics'
+      'diffusion diffusion check';
+  }
 }
 
 .area-input {
@@ -49,6 +68,10 @@
 
 .area-physics {
   grid-area: physics;
+}
+
+.area-details {
+  grid-area: details;
 }
 
 .area-check {
@@ -326,6 +349,7 @@
 
 .diffusion-card .step-img {
   order: -1;
+  flex: 1 0 auto; /* grows into what the two cards beside it leave free */
 }
 
 .skipped-card {
@@ -600,6 +624,18 @@
   background: var(--orange);
 }
 
+/* the details picture: a close-up; over it, while it comes in, the same spot before the step and
+   the whole picture */
+.closeup {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.closeup-in {
+  display: none;
+}
+
 /* H7: the physics picture holds the weather burst */
 .lands {
   position: relative;
@@ -669,6 +705,30 @@
   }
   .step-img.arrive-develop {
     animation: arrive-develop 1.2s ease-out both;
+  }
+
+  /* H13: the details: the whole picture zooms into the spot, then a line wipes it sharp */
+  .closeup-in {
+    display: block;
+  }
+  .closeup-in > * {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .closeup-whole {
+    transform-origin: 0 0;
+    animation: closeup-zoom 0.7s cubic-bezier(0.5, 0, 0.2, 1) 0.15s both;
+  }
+  .closeup-before {
+    animation: closeup-wipe 1s cubic-bezier(0.6, 0, 0.3, 1) 1.1s both;
+  }
+  .closeup-in > i {
+    width: 2px;
+    background: #fff;
+    animation: closeup-line 1s cubic-bezier(0.6, 0, 0.3, 1) 1.1s both;
   }
 
   /* H5: the prompt's phrases pop in in order; cut ones get a strike drawn through */
@@ -797,6 +857,25 @@
 
 @keyframes arrive-develop {
   from { filter: blur(10px) brightness(1.6) saturate(0); opacity: 0.3; }
+}
+
+@keyframes closeup-zoom {
+  75% { opacity: 1; }
+  to {
+    transform: scale(var(--s)) translate(calc(var(--x) * -100%), calc(var(--y) * -100%));
+    opacity: 0;
+  }
+}
+
+@keyframes closeup-wipe {
+  from { clip-path: inset(0); }
+  to { clip-path: inset(0 0 0 100%); }
+}
+
+@keyframes closeup-line {
+  from { left: 0; opacity: 0; }
+  5%, 95% { opacity: 1; }
+  to { left: 100%; opacity: 0; }
 }
 
 @keyframes chip-pop {

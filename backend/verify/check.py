@@ -1,8 +1,9 @@
 """The label check for one generated image (CLAUDE.md section 8).
 
 1. Detect objects on the original and on the generated image.
-2. Fair baseline: only ground-truth boxes the detector also finds on the original count, so
-   detector misses are not blamed on generation.
+2. Fair baseline: only ground-truth boxes the detector also finds on the original count for
+   the kept rate, so detector misses are not blamed on generation. They do keep an image from
+   passing: a pass needs most of the given boxes to be matched.
 3. Match the baseline boxes to the generated detections (Hungarian, IoU >= 0.5, same class).
 4. Kept rate, lost objects (by size), invented objects, layout SSIM and the weather check.
 5. Decision: pass / review / reject (thresholds in Rules, to be calibrated by human review),
@@ -30,7 +31,10 @@ class Rules:
 
     min_iou: float = 0.5  # a box counts as found / kept from this IoU (same class)
     invented_score: float = 0.5  # detections at least this confident can count as invented
-    pass_kept: float = 0.9  # pass: kept rate >= this, no large object lost, weather agrees
+    # pass: kept rate >= this, and this share of the checkable boxes was matched, no large object
+    # lost, weather agrees
+    pass_kept: float = 0.9
+    pass_matched: float = 0.5  # pass: at least this share of all the boxes given was matched
     reject_kept: float = 0.7  # reject: kept rate below this
     weather_agree: float = 0.5  # CLIP agreement with the target from this probability
 
@@ -85,14 +89,28 @@ def layout_ssim(original: Image.Image, generated: Image.Image) -> float:
     return float(structural_similarity(edges[0], edges[1], data_range=255))
 
 
+def enough_matched(*, gt_boxes: int, checkable: int, kept: int, rules: Rules) -> bool:
+    """Whether enough boxes were matched to call it a pass. The kept rate alone does not say: it
+    leaves out the boxes the detector missed on the original and the classes it does not know, so
+    1 box found of 6 could be 100 % kept."""
+    return kept >= rules.pass_kept * checkable and kept >= rules.pass_matched * gt_boxes
+
+
 def decide(
-    kept_rate: Optional[float], large_lost: int, weather_ok: Optional[bool], rules: Rules
+    kept_rate: Optional[float],
+    large_lost: int,
+    weather_ok: Optional[bool],
+    rules: Rules,
+    *,
+    enough: bool = True,
 ) -> str:
-    """reject if kept < reject_kept; pass if kept >= pass_kept, no large object lost and the
-    weather check agrees; everything else (incl. nothing to check, no weather check) review."""
+    """reject if kept < reject_kept; pass if kept >= pass_kept, enough boxes were matched
+    (enough_matched), no large object lost and the weather check agrees; everything else (incl.
+    nothing to check, no weather check) review."""
     if kept_rate is not None and kept_rate < rules.reject_kept:
         return "reject"
-    if kept_rate is not None and kept_rate >= rules.pass_kept and large_lost == 0 and weather_ok:
+    fits = kept_rate is not None and kept_rate >= rules.pass_kept and enough
+    if fits and large_lost == 0 and weather_ok:
         return "pass"
     return "review"
 
@@ -132,6 +150,13 @@ def reasons(
             f"{kept} of {baseline} {noun} kept ({kept_rate:.2f} < {limit:.2f}); "
             f"{baseline - kept} lost"
         )
+    elif not enough_matched(gt_boxes=gt_boxes, checkable=checkable, kept=kept, rules=rules):
+        missed = (
+            [f"{checkable - baseline} not found on the original"] if checkable > baseline else []
+        )
+        if gt_boxes > checkable:
+            missed.append(f"{gt_boxes - checkable} cannot be checked by the detector")
+        out.append(f"only {kept} of {gt_boxes} {noun} matched; {', '.join(missed)}")
     out += [f"large {o.category} lost (box {o.index})" for o in large_lost]
     if weather_ok is None:
         out.append(
@@ -235,7 +260,8 @@ def verify_pair(
         agreement = judge.agreement(generated, target_text, baseline_text)
         weather_ok = agreement >= rules.weather_agree
 
-    decision = decide(kept_rate, large_lost, weather_ok, rules)
+    enough = enough_matched(gt_boxes=len(gt), checkable=len(checkable), kept=kept, rules=rules)
+    decision = decide(kept_rate, large_lost, weather_ok, rules, enough=enough)
     why = reasons(
         gt_boxes=len(gt),
         checkable=len(checkable),

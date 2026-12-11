@@ -97,7 +97,7 @@ describe('Single image', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     const panel = await screen.findByRole('region', { name: 'Label check' })
     expect(panel).toHaveTextContent('Reject')
-    expect(panel).toHaveTextContent('1 of 2 kept')
+    expect(panel).toHaveTextContent('1 of 2 matched')
     // the scores sit behind the ⓘ
     await userEvent.hover(within(panel).getByRole('button', { name: 'About this check' }))
     expect(within(panel).getByRole('tooltip')).toHaveTextContent(/Layout\s*\d/)

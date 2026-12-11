@@ -24,13 +24,14 @@ from typing import Any, Callable, Literal, Optional
 from PIL import Image
 
 from weather_gen import progress
+from weather_gen.preservation import biggest_change
 
 JOB_TTL_S = 3600
 MAX_JOBS = 100
 THUMB_WIDTH = 384  # px; the processing view shows the pictures small
 
 # Steps a job shows, in order. A step is done when the work reports it (weather_gen.progress):
-# the generator reports depth to physics, app.generation reports "source" (the photo's look)
+# the generator reports depth to details, app.generation reports "source" (the photo's look)
 # and "check" (the label check), or reports them with skipped=True when they do not run.
 STEPS = (
     ("source", "Your photo"),
@@ -40,6 +41,7 @@ STEPS = (
     ("prompt", "Prompt"),
     ("diffusion", "Diffusion"),
     ("physics", "Weather on top"),
+    ("details", "Details restored"),
     ("check", "Label check"),
 )
 # Steps a mode never runs.
@@ -60,6 +62,20 @@ def thumbnail(img: Image.Image, width: int = THUMB_WIDTH) -> str:
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=80)
     return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def details_zoom(before: Image.Image, after: Image.Image) -> Optional[dict]:
+    """The spot the details step changed most, up close, before and after it: at thumbnail size
+    the whole picture does not show the change. `at`: its left, top and width (0..1)."""
+    window = biggest_change(before, after)
+    if window is None:
+        return None
+    x1, y1, x2, _ = window
+    return {
+        "before": thumbnail(before.crop(window)),
+        "after": thumbnail(after.crop(window)),
+        "at": [x1 / after.width, y1 / after.height, (x2 - x1) / after.width],
+    }
 
 
 @dataclass
@@ -117,9 +133,13 @@ class Job:
                     self.artifacts["segmentation"] = thumbnail(data["image"])
                 if data.get("error"):
                     self.artifacts["segmentation_error"] = data["error"]
-            elif step == "physics":
+            elif step in ("physics", "details"):
                 if data.get("image") is not None:
-                    self.artifacts["physics"] = thumbnail(data["image"])
+                    self.artifacts[step] = thumbnail(data["image"])
+                if data.get("before") is not None:
+                    zoom = details_zoom(data["before"], data["image"])
+                    if zoom:
+                        self.artifacts["details_zoom"] = zoom
             self.done_at.setdefault(step, now)
 
 

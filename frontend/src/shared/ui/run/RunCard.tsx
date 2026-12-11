@@ -19,6 +19,7 @@ export function RunCard({
   photos = 1,
   seed,
   onSeed,
+  note,
   children,
 }: {
   label: string
@@ -28,6 +29,7 @@ export function RunCard({
   photos?: number // how many images the run makes; 0 shows the time per photo
   seed: number
   onSeed: (seed: number) => void
+  note?: string // above the button, e.g. what a run costs
   children: (eta: ReactNode, etaId: string) => ReactNode
 }) {
   const perImage = estimate.seconds
@@ -83,6 +85,7 @@ export function RunCard({
         Estimated time {time}
         {photos > 1 ? ` (${photos} photos × ≈ ${Math.round(perImage)} s)` : ''}. {estimate.note}
       </span>
+      {note && <p className="credits-note">{note}</p>}
       {children(eta, etaId)}
     </section>
   )

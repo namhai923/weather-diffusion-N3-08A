@@ -7,6 +7,8 @@ export const targetName = (text: string) => text.replace(/^a photo of (a street 
 export function plainReason(reason: string): string {
   const kept = reason.match(/^\d+ of (\d+) (.+) kept \(.*\); (\d+) lost$/)
   if (kept) return `${kept[3]} of ${kept[1]} ${kept[2].includes('label') ? 'labels' : 'objects'} lost`
+  const only = reason.match(/^only (\d+) of (\d+) (.+) matched/)
+  if (only) return `Only ${only[1]} of ${only[2]} ${only[3].includes('label') ? 'labels' : 'objects'} matched`
   const large = reason.match(/^large (.+) lost \(box \d+\)$/)
   if (large) return `A large ${large[1]} was lost`
   const look = reason.match(/^does not look like '(.+)' to CLIP/)
