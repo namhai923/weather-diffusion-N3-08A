@@ -31,8 +31,11 @@ const DOING: Record<JobStepId, string> = {
   prompt: 'Writing the prompt',
   diffusion: 'Starting the model',
   physics: 'Adding rain, snow and fog',
+  details: 'Bringing back edges and signs',
   check: 'Looking for every label again',
 }
+
+const SLOW = { details: 900 } // ms a phase: time for its close-up
 
 type Precip = 'rain' | 'snow' | 'fog' | null
 
@@ -217,10 +220,10 @@ function CheckVerdict({ v }: { v: Verification }) {
   const target = v.target_text?.replace(/^a (photo of )?(a )?street (in |at |on |with )?/i, '') ?? null
   return (
     <div className="check-verdict">
-      <Ring kept={v.kept} total={v.baseline} decision={v.decision} small />
+      <Ring kept={v.kept} total={v.gt_boxes} decision={v.decision} small />
       <div>
         <DecisionBadge decision={v.decision} />
-        <p>{v.baseline > 0 ? `${v.kept} of ${plural(v.baseline, 'object')} found again` : 'Nothing to compare'}</p>
+        <p>{v.gt_boxes > 0 ? `${v.kept} of ${plural(v.gt_boxes, 'object')} found again` : 'Nothing to compare'}</p>
         {v.weather_ok !== null && (
           <p>
             weather <span className={v.weather_ok ? 'ok' : 'off'}>{v.weather_ok ? '✓' : '✗'}</span>
@@ -260,6 +263,31 @@ function PhysicsOutput({ step, src, precip, jobKey }: { step: JobStep; src?: str
   )
 }
 
+// The details card's picture: a close-up of the spot the step changed most, since the whole
+// picture looks like the weather card's. When it comes in while you watch, the picture zooms into
+// that spot as it was, then a line wipes it sharp. No close-up (nothing to see, an older
+// server): the whole picture.
+function DetailsOutput({ step, art, jobKey }: { step: JobStep; art: Job['artifacts']; jobKey: string }) {
+  const zoom = art.details_zoom
+  const arrived = useArrived(!!zoom, jobKey)
+  if (!zoom)
+    return <Output step={step} src={art.details} jobKey={jobKey} arrival="develop" alt="The final picture, its details restored" />
+  const [x, y, w] = zoom.at
+  const whole = art.physics ?? art.details
+  return (
+    <div className="closeup">
+      <img className="step-img" src={jpeg(zoom.after)} alt="A close-up of the final picture, its details restored" />
+      {arrived && (
+        <span className="closeup-in" aria-hidden="true" style={{ '--x': x, '--y': y, '--s': 1 / w } as CSSProperties}>
+          <img className="closeup-before" src={jpeg(zoom.before)} alt="" />
+          <i />
+          {whole && <img className="closeup-whole" src={jpeg(whole)} alt="" />}
+        </span>
+      )}
+    </div>
+  )
+}
+
 // One card per pipeline step, each showing its own output (depth map, what segmentation
 // found, Canny edges, the prompt, the diffusion preview, the picture with the weather on),
 // with the weather spinner on the step that is running. Also shown, finished, under the result.
@@ -287,7 +315,7 @@ export function StepGrid({
   onShown?: () => void
 }) {
   const { steps, counted } = jobSteps(job)
-  const { depth, scene, controls, prompt: promptStep, diffusion: diffusionStep, physics, check } = steps
+  const { depth, scene, controls, prompt: promptStep, diffusion: diffusionStep, physics, details, check } = steps
   const diffusion = job.diffusion
   const art = job.artifacts
   const prompt = art.prompt
@@ -479,6 +507,19 @@ export function StepGrid({
           </StepCard>
         )}
 
+        {details && (
+          <StepCard
+            step={details}
+            number={number('details')}
+            jobKey={key}
+            tech="OpenCV"
+            className="area-details"
+            note={`${art.details_zoom ? 'Up close: edges' : 'Edges'} and signs brought back from your photo${seconds(details.seconds)}`}
+          >
+            <DetailsOutput step={details} art={art} jobKey={key} />
+          </StepCard>
+        )}
+
         {check && (
           <StepCard
             step={check}
@@ -560,7 +601,7 @@ export function HowItWasMade({
   className?: string
 }) {
   // the server's job, its finished steps replayed one at a time so each one can be seen
-  const job = useStagedJob(serverJob)
+  const job = useStagedJob(serverJob, undefined, SLOW)
   const running = job.status === 'queued' || job.status === 'running'
   if (!running && job.steps.length === 0) return null // an old job that reported no steps
   return (

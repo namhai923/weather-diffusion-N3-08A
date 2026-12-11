@@ -77,6 +77,15 @@ export function SingleView({
   const [busy, setBusy] = useState(false)
   // what the server found on the photo; hidden while a new run goes
   const source = !busy ? (result?.source ?? null) : null
+  // the result's check, drawn on the photo too so the two pictures can be compared: a label (or,
+  // without labels, an object found on the photo) is green when the result keeps it, red when lost
+  const check = busy ? null : result?.verification
+  const checked = (k: number) => {
+    if (check?.label_source !== 'labels') return undefined
+    const o = check.objects.find(({ index }) => index === k)
+    return o && String(o.box) === String(photoLabels[k]?.box) ? o : undefined // not a label changed since
+  }
+  const seen = check?.label_source === 'detector' ? check.objects : []
   const notClearId = useId()
   // the job of the current run, kept after it is done for "How it was made"
   const [job, setJob] = useState<Job | null>(null)
@@ -252,18 +261,27 @@ export function SingleView({
                     onLoad={(e) => setPhotoSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
                   />
                   {/* the labels, as soon as there are any: the check runs only after Generate */}
-                  {photoSize && photoLabels.length > 0 && (
+                  {photoSize && photoLabels.length + seen.length > 0 && (
                     <svg
                       className="overlay"
                       viewBox={`0 0 ${photoSize.w} ${photoSize.h}`}
                       preserveAspectRatio="xMidYMid slice"
                       role="img"
-                      aria-label={`${photoLabels.length} label${photoLabels.length === 1 ? '' : 's'}`}
+                      aria-label={
+                        photoLabels.length > 0
+                          ? `${photoLabels.length} label${photoLabels.length === 1 ? '' : 's'}`
+                          : `${seen.length} object${seen.length === 1 ? '' : 's'} found`
+                      }
                     >
+                      {seen.map(({ index, box: [x1, y1, x2, y2], category, kept }) => (
+                        <rect key={`o${index}`} className={kept ? 'kept' : 'lost'} x={x1} y={y1} width={x2 - x1} height={y2 - y1}>
+                          <title>{`${category} ${kept ? 'kept' : 'lost'}`}</title>
+                        </rect>
+                      ))}
                       {photoLabels.map(({ box: [x1, y1, x2, y2], category }, k) => (
                         <rect
                           key={k}
-                          className={`yours${pointed === k ? ' lit' : ''}`}
+                          className={`yours${checked(k) ? (checked(k)!.kept ? ' kept' : ' lost') : ''}${pointed === k ? ' lit' : ''}`}
                           x={x1}
                           y={y1}
                           width={x2 - x1}

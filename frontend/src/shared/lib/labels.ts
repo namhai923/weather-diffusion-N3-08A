@@ -27,7 +27,7 @@ export function parseBoxes(text: string): (Box | LabeledBox)[] {
   const ok = Array.isArray(value) && value.every((b) => isBox(b) || isLabeledBox(b))
   if (!ok)
     throw new Error(
-      'Each box must be [x1, y1, x2, y2] (4 numbers) or {"box": [x1, y1, x2, y2], "category": "car"}',
+      'Each box must be [x1, y1, x2, y2] (4 numbers) or {"box": [x1, y1, x2, y2], "category": "car"}, or BDD100K labels with "box2d"',
     )
   const boxes = value as (Box | LabeledBox)[]
   const bad = boxes
@@ -37,46 +37,72 @@ export function parseBoxes(text: string): (Box | LabeledBox)[] {
   return boxes
 }
 
-type BddFrame = {
-  name?: unknown
-  labels?: { category?: unknown; box?: unknown; box2d?: { x1: number; y1: number; x2: number; y2: number } }[] | null
+type BddLabel = { category?: unknown; box?: unknown; box2d?: { x1?: unknown; y1?: unknown; x2?: unknown; y2?: unknown } | null }
+type BddFrame = { name?: unknown; labels?: unknown; objects?: unknown; frames?: unknown }
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const hasLabels = (v: unknown) =>
+  isObject(v) && (Array.isArray(v.labels) || Array.isArray(v.objects) || (Array.isArray(v.frames) && v.frames.length > 0))
+
+// The images of a BDD100K label file, in any of its layouts; null when it is none of them:
+// - a list of images: [{"name", "labels": [...]}, ...] (2018 bdd100k_labels_images_*, 2020 det_*)
+// - one image: {"name", "labels": [...]}, or with "frames": [{"objects": [...]}] (labels/100k/*.json)
+// - a dataset: {"frames": [{"name", "labels"}, ...]}
+// - the labels alone: [{"category", "box2d"}, ...] (an image with no name)
+function bddFrames(value: unknown): BddFrame[] | null {
+  if (Array.isArray(value)) {
+    if (value.some((v) => isObject(v) && (typeof v.name === 'string' || hasLabels(v)))) return value.filter(isObject)
+    if (value.some((v) => isObject(v) && isObject(v.box2d))) return [{ labels: value }]
+    return null
+  }
+  if (!isObject(value) || !hasLabels(value)) return null
+  const { frames } = value
+  const dataset = Array.isArray(frames) && frames.some((f) => isObject(f) && (f.name !== undefined || Array.isArray(f.labels)))
+  return dataset && !Array.isArray(value.labels) ? frames.filter(isObject) : [value]
 }
 
-// Boxes per image (by file stem) from a BDD100K label file: the 2018 format
-// (bdd100k_labels_images_*.json) or the 2020 detection format (det_*.json). Both are a list
-// of frames with "name" and "labels" [{"category", "box2d": {x1, y1, x2, y2}}], or the
-// app's own shorter "box": [x1, y1, x2, y2]; labels without a box (lanes, drivable area) are skipped.
+// One image's labels, wherever its layout keeps them.
+function labelsOf(frame: BddFrame): BddLabel[] {
+  const own = [frame.labels, frame.objects].find(Array.isArray)
+  if (own) return own.filter(isObject)
+  return Array.isArray(frame.frames) ? frame.frames.filter(isObject).flatMap(labelsOf) : []
+}
+
+const NO_NAME = '' // the key of labels that do not say which image they are for
+
+// Boxes per image (by file stem) from BDD100K labels (layouts above). Each label is
+// {"category", "box2d": {x1, y1, x2, y2}} or the app's own shorter "box": [x1, y1, x2, y2];
+// labels without a box (lanes, drivable area) are skipped.
 export function parseBddLabels(text: string): Map<string, LabeledBox[]> {
-  let frames: unknown
+  let value: unknown
   try {
-    frames = JSON.parse(text)
+    value = JSON.parse(text)
   } catch {
     throw new Error('The labels are not JSON')
   }
-  if (!Array.isArray(frames)) throw new Error('Expected a BDD100K label file: a list of images with "name" and "labels"')
+  const frames = Array.isArray(value) && value.length === 0 ? [] : bddFrames(value)
+  if (!frames) throw new Error('Expected BDD100K labels: one image, or a list of images, with "name" and "labels"')
   const byImage = new Map<string, LabeledBox[]>()
-  for (const frame of frames as BddFrame[]) {
-    if (typeof frame?.name !== 'string') continue
+  for (const frame of frames) {
     const boxes: LabeledBox[] = []
-    for (const label of frame.labels ?? []) {
-      const [x1, y1, x2, y2] = isBox(label.box) ? label.box : [label.box2d?.x1, label.box2d?.y1, label.box2d?.x2, label.box2d?.y2]
-      if (x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined) continue
-      if (typeof label.category !== 'string') continue
-      if (x2 > x1 && y2 > y1) boxes.push({ box: [x1, y1, x2, y2], category: label.category })
+    for (const { category, box, box2d } of labelsOf(frame)) {
+      const b = isBox(box) ? box : [box2d?.x1, box2d?.y1, box2d?.x2, box2d?.y2]
+      if (!isBox(b) || typeof category !== 'string') continue
+      const [x1, y1, x2, y2] = b
+      if (x2 > x1 && y2 > y1) boxes.push({ box: [x1, y1, x2, y2], category })
     }
-    byImage.set(stem(frame.name), boxes)
+    byImage.set(typeof frame.name === 'string' ? stem(frame.name) : NO_NAME, boxes)
   }
   return byImage
 }
 
 export const asLabeled = (b: Box | LabeledBox): LabeledBox => (Array.isArray(b) ? { box: b } : b)
 
-// A labels file pasted where boxes are expected: a list of named images. (Bad JSON is left to
-// the parsers, which say what is wrong.)
-export function isBddList(text: string): boolean {
+// BDD100K labels where boxes are expected. (Bad JSON is left to the parsers, which say what is
+// wrong.)
+export function isBddLabels(text: string): boolean {
   try {
-    const value: unknown = JSON.parse(text)
-    return Array.isArray(value) && value.some((f) => typeof (f as BddFrame | null)?.name === 'string')
+    return bddFrames(JSON.parse(text)) !== null
   } catch {
     return false
   }
@@ -135,9 +161,17 @@ const MAX_RAW = 200_000 // characters of a file we cannot parse that still go in
 // A chosen or dropped file takes the box over. One that is not right goes in as it is, so the
 // mistake can be seen and fixed there.
 export function importLabels(kind: PasteKind, name: string, text: string): LabelsDraft {
-  if (kind === 'bdd' || isBddList(text)) {
+  if (kind === 'bdd' || isBddLabels(text)) {
     try {
-      return { ...EMPTY_DRAFT, file: { name, byImage: parseBddLabels(text) } }
+      const byImage = parseBddLabels(text)
+      const unnamed = byImage.get(NO_NAME)
+      if (unnamed) {
+        // one photo: its labels; a batch: the labels file is named like its photo
+        if (kind === 'boxes' && byImage.size === 1) return { ...EMPTY_DRAFT, text: boxesText(unnamed) }
+        byImage.delete(NO_NAME)
+        byImage.set(stem(name), unnamed)
+      }
+      return { ...EMPTY_DRAFT, file: { name, byImage } }
     } catch {
       /* goes in as it is */
     }
@@ -230,12 +264,13 @@ export function resolveLabels(kind: PasteKind, draft: LabelsDraft): Labels {
   const problem = jsonProblem(text)
   if (problem) return { ...none, error: problem.message, errorLine: problem.line }
   try {
-    if (kind === 'boxes' && !isBddList(text)) {
+    if (kind === 'boxes' && !isBddLabels(text)) {
       const boxes = parseBoxes(text).map(asLabeled)
       return { forPhoto: () => boxes, given: true, error: null, errorLine: null }
     }
     const byImage = parseBddLabels(text)
-    return { forPhoto: (name) => byImage.get(stem(name)) ?? waiting(name), given: true, error: null, errorLine: null }
+    const unnamed = kind === 'boxes' ? byImage.get(NO_NAME) : undefined // pasted for the one photo
+    return { forPhoto: (name) => byImage.get(stem(name)) ?? unnamed ?? waiting(name), given: true, error: null, errorLine: null }
   } catch (e) {
     return { ...none, error: e instanceof Error ? e.message : String(e) }
   }

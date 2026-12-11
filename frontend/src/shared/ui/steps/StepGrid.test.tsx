@@ -106,6 +106,32 @@ describe('StepGrid', () => {
 })
 
 describe('StepGrid content', () => {
+  it('shows the weather layer and the restored details as two pictures', () => {
+    const steps = [step('physics', 'Weather on top', 'done'), step('details', 'Details restored', 'done')]
+    render(<StepGrid job={job(steps, { artifacts: { physics: 'cGh5', details: 'ZGV0' } })} />)
+    const card = screen.getByRole('region', { name: 'Details restored, done' })
+    expect(card).toHaveTextContent('Edges and signs brought back from your photo')
+    expect(screen.getByAltText('The final picture, its details restored')).toHaveAttribute('src', 'data:image/jpeg;base64,ZGV0')
+    expect(screen.getByAltText('The picture with the weather on')).toHaveAttribute('src', 'data:image/jpeg;base64,cGh5')
+  })
+
+  it('shows the restored details up close, zooming in only while you watch', () => {
+    const steps = [step('details', 'Details restored', 'running')]
+    const done = job([step('details', 'Details restored', 'done')], {
+      artifacts: { physics: 'cGh5', details: 'ZGV0', details_zoom: { before: 'YmVm', after: 'YWZ0', at: [0.25, 0.5, 0.2] } },
+    })
+    const { container, rerender, unmount } = render(<StepGrid job={job(steps)} />)
+    rerender(<StepGrid job={done} />)
+    const alt = 'A close-up of the final picture, its details restored'
+    expect(screen.getByAltText(alt)).toHaveAttribute('src', 'data:image/jpeg;base64,YWZ0')
+    expect(container.querySelector('.closeup-in')).not.toBeNull()
+    unmount()
+
+    const again = render(<StepGrid job={done} />)
+    expect(screen.getByAltText(alt)).toBeInTheDocument()
+    expect(again.container.querySelector('.closeup-in')).toBeNull()
+  })
+
   it('puts the prompt numbers in words', () => {
     const prompt = { text: 'heavy rain', negative: '', dropped: ['film grain'], strength: 0.55, scales: [0.72, 0.78, 0.4] }
     render(<StepGrid job={job([step('prompt', 'Prompt', 'done')], { artifacts: { prompt } })} />)

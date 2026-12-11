@@ -118,7 +118,7 @@ export function generate(image: File, weather: Weather, options: GenerateOptions
 }
 
 // A generation job (backend app/jobs.py): steps done so far, pictures of the work, estimate.
-export type JobStepId = 'source' | 'depth' | 'scene' | 'controls' | 'prompt' | 'diffusion' | 'physics' | 'check'
+export type JobStepId = 'source' | 'depth' | 'scene' | 'controls' | 'prompt' | 'diffusion' | 'physics' | 'details' | 'check'
 export type JobStep = {
   id: JobStepId
   label: string
@@ -143,6 +143,9 @@ export type Job = {
     segmentation?: string // the photo with sky, road, cars and lights painted on
     segmentation_error?: string // why there is no segmentation picture
     physics?: string // the result with rain, snow and fog on
+    details?: string // the final result, with the photo's edges and signs brought back
+    // the spot that step changed most, up close; at = its left, top and width in the picture (0..1)
+    details_zoom?: { before: string; after: string; at: [number, number, number] }
     prompt?: {
       text: string
       negative: string

@@ -1,6 +1,6 @@
 /* Windows other than a computer's, and fingers. Four layouts:
    - phone (up to 760 px): one column, the menu is a tab bar at the bottom, the page's main action
-     (Generate, the review calls) floats over it;
+     (the review calls) floats over it;
    - tablet, phone on its side (761 to 999 px): the menu is icons, the settings go under the page
      in two columns;
    - computer (1000 px and up): three columns, see App.css; the menu is icons up to 1100 px;
@@ -41,7 +41,7 @@
     border-left: 0;
     border-top: 2px dashed var(--ink);
   }
-  /* locked during a run: the cards fade, not the floating button */
+  /* locked during a run: the weather card fades, not the run button */
   .settings-lock:disabled {
     opacity: 1;
   }
@@ -129,7 +129,7 @@
   }
   .settings {
     flex: 1 0 auto;
-    padding: 18px var(--edge) 92px; /* room for the floating button */
+    padding: 18px var(--edge) 22px;
     gap: 14px;
   }
   .topbar {
@@ -210,19 +210,6 @@
     font-size: 11px;
     line-height: 16px;
   }
-
-  /* Generate floats over the tab bar: always under the thumb */
-  .run-card > .primary {
-    position: fixed;
-    z-index: 7;
-    bottom: calc(var(--tabs) + 10px);
-    left: var(--edge);
-    right: var(--edge);
-    width: auto;
-    min-height: 48px;
-    margin: 0;
-    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.85);
-  }
 }
 
 /* fingers: things to press are at least 40 px, or take the touch around them */
@@ -292,6 +279,7 @@
   }
   .sliders {
     gap: 18px;
+    padding-bottom: 8px; /* the last handle is taller than its slider */
   }
   /* smaller text in a field makes a phone zoom the page in on it */
   input,

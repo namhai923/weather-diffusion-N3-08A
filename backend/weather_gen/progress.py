@@ -17,6 +17,9 @@ Steps, in pipeline order (the preview reports "prompt" before "controls" and has
     diffusion  data: step, steps (denoising steps done / in this run), preview (rough RGB
                decode of the latents, PIL, every few steps; absent on the others)
     physics    data: image (the result with rain, snow and fog on, PIL)
+    details    data: image (the result with the source's contours relit into it, PIL), before
+               (the result without them, PIL); only
+               with preservation=True (E)
 
 A listener that raises stops the generation: keep listeners cheap and safe.
 """

@@ -75,7 +75,7 @@ src/
 - Routes (`app/routes.ts`): `#/` single, `#/batch`, `#/batch/:key` (the item dialog), `#/review`, `#/review/:id` (the item shown). Old `#batch` / `#review` links still work; any other address goes to `#/`. Only `app/` uses react-router: features get the open item and a callback as props (`openKey` / `onOpenItem`, `currentId` / `onSelect`) and work without them. Views stay mounted once visited (hidden when not shown), so Single keeps its photo and result and a batch keeps running. Batch and review code is fetched when the browser is idle after the first view, and their Suspense boundaries are always mounted: a first visit (a router transition) keeps the current view on screen until the new one is ready, so there is no blank frame. Navigation replaces the history entry, as before.
 - No other `index.ts` barrels, and no top-level `utils/`, `hooks/` or `types/` folders.
 - Every widget in `shared/ui` sits in its own folder with its stylesheet and test (no loose files at the `shared/ui` root). Building blocks with no domain knowledge: `icons/`, `spinner/`, `dialog/` (Dialog: focus, Escape, backdrop, focus back on close), `fileDrop/` (useFileDrop, DropHint: the marching-ants frame with the mascot while a file is dragged over), `tip/` (HoverTip: the ⓘ note shown on hover or keyboard focus, a native popover placed above its button by script, below only when there is no room above, so no card clips it; InfoIcon), `mascot/` (Mascot with blinking eyes, `watch` = eyes follow the pointer; MascotLoader = the run spinner E; DriftingClouds for empty frames), `motion/` (prefersMotion, the button ripple installed once by `App`, `Bump` (a number that pops when it changes), `useCountUp`, `Confetti`). Domain widgets used by two features go in a folder by subject (`labels/`, `run/`, `steps/`, `toast/`, `weather/`). Buttons, cards and the switch stay plain markup with shared classes (`primary`, `secondary`, `card`, `switch` in `app/App.css`): a wrapper would only pass a class name on. `shared/lib` imports nothing from `shared/ui` (checked).
-- Window sizes (2026-12-11, `app/responsive.css`; what belongs to one feature is at the end of its own stylesheet): phone up to 760 px (one column, the menu is a tab bar at the bottom, Generate or the review calls float above it), tablet or phone on its side 761 to 999 px (icon menu, settings under the page in two columns), computer from 1000 px (three columns; icon menu up to 1100 px), large screen from 1700 px (wider shell). `@media (pointer: coarse)` gives fingers bigger targets. `shared/ui/media/useMedia.ts` is the media query hook. In a zoomable picture two fingers zoom and one scrolls the page until it is zoomed in (`useZoom`).
+- Window sizes (2026-12-11, `app/responsive.css`; what belongs to one feature is at the end of its own stylesheet): phone up to 760 px (one column, the menu is a tab bar at the bottom, the review calls float above it; Generate stays in the page, where it covers nothing), tablet or phone on its side 761 to 999 px (icon menu, settings under the page in two columns), computer from 1000 px (three columns; icon menu up to 1100 px), large screen from 1700 px (wider shell). `@media (pointer: coarse)` gives fingers bigger targets. `shared/ui/media/useMedia.ts` is the media query hook. In a zoomable picture two fingers zoom and one scrolls the page until it is zoomed in (`useZoom`).
 - Toasts (`shared/ui/toast`, built on `react-toastify` since 2026-12-09: it stacks them, slides them in and out and moves the others into place, holds the time while pointed at, swipe to close on a phone; our look via `Toaster.css`, content in `ToastContent.tsx`; each app's store has its own `containerId`): one store per app, made by the shell and passed to the views as `toasts` (like the review queue, no context); `<Toaster>` sits in the shell, bottom left on a computer (over the sidebar's empty foot, clear of the Single/Batch switch and the Generate button), at the top on a phone. Tones `done` / `info` / `warn` / `error`, all with the cloud mascot, whose mouth tells them apart (`Mascot` prop `mood`; an error also has a red edge); the toast springs in and the mascot hops once; a toast closes after 5 s (8 s with an action, errors stay until closed), the line along its bottom shows the time left, and pointing at it holds the time; toasts stack (no limit, no replacing), newest nearest the corner. Use one for news the person may not be looking at, or for a step they may want to undo; errors about a field stay next to the field. Used for: Send to review (with "Open review"), a single run or a batch that ends while another tab is shown ("Show"), photos left out of a batch, a review call ("Undo"), clearing reviewed images (no confirm dialog any more, "Undo" puts them back, `reviewQueue.restore`), a review regenerate that ends on another tab. Toast actions that change the view get a callback from the shell (`onShow`, `onOpenReview`), since features do not know the routes.
 - Single and batch send results to the review queue through the shell: `App.tsx` passes `onSendToReview`, which calls the review feature's `toReviewItem` and the review queue's `add`.
 - Tests sit next to the code they test. Whole-app journeys live in `app/`: `single.journey.test.tsx` and `batch.journey.test.tsx` (through to the review queue); `App.test.tsx` covers the shell (sidebar, routes, the shared run timing). Tests that fake the server use `shared/api/fakeServer.ts` (`json`, `job`, `verification`, `answerJobs`), so a change in the API's shapes is fixed in one place; only tests import it.
@@ -136,7 +136,7 @@ The web app starts a job instead of waiting on one long request:
 The step cards ("How it was made", `shared/ui/steps/StepGrid.tsx`: `StepGrid` +
 `HowItWasMade`, a disclosure closed by default) show one card per step, read in step order:
 your photo / depth / scene, then edges and the wide prompt, then the big diffusion preview with
-the weather and check cards stacked beside it. Each card keeps one size from waiting to done. Each card
+the weather and details cards stacked beside it, then the wide check. Each card keeps one size from waiting to done. Each card
 shows its step's output as soon as it arrives; the running step shows a small weather spinner
 with what it is doing. Once the image is back, a "Run details" card (`RunDetails.tsx`, prop
 `record` = the result's meta + the output name) closes the grid with only what no card shows:
@@ -147,11 +147,15 @@ the batch item dialog show it; the raw "Metadata" dump is gone.
 
 What the cards say (board `scratchpad/ui/howmade-content.html`, user took A + P1 K1 D1 T1 N1
 R1): plain titles from the server (`app/jobs.py` `STEPS`: Your photo, Distance, Scene,
-Outlines, Prompt, Diffusion, Weather on top, Label check), a note right under the picture
+Outlines, Prompt, Diffusion, Weather on top, Details restored, Label check), a note right under the picture
 saying what this run found or why it matters ("City street · rain lands on road and cars",
 "Near is bright. Fog thickens with distance."), and the tool behind the step as a small grey
 tag at the card's foot (Depth Anything, SegFormer, Canny, CLIP text, ControlNet, physics,
-YOLO + CLIP). "Your photo" has two tags (look, labels). The prompt's numbers are meters:
+OpenCV, YOLO + CLIP). The app runs implementation E (2026-12-11): "Weather on top" shows the
+picture before E's last step, "Details restored" the final one (the photo's edges and signs
+brought back, `weather_gen/preservation.py`) as a close-up of the spot it changed most (artifact `details_zoom`,
+picked by `biggest_change`; H13: zooms in, then a line wipes it sharp), because the whole picture
+looks the same at this size. "Your photo" has two tags (look, labels). The prompt's numbers are meters:
 Change = img2img strength, Keep shapes / layout / colours = the Canny / Depth / Tile ControlNet
 scales, 0-100 (one column on a phone). Diffusion keeps its count and bar while it runs and
 becomes one line once done ("30 steps at 1024 × 576 · 9.2 s", same height). The label check
@@ -353,7 +357,7 @@ original and the generated image (Ultralytics YOLO), keeps only the ground-truth
 detector also finds on the original (fair baseline), matches them to the generated
 detections (Hungarian, IoU >= 0.5, same class) and adds a layout check (SSIM of Canny edges)
 and a weather check (OpenCLIP: target text vs "a clear sunny day"). Decision per image:
-pass (kept rate >= 0.9, no large object lost, weather agrees), reject (kept rate < 0.7) or
+pass (kept rate >= 0.9, at least 0.9 of the checkable labels and half of all labels matched, no large object lost, weather agrees), reject (kept rate < 0.7) or
 review, with the reasons for anything short of pass. These thresholds are starting values,
 to be calibrated against human review. The check never drops an image: a human reviewer
 makes the final call (keep, fix the labels, regenerate or dump).

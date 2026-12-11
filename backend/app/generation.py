@@ -7,7 +7,7 @@ Order:
 1. Describe the photo (time of day and weather, CLIP; verify.source) when the time of day is
    "auto" or the check is on. With "auto" the detected time of day is what the generator
    assumes.
-2. Generate (weather_gen).
+2. Generate (weather_gen implementation E: the photo's own details are relit into the result).
 3. Check the labels and the weather (verify), unless the check is off.
 
 Error policy (decided 2026-12-07: the check never drops an image, a human makes the last call):
@@ -107,7 +107,11 @@ def generate_and_check(
         img,
         weather,
         use_diffusion=use_diffusion,
-        protected_boxes=[g.box for g in labels],
+        preservation=True,
+        # with their categories: E treats traffic signs and lights differently
+        protected_boxes=[
+            {"box": g.box, "category": g.category} if g.category else g.box for g in labels
+        ],
         models=models,
     )
 

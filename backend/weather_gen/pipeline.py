@@ -153,10 +153,12 @@ def generate(
 
     d_final, physics_run = _apply_physics(base, plan, distance, scales, preview=not use_diffusion)
     final_img = d_final
+    if progress.active():
+        progress.report("physics", image=d_final)
     if preservation:
         final_img, protection = relight_details(img, d_final, protected_boxes, plan=plan)
-    if progress.active():
-        progress.report("physics", image=final_img)
+        if progress.active():
+            progress.report("details", image=final_img, before=d_final)
     meta = build_meta(plan, pre, masks, run, depth, physics_run, device=resolved_device, used_diffusion=use_diffusion)
     if preservation:
         meta["implementation"] = "E"

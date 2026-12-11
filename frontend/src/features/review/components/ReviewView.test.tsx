@@ -73,7 +73,7 @@ describe('Review queue', () => {
     await renderReview([seed('aaa', 'review', '1'), seed('bbb', 'reject', '2', false), seed('ccc', 'pass', '3')])
     expect(within(now()).getByRole('heading')).toHaveTextContent('bbb · Rainy')
     // the check's call and what it found stand next to the name; the rows say it too
-    expect(within(now()).getByRole('region', { name: 'Label check' })).toHaveTextContent('Rejected1 of 2 kept · 1 medium car lost')
+    expect(within(now()).getByRole('region', { name: 'Label check' })).toHaveTextContent('Rejected1 of 2 matched · 1 medium car lost')
     expect(now()).toHaveTextContent('1 of 2')
     // the legend counts only the kinds that are there
     expect(card().querySelector('.legend')).toHaveTextContent('1 kept1 lost1 new')

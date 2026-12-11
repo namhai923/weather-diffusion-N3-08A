@@ -453,6 +453,7 @@ export function BatchView({
 
           <RunCard
             label="Batch run"
+            note="Every batch uses Modal credits"
             useDiffusion={useDiffusion}
             onUseDiffusion={setUseDiffusion}
             estimate={estimate}

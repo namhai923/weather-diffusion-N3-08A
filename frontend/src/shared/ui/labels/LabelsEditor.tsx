@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
-import { entryLines, isBddList } from '../../lib/labels'
+import { entryLines, isBddLabels } from '../../lib/labels'
 import { Mascot } from '../mascot/Mascot'
 
 const LINE = 22 // px, the line height in LabelsInput.css
@@ -53,7 +53,7 @@ export function LabelsEditor({
   const painted = useMemo(() => (plain ? null : lines.map(paint)), [lines, plain])
   const linked = !!link
   const entries = useMemo(
-    () => (linked && errorLine === null && !isBddList(text) ? entryLines(text) : []),
+    () => (linked && errorLine === null && !isBddLabels(text) ? entryLines(text) : []),
     [linked, errorLine, text],
   )
   const lit = link && link.index !== null ? entries[link.index] : undefined

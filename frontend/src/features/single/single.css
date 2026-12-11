@@ -106,6 +106,14 @@
   pointer-events: all;
 }
 
+.photo-frame .overlay rect.yours.kept {
+  stroke: #22c55e;
+}
+
+.photo-frame .overlay rect.yours.lost {
+  stroke: #ef4444;
+}
+
 .photo-frame .overlay rect.yours.lit {
   stroke: #fff;
   stroke-width: 3px;

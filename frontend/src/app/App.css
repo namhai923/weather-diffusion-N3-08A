@@ -645,10 +645,17 @@ details.smooth::details-content {
 .switch-row {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
+
+.credits-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
 
 /* the time estimate inside the run button */
 .primary .eta {

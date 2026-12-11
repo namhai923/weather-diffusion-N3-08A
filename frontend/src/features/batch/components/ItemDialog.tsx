@@ -239,7 +239,15 @@ export function ItemDialog({
       <div className="compare-grid">
         <figure>
           <ZoomFrame zoom={zoom} frame={before} old={fading(leaving?.before)}>
-            {shown.source && <img src={shown.source} alt="original" decoding="sync" />}
+            {shown.source && (
+              <CheckedImage
+                src={shown.source}
+                alt="original"
+                before
+                verification={boxes ? v : null}
+                onBox={(box, size) => zoom.focusBox(box, size)}
+              />
+            )}
           </ZoomFrame>
           <figcaption>Before</figcaption>
         </figure>

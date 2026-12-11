@@ -48,7 +48,7 @@ describe('parseBddLabels', () => {
 
   it('says what is wrong with a file that is not a label list', () => {
     expect(() => parseBddLabels('{')).toThrow('not JSON')
-    expect(() => parseBddLabels('{"frames": []}')).toThrow('BDD100K label file')
+    expect(() => parseBddLabels('{"frames": []}')).toThrow('BDD100K labels')
   })
 })
 
