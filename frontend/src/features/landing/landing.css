@@ -182,6 +182,11 @@
   inset: 0;
   clip-path: inset(0 0 0 var(--x, 50%));
 }
+/* the motorbikes come close: their lines keep their width in px however big they get */
+.lp-moto-in *,
+.lp-moto-out * {
+  vector-effect: non-scaling-stroke;
+}
 .lp-boxes {
   pointer-events: none;
 }

@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Job, JobStep, Weather } from '../../../shared/api/client'
 import { CheckedImage, DecisionBadge } from '../../../shared/ui/labels/LabelCheck'
+import { stepLabel } from '../../../shared/ui/steps/stepLabel'
 import { CloseupIn } from '../../../shared/ui/steps/CloseupIn'
 import { physicsLabel, precipOf } from '../../../shared/ui/steps/precip'
 import { RunningFrame } from '../../../shared/ui/steps/RunProgress'
@@ -77,7 +78,7 @@ function Steps({ live, weather, source, onShown }: { live: Job; weather: Weather
   const picture = newest && pictureOf(newest, live)
   const zoom = live.artifacts.details_zoom
   const precip = precipOf(weather)
-  const label = (s: JobStep) => (s.id === 'physics' ? physicsLabel(precip) : s.label)
+  const label = (s: JobStep) => (s.id === 'physics' ? physicsLabel(precip) : stepLabel(s))
   return (
     <div className="regen-steps">
       <RunningFrame job={job} source={source} className="regen-phone" />

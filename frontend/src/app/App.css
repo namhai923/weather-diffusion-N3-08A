@@ -641,11 +641,11 @@ details.smooth::details-content {
   outline-offset: 2px;
 }
 
-/* the switch with its ⓘ right after the name */
+/* the switch with its ⓘ right after the name: never on a line of its own (a long name wraps instead) */
 .switch-row {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
 }
