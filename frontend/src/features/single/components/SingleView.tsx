@@ -18,6 +18,7 @@ import {
 } from '../../../shared/lib/presets'
 import { RunningFrame } from '../../../shared/ui/steps/RunProgress'
 import { HowItWasMade } from '../../../shared/ui/steps/StepGrid'
+import type { HandedPhoto } from '../model/handedPhoto'
 import { outputName } from '../../../shared/lib/export'
 import { failureText, runGeneration, stepSummary, type FinishedRun } from '../../../shared/api/run'
 import { CheckedImage, LabelCheck } from '../../../shared/ui/labels/LabelCheck'
@@ -34,6 +35,7 @@ import '../single.css'
 // from the click and fills in step by step, so nothing above it moves during a run.
 // `header` is the shared top bar.
 // onSendToReview: the app hands the run to the review queue (features never import each other).
+// handedPhoto: a photo dropped on the landing page; it becomes the photo unless a run is going.
 // A run that ends while another tab is shown says so in a toast; onShow brings this view back.
 export function SingleView({
   header,
@@ -44,6 +46,7 @@ export function SingleView({
   onOpenReview,
   onSendToReview,
   onStatus,
+  handedPhoto = null,
 }: {
   header: ReactNode
   timing: RunTiming // shared with batch: every finished run improves the estimate
@@ -53,6 +56,7 @@ export function SingleView({
   onOpenReview?: () => void
   onSendToReview: (run: FinishedRun, requested?: boolean) => void
   onStatus?: (status: string | null) => void // shown next to the tab while a run goes
+  handedPhoto?: HandedPhoto | null
 }) {
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
@@ -140,6 +144,13 @@ export function SingleView({
     setJob(null)
     setPhotoSize(null)
     setPreview(f ? URL.createObjectURL(f) : null)
+  }
+
+  // a photo handed over from the landing page is taken once (a new id = a new hand-over)
+  const [takenPhoto, setTakenPhoto] = useState<number | null>(null)
+  if (handedPhoto && handedPhoto.id !== takenPhoto) {
+    setTakenPhoto(handedPhoto.id)
+    if (!busy && isImage(handedPhoto.file)) onFile(handedPhoto.file)
   }
 
   // a photo, a labels file, or both dropped on the photo card

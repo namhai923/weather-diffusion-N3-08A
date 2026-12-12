@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import App from './App'
+import { renderApp } from './renderApp'
 import { answerJobs, job, json, verification } from '../shared/api/fakeServer'
 
 // the app loads the batch and review chunks lazily; load them once up front so no test pays for it
@@ -9,7 +9,7 @@ beforeAll(() => Promise.all([import('../features/batch'), import('../features/re
 
 afterEach(() => {
   vi.restoreAllMocks()
-  window.location.hash = ''
+  window.history.replaceState(null, '', '/app')
 })
 
 const check = (decision: 'pass' | 'review', kept: number) =>
@@ -18,11 +18,11 @@ const check = (decision: 'pass' | 'review', kept: number) =>
 const photo = (name: string) => new File(['x'], name, { type: 'image/jpeg', lastModified: 1 })
 
 async function openBatch() {
-  render(<App />)
+  await renderApp()
   await userEvent.click(screen.getByRole('button', { name: 'Batch' }))
   // the batch view loads on its first visit; the first import of its chunk can be slow
   await screen.findByRole('region', { name: 'Batch run' }, { timeout: 5000 })
-  expect(window.location.hash).toBe('#/batch')
+  expect(window.location.pathname).toBe('/app/batch')
 }
 
 // whole-app journeys through a batch: slower than unit tests when the suite runs in parallel
@@ -101,7 +101,7 @@ describe('Batch mode', { timeout: 15000 }, () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Next image' }))
     expect(await within(dialog).findByText('1 of 2')).toBeInTheDocument()
     await waitFor(() => expect(within(dialog).getByRole('region', { name: 'Label check' })).toHaveTextContent('Pass'))
-    expect(window.location.hash).toBe('#/batch/0%3Arain_night')
+    expect(window.location.pathname).toBe('/app/batch/0%3Arain_night')
     await userEvent.keyboard('{ArrowLeft}')
     expect(within(dialog).getByText('2 of 2')).toBeInTheDocument()
     await waitFor(() => expect(within(dialog).getByRole('link', { name: 'Download image' })).toHaveAttribute('download', expect.stringMatching(/^b_/)))
@@ -116,28 +116,28 @@ describe('Batch mode', { timeout: 15000 }, () => {
     // the item's steps, like a single image's
     expect(within(dialog).getByText('How it was made')).toBeInTheDocument()
     expect(await within(dialog).findByRole('region', { name: 'Depth map, done' })).toBeInTheDocument()
-    expect(window.location.hash).toBe('#/batch/1%3Arain_night') // the open item is in the URL
+    expect(window.location.pathname).toBe('/app/batch/1%3Arain_night') // the open item is in the URL
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(window.location.hash).toBe('#/batch')
+    expect(window.location.pathname).toBe('/app/batch')
 
     // finished images went to the review queue; only the one the check did not pass waits there
     expect(screen.getByRole('link', { name: /Review queue/ })).toHaveTextContent('1')
     await userEvent.click(screen.getByRole('button', { name: 'Review 1 image' }))
-    expect(window.location.hash).toBe('#/review')
+    expect(window.location.pathname).toBe('/app/review')
     // the review view loads on its first visit; the batch view stays until it is ready
     expect(await screen.findByRole('region', { name: 'Current image' }, { timeout: 5000 })).toHaveTextContent('b · Rainy · Night')
 
     // the item shown is in the URL, and coming back to the queue shows it again
     await userEvent.click(screen.getByRole('button', { name: /passed the check$/ }))
     await userEvent.click(screen.getByRole('button', { name: /^a(all|\d)/ }))
-    expect(window.location.hash).toMatch(/^#\/review\/.+/)
-    const itemUrl = window.location.hash
+    expect(window.location.pathname).toMatch(/^\/app\/review\/.+/)
+    const itemUrl = window.location.pathname
     expect(screen.getByRole('region', { name: 'Current image' })).toHaveTextContent('a · Rainy · Night')
     await userEvent.click(screen.getByRole('link', { name: 'Batch' }))
     await userEvent.click(screen.getByRole('link', { name: /Review queue/ }))
     expect(screen.getByRole('region', { name: 'Current image' })).toHaveTextContent('a · Rainy · Night')
-    expect(itemUrl).not.toBe('#/review')
+    expect(itemUrl).not.toBe('/app/review')
   })
 
   it('takes labels JSON pasted instead of a file', async () => {
@@ -239,7 +239,7 @@ describe('Batch mode', { timeout: 15000 }, () => {
     await waitFor(() => expect(toasts).toHaveTextContent('Batch done: 2 images'), { timeout: 5000 })
     expect(toasts).toHaveTextContent('2 pass · 0 to review · 0 reject')
     await userEvent.click(within(toasts).getByRole('button', { name: 'Show' }))
-    expect(window.location.hash).toBe('#/batch')
+    expect(window.location.pathname).toBe('/app/batch')
   })
 
   it('keeps going after a failed image', async () => {

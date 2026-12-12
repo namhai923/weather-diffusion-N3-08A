@@ -1,0 +1,15 @@
+{
+  "language": {
+    "label": "Ngôn ngữ",
+    "en": "Tiếng Anh",
+    "vi": "Tiếng Việt"
+  },
+  "site": {
+    "home": "Trang chủ WeatherGen",
+    "report": "Báo cáo",
+    "openApp": "Mở ứng dụng",
+    "tagline": "Đổi thời tiết cho ảnh đã gán nhãn.",
+    "project": "Dự án",
+    "technicalReport": "Báo cáo kỹ thuật"
+  }
+}

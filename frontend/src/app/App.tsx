@@ -1,154 +1,143 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { HashRouter, matchRoutes, Navigate, useLocation, useNavigate } from 'react-router'
-import { createReviewQueue, toReviewItem } from '../features/review'
-import { SingleView } from '../features/single'
-import type { FinishedRun } from '../shared/api/run'
-import { createRunTiming } from '../shared/lib/runTiming'
-import { createToasts } from '../shared/ui/toast/toasts'
-import { Toaster } from '../shared/ui/toast/Toaster'
+import { BrowserRouter, Navigate, useLocation, useNavigate } from 'react-router'
+import type { HandedPhoto } from '../features/single'
+import { prefersMotion } from '../shared/ui/motion/prefersMotion'
 import { installRipple } from '../shared/ui/motion/ripple'
-import { Sidebar, Topbar } from './Layout'
-import { usePageSlide } from './pageSlide'
-import { batchItemPath, PATHS, reviewItemPath, ROUTES, viewOf, type View } from './routes'
+import { SiteFooter } from '../shared/ui/siteFooter/SiteFooter'
+import { SiteHeader } from '../shared/ui/siteHeader/SiteHeader'
+import { APP, isAppPath, LANDING, legacyHashPath, PATHS, REPORT } from './routes'
 
-// Route-level code splitting: batch and review are loaded on their first visit, or earlier when
-// the browser is idle. Single is the landing view, so it is in the main bundle.
-const loadBatch = () => import('../features/batch')
-const loadReview = () => import('../features/review/page')
-const BatchView = lazy(() => loadBatch().then((m) => ({ default: m.BatchView })))
-const ReviewView = lazy(() => loadReview().then((m) => ({ default: m.ReviewView })))
+// Route-level code splitting: the landing page, the report and the app are separate chunks, so a
+// visitor to one page does not download the others first.
+const loadShell = () => import('./Shell')
+const Shell = lazy(loadShell)
 
-// Fetch the batch and review code once the first view is up, so the first visit to them
-// does not wait for the network.
-function usePreloadViews() {
-  useEffect(() => {
-    const preload = () => void Promise.all([loadBatch(), loadReview()]).catch(() => {}) // retried on visit
-    if (typeof requestIdleCallback === 'function') {
-      const id = requestIdleCallback(preload, { timeout: 3000 })
-      return () => cancelIdleCallback(id)
-    }
-    const id = setTimeout(preload, 1000)
-    return () => clearTimeout(id)
-  }, [])
+// The two site pages outside the app. Loaded once, then rendered directly (no Suspense), so a
+// switch between them can wait for the new page's code and swap in one step.
+type LandingPage = (typeof import('../features/landing/page'))['LandingPage']
+type ReportPage = (typeof import('../features/report/page'))['ReportPage']
+type SitePage = 'landing' | 'report'
+const loaded: { landing?: LandingPage; report?: ReportPage } = {}
+const loading: Partial<Record<SitePage, Promise<unknown>>> = {}
+function loadPage(page: SitePage): Promise<unknown> {
+  loading[page] ??=
+    page === 'landing'
+      ? import('../features/landing/page').then((m) => (loaded.landing = m.LandingPage))
+      : import('../features/report/page').then((m) => (loaded.report = m.ReportPage))
+  return loading[page]
 }
+const pageOf = (path: string): SitePage | null => (path === LANDING ? 'landing' : path === REPORT ? 'report' : null)
 
 export default function App() {
   useEffect(() => installRipple(), []) // pressed buttons ripple from the pointer
   return (
-    <HashRouter>
-      <Shell />
-    </HashRouter>
+    <BrowserRouter>
+      <Root />
+    </BrowserRouter>
   )
 }
 
-// The route picks the view; a view is mounted on its first visit and then stays mounted, so a
-// batch keeps running (and the single image keeps its photo, settings and result) while another
-// view is shown. Item routes open a batch item (#/batch/:key) or a review item (#/review/:id).
-// Features never import each other: the shell hands single and batch results to the review queue.
-function Shell() {
+// / is the landing page, /report the technical report, /app/* the app. The two site pages share
+// one top bar and one foot, rendered here so it stays put when they switch. Once opened, the app stays mounted
+// (hidden) while a site page is shown, so a running batch, the single image and the review queue
+// survive a trip away and back. Any other path goes to the landing page.
+function Root() {
   const location = useLocation()
-  const leaf = matchRoutes(ROUTES, location)?.at(-1)
-  const view: View = viewOf(leaf?.route.id) ?? 'single'
-  const params = leaf?.params ?? {}
   const navigate = useNavigate()
+  const inApp = isAppPath(location.pathname)
+  const sitePage = pageOf(location.pathname)
 
-  const [visited, setVisited] = useState<ReadonlySet<View>>(() => new Set([view]))
-  if (!visited.has(view)) setVisited(new Set(visited).add(view))
+  const [appOpened, setAppOpened] = useState(inApp)
+  if (inApp && !appOpened) setAppOpened(true)
 
-  // the review item last shown, so going back to #/review shows it again
-  const [lastReviewId, setLastReviewId] = useState<string | null>(null)
-  if (view === 'review' && params.id && params.id !== lastReviewId) setLastReviewId(params.id)
-  const reviewId = view === 'review' ? (params.id ?? lastReviewId) : lastReviewId
+  // the site page shown: its code is loaded on the first visit, the other one when idle
+  const [, setReady] = useState(0)
+  useEffect(() => {
+    if (!sitePage) return
+    if (!loaded[sitePage]) void loadPage(sitePage).then(() => setReady((n) => n + 1))
+    const other = sitePage === 'landing' ? 'report' : 'landing'
+    const load = () => void loadPage(other).catch(() => {})
+    if (typeof requestIdleCallback === 'function') {
+      const id = requestIdleCallback(load, { timeout: 4000 })
+      return () => cancelIdleCallback(id)
+    }
+    const id = setTimeout(load, 2000)
+    return () => clearTimeout(id)
+  }, [sitePage])
 
-  usePreloadViews()
-  const [timing] = useState(createRunTiming) // one estimate for single, batch and review
-  const [reviewQueue] = useState(() => createReviewQueue()) // saved in this browser
-  const [toasts] = useState(createToasts) // one corner of notes for every view
-  const sendToReview = useCallback(
-    (run: FinishedRun, requested?: boolean) => void reviewQueue.add(toReviewItem(run, requested)),
-    [reviewQueue],
-  )
-  const openBatchItem = useCallback(
-    (key: string | null) => navigate(key === null ? PATHS.batch : batchItemPath(key), { replace: true }),
+  // A switch between the two site pages: the old page stays until the new one has rendered, then
+  // they crossfade (View Transitions; app/motion.css) while the top bar holds still.
+  const path = useRef(location.pathname)
+  const committed = useRef<(() => void) | null>(null)
+  useLayoutEffect(() => {
+    path.current = location.pathname
+    committed.current?.()
+    committed.current = null
+  }, [location.pathname])
+
+  // a photo dropped on the landing page, handed to Generate (in memory, nothing is uploaded)
+  const [handedPhoto, setHandedPhoto] = useState<HandedPhoto | null>(null)
+  const go = useCallback(
+    async (to: string, file?: File) => {
+      if (file) setHandedPhoto((p) => ({ file, id: (p?.id ?? 0) + 1 }))
+      const target = pageOf(to)
+      if (target) await loadPage(target).catch(() => {})
+      const swap = target && pageOf(path.current) && to !== path.current && prefersMotion() && typeof document.startViewTransition === 'function'
+      if (!swap) {
+        navigate(to)
+        window.scrollTo(0, 0)
+        return
+      }
+      document.startViewTransition(
+        () =>
+          new Promise<void>((resolve) => {
+            const done = () => {
+              window.scrollTo(0, 0)
+              resolve()
+            }
+            committed.current = done
+            setTimeout(done, 1000) // never hold the old picture longer than this
+            navigate(to)
+          }),
+      )
+    },
     [navigate],
   )
-  // bring a view to the front (toast actions: "Show", "Open review")
-  const showSingle = useCallback(() => navigate(PATHS.single, { replace: true }), [navigate])
-  const showBatch = useCallback(() => navigate(PATHS.batch, { replace: true }), [navigate])
-  const openReview = useCallback(() => navigate(PATHS.review, { replace: true }), [navigate])
-  const selectReviewItem = useCallback((id: string) => navigate(reviewItemPath(id), { replace: true }), [navigate])
 
-  // what single and batch are doing, shown next to their tab in the sidebar (null: idle)
-  const [status, setStatus] = useState<Partial<Record<View, string | null>>>({})
-  const singleStatus = useCallback((s: string | null) => setStatus((p) => (p.single === s ? p : { ...p, single: s })), [])
-  const batchStatus = useCallback((s: string | null) => setStatus((p) => (p.batch === s ? p : { ...p, batch: s })), [])
+  const toTop = useCallback(() => window.scrollTo({ top: 0, behavior: prefersMotion() ? 'smooth' : 'auto' }), [])
 
-  // a new tab always starts at the top (the views stay mounted, so they would keep their scroll)
-  const shellRef = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    if (document.scrollingElement) document.scrollingElement.scrollTop = 0
-    shellRef.current
-      ?.querySelectorAll<HTMLElement>('.view:not([hidden]) > .main, .view:not([hidden]) > .settings')
-      .forEach((el) => (el.scrollTop = 0))
-  }, [view])
-  usePageSlide(shellRef, view) // P2: the new page slides in from the menu's direction
+  // links from before the landing page: #/batch, #/review/:id, #batch ...
+  const legacy = sitePage === 'landing' ? legacyHashPath(location.hash) : null
+  if (legacy) return <Navigate to={legacy} replace />
 
+  const Landing = loaded.landing
+  const Report = loaded.report
   return (
-    <div className="ground">
-      <div className="shell" ref={shellRef}>
-        <Sidebar reviewQueue={reviewQueue} status={status} />
-        <div className="view" data-view="single" hidden={view !== 'single'}>
-          <SingleView
-            header={<Topbar title="Generate" view={view} />}
-            timing={timing}
-            toasts={toasts}
-            active={view === 'single'}
-            onShow={showSingle}
-            onOpenReview={openReview}
-            onSendToReview={sendToReview}
-            onStatus={singleStatus}
-          />
+    <>
+      {sitePage && (
+        <SiteHeader
+          home={LANDING}
+          onBrand={sitePage === 'landing' ? toTop : () => void go(LANDING)}
+          report={{ href: REPORT, onGo: sitePage === 'report' ? toTop : () => void go(REPORT) }}
+          app={{ href: APP, onGo: () => void go(APP) }}
+          current={sitePage === 'report' ? 'report' : undefined}
+        />
+      )}
+      {sitePage === 'landing' && Landing && (
+        <Landing paths={{ app: APP, batch: PATHS.batch, review: PATHS.review }} onGo={(to, file) => void go(to, file)} preloadApp={loadShell} />
+      )}
+      {sitePage === 'report' && Report && <Report />}
+      {sitePage && (sitePage === 'landing' ? Landing : Report) && (
+        <SiteFooter report={{ href: REPORT, onGo: sitePage === 'report' ? toTop : () => void go(REPORT) }} />
+      )}
+      {appOpened && (
+        <div hidden={!inApp}>
+          <Suspense fallback={null}>
+            <Shell shown={inApp} handedPhoto={handedPhoto} />
+          </Suspense>
         </div>
-        {/* The Suspense boundaries are always there, so a first visit (a router transition)
-            keeps showing the current view until the new one has loaded, instead of a blank
-            fallback; the switch then happens in one frame. */}
-        <Suspense fallback={null}>
-          {visited.has('batch') && (
-            <div className="view" data-view="batch" hidden={view !== 'batch'}>
-              <BatchView
-                header={<Topbar title="Generate · batch" view={view} />}
-                timing={timing}
-                toasts={toasts}
-                active={view === 'batch'}
-                onShow={showBatch}
-                onSendToReview={sendToReview}
-                onOpenReview={openReview}
-                openKey={view === 'batch' ? (params.key ?? null) : null}
-                onOpenItem={openBatchItem}
-                onStatus={batchStatus}
-              />
-            </div>
-          )}
-        </Suspense>
-        <Suspense fallback={null}>
-          {visited.has('review') && (
-            <div className="view" data-view="review" hidden={view !== 'review'}>
-              <ReviewView
-                reviewQueue={reviewQueue}
-                timing={timing}
-                toasts={toasts}
-                active={view === 'review'}
-                currentId={reviewId}
-                onSelect={selectReviewItem}
-                onOpenBatch={showBatch}
-                onOpenSingle={showSingle}
-              />
-            </div>
-          )}
-        </Suspense>
-        {!leaf && <Navigate to={PATHS.single} replace />}
-      </div>
-      <Toaster toasts={toasts} />
-    </div>
+      )}
+      {!inApp && !sitePage && <Navigate to={LANDING} replace />}
+    </>
   )
 }

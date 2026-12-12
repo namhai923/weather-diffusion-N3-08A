@@ -165,8 +165,8 @@ export function Logo() {
     // viewBox fitted so the box centre is the cloud body's centre (x 21, y 21.5; the sun pokes
     // out above, hence overflow visible): the logo is centred in the folded sidebar and the
     // cloud, not the sun, lines up with the word beside it
-    <svg width={42} height={37} viewBox="0 3 42 37" overflow="visible" aria-hidden="true">
-      {/* the sun peeks up when the logo is pointed at (motion.css) */}
+    <svg className="logo" width={42} height={37} viewBox="0 3 42 37" overflow="visible" aria-hidden="true">
+      {/* in a link, the sun peeks up and the cloud tilts when pointed at (motion.css) */}
       <circle className="logo-sun" cx={30} cy={11} r={8} fill="#FFC53D" stroke={INK} strokeWidth={2} />
       <path
         d="M6 32h26a8 8 0 0 0 0-16 11 11 0 0 0-21 3 7 7 0 0 0-5 13z"

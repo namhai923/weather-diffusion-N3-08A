@@ -1,0 +1,15 @@
+{
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "vi": "Vietnamese"
+  },
+  "site": {
+    "home": "WeatherGen home",
+    "report": "Report",
+    "openApp": "Open the app",
+    "tagline": "Weather for your labeled photos.",
+    "project": "Project",
+    "technicalReport": "Technical report"
+  }
+}

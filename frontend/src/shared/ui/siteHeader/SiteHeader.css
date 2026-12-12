@@ -1,0 +1,146 @@
+/* The site's top bar (landing page, report). Cells are separated by ink lines; Open the app is
+   the orange one. */
+.site-head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  height: 64px;
+  background: #f4f4f2;
+  border-bottom: 1.5px solid var(--ink);
+  color: var(--ink);
+  font-family: Roboto, system-ui, sans-serif;
+  line-height: 1.3;
+}
+.site-head a {
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.site-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 28px;
+  font-weight: 900;
+  font-size: 21px;
+}
+.site-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  padding: 0 22px;
+  border-left: 1.5px solid var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+.site-lang {
+  margin: 0 14px 0 auto;
+}
+.site-report[aria-current='page'] {
+  background: var(--cream);
+  box-shadow: inset 0 -4px 0 var(--orange);
+}
+.site-head .site-open {
+  padding: 0 26px;
+  background: var(--orange);
+  color: #fff;
+  font-weight: 700;
+}
+.site-arrow {
+  display: inline-block;
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .site-head {
+    height: 56px;
+  }
+  .site-brand {
+    padding: 0 16px;
+    font-size: 18px;
+  }
+  .site-gh {
+    display: none;
+  }
+  .site-lang {
+    margin-right: 8px;
+  }
+  .site-cell {
+    padding: 0 14px;
+  }
+  .site-head .site-open {
+    padding: 0 16px;
+  }
+}
+@media (max-width: 399px) {
+  .site-brand {
+    padding: 0 10px;
+    gap: 6px;
+    font-size: 17px;
+  }
+  .site-open .site-arrow {
+    display: none;
+  }
+  .site-cell,
+  .site-head .site-open {
+    gap: 4px;
+    padding: 0 10px;
+    font-size: 14px;
+  }
+}
+
+/* motion: GitHub and Report fill white, GitHub's arrow hops out; Open the app gets a light
+   sweep and its arrow slides on; all press in */
+@media (prefers-reduced-motion: no-preference) {
+  .site-cell {
+    transition: background-color 0.2s ease;
+  }
+  .site-arrow {
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .site-gh:hover,
+  .site-report:not([aria-current='page']):hover {
+    background: #fff;
+  }
+  .site-gh:hover .site-arrow {
+    transform: translate(3px, -3px);
+  }
+  .site-open::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 -60%;
+    width: 50%;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+    transform: skewX(-18deg);
+    pointer-events: none;
+  }
+  .site-head .site-open:hover {
+    background: #c66a0b;
+  }
+  .site-open:hover::before {
+    animation: site-sweep 0.7s ease-out;
+  }
+  .site-open:hover .site-arrow {
+    transform: translateX(5px);
+  }
+  .site-head .site-open:active {
+    background: #b45f0a;
+  }
+  .site-gh:active,
+  .site-report:active {
+    background: #ececea;
+  }
+  .site-cell:active .site-arrow {
+    transform: translateX(2px) scale(0.9);
+  }
+}
+@keyframes site-sweep {
+  to {
+    left: 120%;
+  }
+}
