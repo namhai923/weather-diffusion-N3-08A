@@ -1,6 +1,9 @@
-/* EN / VI switch: a small pill with two halves, the chosen one dark. */
+/* EN / VI switch: a small pill with two halves; a dark thumb sits under the chosen one. */
 .lang-switch {
-  display: inline-flex;
+  position: relative;
+  isolation: isolate; /* the thumb sits under the labels, over the pill's white */
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
   align-self: center;
   border: 1.5px solid var(--ink);
   border-radius: 999px;
@@ -8,16 +11,30 @@
   background: #fff;
   flex: none;
 }
+.lang-thumb {
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: 50%;
+  border-radius: 999px;
+  background: var(--ink);
+  /* `translate` slides it, `scale` squashes it: two properties, so neither stretches the other */
+  translate: calc(var(--at, 0) * 100%) 0;
+}
 .lang-switch button {
   all: unset;
   cursor: pointer;
   padding: 4px 9px;
-  font: 700 12px/1.2 Roboto, system-ui, sans-serif;
+  border-radius: 999px;
+  text-align: center;
+  font:
+    700 12px/1.2 Roboto,
+    system-ui,
+    sans-serif;
   letter-spacing: 0.04em;
   color: var(--ink);
 }
 .lang-switch button[aria-pressed='true'] {
-  background: var(--ink);
   color: #fff;
 }
 .lang-switch button:focus-visible {
@@ -25,10 +42,55 @@
   outline-offset: -3px;
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* the thumb springs over, overshoots a touch and settles, stretching while it flies */
+  .lang-thumb {
+    transition: translate 0.36s linear(0, 0.22 8%, 0.62 18%, 0.92 28%, 1.1 40%, 1.12 46%, 1.06 58%, 0.98 70%, 0.99 80%, 1);
+  }
+  .lang-thumb.squash-0 {
+    animation: lang-squash-0 0.36s ease-in-out;
+  }
+  .lang-thumb.squash-1 {
+    animation: lang-squash-1 0.36s ease-in-out;
+  }
+  /* the label colour follows the thumb, a beat behind it */
   .lang-switch button {
-    transition: background-color 0.15s, color 0.15s;
+    transition: color 0.2s 0.06s;
   }
   .lang-switch button[aria-pressed='false']:hover {
     background: var(--cream);
+  }
+  /* after a switch the page's words fade and rise back in (LanguageSwitch adds the class) */
+  .lang-swap :is(main, .site-foot, .topbar, .site-head .site-cell) {
+    animation: lang-swap 0.32s ease-out;
+  }
+}
+
+/* two names, so each move replays the squash */
+@keyframes lang-squash-0 {
+  20% {
+    scale: 1.25 0.84;
+  }
+  45% {
+    scale: 0.94 1.06;
+  }
+  70% {
+    scale: 1.02 0.98;
+  }
+}
+@keyframes lang-squash-1 {
+  20% {
+    scale: 1.25 0.84;
+  }
+  45% {
+    scale: 0.94 1.06;
+  }
+  70% {
+    scale: 1.02 0.98;
+  }
+}
+@keyframes lang-swap {
+  from {
+    opacity: 0.35;
+    translate: 0 3px;
   }
 }
