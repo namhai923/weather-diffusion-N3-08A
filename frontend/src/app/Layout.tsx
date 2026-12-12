@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { Logo, NavIcon } from '../shared/ui/icons/icons'
 import { useMedia } from '../shared/ui/media/useMedia'
@@ -27,6 +28,7 @@ export function Sidebar({
   reviewQueue: ReviewQueue
   status?: Partial<Record<View, string | null>>
 }) {
+  const { t } = useTranslation()
   const { items } = useReviewQueue(reviewQueue)
   const [chosen, setFolded] = useState(readFolded)
   // a tablet or a small window has no room for the names: icons only, whatever was chosen
@@ -62,32 +64,32 @@ export function Sidebar({
         )}
       </span>
       {count ? (
-        <span className="nav-count" aria-label={`${count} to review`}>
+        <span className="nav-count" aria-label={t('app.nav.toReview', { count })}>
           <Bump value={count} />
         </span>
       ) : null}
     </NavLink>
   )
   return (
-    <nav className={`sidebar${folded ? ' folded' : ''}`} aria-label="Main">
+    <nav className={`sidebar${folded ? ' folded' : ''}`} aria-label={t('app.nav.main')}>
       <Link className="brand" to={PATHS.single} replace aria-label="WeatherGen">
         <Logo />
         <span>WeatherGen</span>
       </Link>
       <div className="nav-group">
-        <p className="nav-heading">Studio</p>
-        {item('single', 'Generate', 'generate')}
-        {item('batch', 'Batch', 'batch')}
+        <p className="nav-heading">{t('app.nav.studio')}</p>
+        {item('single', t('app.nav.generate'), 'generate')}
+        {item('batch', t('app.nav.batch'), 'batch')}
       </div>
       <div className="nav-group">
-        <p className="nav-heading">Review</p>
-        {item('review', 'Review queue', 'review', todo)}
+        <p className="nav-heading">{t('app.nav.review')}</p>
+        {item('review', t('app.nav.reviewQueue'), 'review', todo)}
       </div>
       {!narrow && <button
         type="button"
         className="nav-item sidebar-toggle"
-        aria-label={folded ? 'Show the menu' : 'Fold the menu'}
-        title={folded ? 'Show the menu' : undefined}
+        aria-label={folded ? t('app.nav.showMenu') : t('app.nav.foldMenu')}
+        title={folded ? t('app.nav.showMenu') : undefined}
         aria-expanded={!folded}
         onClick={toggle}
       >
@@ -95,7 +97,7 @@ export function Sidebar({
           <rect x="3" y="4" width="18" height="16" rx="3" />
           <path d="M9 4v16M16 10l-2 2 2 2" />
         </svg>
-        <span className="nav-label">Fold menu</span>
+        <span className="nav-label">{t('app.nav.foldMenuShort')}</span>
       </button>}
     </nav>
   )
@@ -135,19 +137,20 @@ function useSlidingThumb(view: View) {
 
 // Title and the Single / Batch switch at the top of the main column.
 export function Topbar({ title, view }: { title: string; view: View }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const onView = (v: View) => navigate(PATHS[v], { replace: true })
   const { group, thumb } = useSlidingThumb(view)
   return (
     <header className="topbar">
       <h1>{title}</h1>
-      <div ref={group} className="mode-switch sliding" role="group" aria-label="Mode">
+      <div ref={group} className="mode-switch sliding" role="group" aria-label={t('app.topbar.mode')}>
         <span ref={thumb} className="mode-thumb" aria-hidden="true" />
         <button type="button" data-view="single" aria-pressed={view === 'single'} onClick={() => onView('single')}>
-          Single
+          {t('app.topbar.single')}
         </button>
         <button type="button" data-view="batch" aria-pressed={view === 'batch'} onClick={() => onView('batch')}>
-          Batch
+          {t('app.topbar.batch')}
         </button>
       </div>
     </header>

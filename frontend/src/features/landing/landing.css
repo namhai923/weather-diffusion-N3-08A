@@ -1,0 +1,1063 @@
+/* The landing page at /. Every class starts with lp- so nothing leaks into the app (App.css has
+   its own .chip, .card, .primary ...). Colours and outlines are the app's tokens (index.css).
+   Three widths: computer (1100 px and up: collages spill past the cards), tablet and phone
+   (below 1100: cards stack, collages sit in a box above the text), phone (760 and below). */
+.lp {
+  --bg: #f4f4f2;
+  --line: 1.5px solid var(--ink);
+  background: var(--bg);
+  color: var(--ink);
+  overflow-x: clip;
+  min-height: 100svh;
+}
+.lp a {
+  color: inherit;
+}
+.lp a.primary {
+  color: #fff;
+}
+.lp main {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+
+/* the call-to-action links are the app's .primary button (look and motion: App.css, motion.css) */
+.lp-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 13px 26px;
+  font-size: 16px;
+  text-decoration: none;
+}
+
+/* hero */
+.lp-hero {
+  position: relative;
+  padding: 96px 40px 70px;
+  text-align: center;
+}
+.lp-hero h1 {
+  position: relative;
+  margin: 0 0 22px;
+  font-size: 84px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.lp-hero h1 em {
+  display: inline-block;
+  padding: 0 10px;
+  border: var(--line);
+  border-radius: 14px;
+  background: var(--yellow);
+  font-style: normal;
+  transform: rotate(-1.5deg);
+}
+.lp-hero > p {
+  position: relative;
+  max-width: 560px;
+  margin: 0 auto 30px;
+  color: var(--muted);
+  font-size: 19px;
+  line-height: 1.5;
+}
+.lp-hero-row {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+}
+.lp-drop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 340px;
+  padding: 11px 12px 11px 22px;
+  border: 1.5px dashed var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 16px;
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s,
+    background 0.15s;
+}
+.lp-drop span {
+  flex: 1;
+  text-align: left;
+}
+.lp-drop i {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: var(--line);
+  border-radius: 50%;
+  background: var(--cream);
+  color: var(--ink);
+  font-style: normal;
+}
+.lp-drop:hover,
+.lp-drop.over {
+  transform: translate(-2px, -2px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.lp-drop.over {
+  background: var(--cream-soft);
+  border-style: solid;
+}
+.lp-drop:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.lp-hero small {
+  position: relative;
+  display: block;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.lp-coins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lp-coin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: 6px 7px 0 var(--ink);
+}
+.lp-coin svg {
+  width: 66%;
+  height: 66%;
+}
+/* pointer drift (Hero.tsx sets --px / --py from -1 to 1): on transform, so it adds to the
+   coin's own turn (rotate) and bob (translate) */
+.lp-coin {
+  transform: translate(calc(var(--px, 0) * var(--depth) * 18px), calc(var(--py, 0) * var(--depth) * 14px))
+    rotate(calc(var(--px, 0) * var(--depth) * 6deg));
+}
+
+/* the drawn street, clear on the left, the chosen weather on the right */
+.lp-hero-card {
+  position: relative;
+  margin: -10px 40px 0;
+  padding: 14px;
+  border: var(--line);
+  border-radius: 26px;
+  background: #fff;
+  box-shadow: 8px 8px 0 var(--ink);
+}
+.lp-wipe {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #9ccbf0;
+  cursor: ew-resize;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.lp-wipe:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.lp-street,
+.lp-boxes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lp-after {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 0 0 var(--x, 50%));
+}
+/* the motorbikes come close: their lines keep their width in px however big they get */
+.lp-moto-in *,
+.lp-moto-out * {
+  vector-effect: non-scaling-stroke;
+}
+.lp-boxes {
+  pointer-events: none;
+}
+.lp-boxes rect {
+  fill: none;
+  stroke: #22c55e;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.lp-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--x, 50%);
+  border-left: 2.5px solid #fff;
+  filter: drop-shadow(0 0 3px #0008);
+}
+.lp-handle::after {
+  content: '⟷';
+  position: absolute;
+  top: 50%;
+  left: -21px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  border: var(--line);
+  border-radius: 50%;
+  background: #fff;
+  font-size: 17px;
+}
+.lp-tag {
+  position: absolute;
+  padding: 3px 10px;
+  border: var(--line);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.lp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 12px;
+}
+.lp-hero-chip {
+  padding: 6px 14px 6px 8px;
+  font-size: 15px;
+}
+/* the marquee's chips: the same pill, not pressable */
+.lp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px 6px 8px;
+  border: var(--line);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* feature cards */
+.lp-sec {
+  padding: 90px 40px 40px;
+  scroll-margin-top: 64px;
+}
+.lp-sec-head {
+  margin-bottom: 56px;
+  text-align: center;
+}
+.lp-sec-head h2,
+.lp-marquee h2,
+.lp-loop h2,
+.lp-intro h2 {
+  margin: 0 0 10px;
+  font-size: 52px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.lp-sec-head p,
+.lp-marquee > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 17px;
+}
+.lp-bento {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 20px;
+}
+.lp-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 440px;
+  padding: 30px;
+  border: var(--line);
+  border-radius: 24px;
+  background: #fff;
+}
+.lp-tile.wide {
+  grid-column: span 4;
+}
+.lp-tile.narrow {
+  grid-column: span 2;
+}
+.lp-tile h3 {
+  position: relative;
+  z-index: 3;
+  max-width: 250px;
+  margin: 0;
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+.lp-copy,
+.lp-checks {
+  position: relative;
+  z-index: 3;
+  margin-top: auto;
+  font-size: 16px;
+  line-height: 1.55;
+}
+.lp-copy {
+  max-width: 260px;
+}
+.lp-copy.narrow {
+  max-width: 150px;
+}
+.lp-checks {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-checks li {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 12px;
+}
+.lp-checks li::before {
+  content: '✓';
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border: var(--line);
+  border-radius: 50%;
+  background: var(--peach);
+  font-size: 13px;
+  font-weight: 700;
+}
+.lp-collage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lp-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 23px;
+}
+/* a piece of the app: its real card, outlined, with a hard shadow */
+.lp-ui,
+.lp-stk {
+  position: absolute;
+  left: var(--l);
+  top: var(--t);
+  width: var(--w);
+  transform: rotate(var(--r));
+}
+.lp-ui {
+  overflow: hidden;
+  border: var(--line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 6px 6px 0 var(--ink);
+  transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.lp-ui img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lp-stk {
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  border: var(--line);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-weight: 700;
+  transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.lp-stk.coin {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--yellow);
+}
+.lp-stk.coin svg {
+  width: 70%;
+  height: 70%;
+}
+.lp-stk.key {
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  background: #fff;
+  font-size: 26px;
+}
+.lp-stk.key.orange {
+  background: var(--orange);
+  color: #fff;
+}
+.lp-stk.key.cream {
+  background: var(--cream);
+}
+.lp-stk.key.peach {
+  background: var(--peach);
+}
+.lp-stk.pass {
+  padding: 7px 16px;
+  border-color: var(--pass);
+  border-radius: 999px;
+  background: #dcfce7;
+  box-shadow: 4px 4px 0 var(--pass);
+  color: var(--pass);
+  font-size: 16px;
+  white-space: nowrap;
+}
+.lp-stk.pill {
+  display: flex;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 17px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.lp-stk.pill span {
+  margin-left: 4px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.lp-stk.legend {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.lp-stk.legend i {
+  display: inline-block;
+  width: 16px;
+  margin-left: 6px;
+  border-top: 3px solid;
+}
+.lp-stk.legend .you {
+  color: #0ea5e9;
+}
+.lp-stk.legend .kept {
+  color: #16a34a;
+}
+.lp-stk.legend .lost {
+  color: #dc2626;
+  border-top-style: dashed;
+}
+
+/* weather chips sliding past */
+.lp-marquee {
+  padding: 60px 0 50px;
+  overflow: hidden;
+  text-align: center;
+}
+.lp-marquee > p {
+  margin-bottom: 30px;
+}
+.lp-mrow {
+  display: flex;
+  width: max-content;
+  margin-bottom: 12px;
+}
+.lp-mlist {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0 12px 0 0;
+  list-style: none;
+}
+.lp-mrow .lp-chip {
+  padding: 8px 18px 8px 10px;
+  font-size: 16px;
+}
+
+/* the story */
+.lp-story {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  align-items: start;
+  padding: 40px 40px 20px;
+}
+.lp-pair {
+  display: contents;
+}
+.lp-col {
+  display: grid;
+  gap: 20px;
+}
+.lp-say {
+  margin: 0;
+  padding: 30px 32px;
+  border: var(--line);
+  border-radius: 24px;
+  background: #fff;
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+}
+.lp-panel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 26px;
+  border: var(--line);
+  border-radius: 24px;
+  background: #fff;
+}
+.lp-disc {
+  width: 100%;
+  max-width: 400px;
+  height: auto;
+}
+.lp-bubble {
+  position: absolute;
+  z-index: 2;
+  padding: 10px 18px;
+  border: var(--line);
+  border-radius: 12px;
+  background: #fff;
+  font-size: 17px;
+}
+.lp-bubble.tl {
+  left: 22px;
+  top: 22px;
+}
+.lp-bubble.bl {
+  left: 22px;
+  bottom: 26px;
+}
+.lp-bubble.tr {
+  right: 22px;
+  top: 22px;
+}
+.lp-shout {
+  position: absolute;
+  z-index: 2;
+  padding: 10px 14px;
+  border: var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  transform: rotate(4deg);
+}
+.lp-shout svg {
+  position: absolute;
+  left: 40%;
+  top: 100%;
+  width: 20px;
+  height: 70px;
+}
+.lp-shout.pass {
+  border-color: var(--pass);
+  box-shadow: 3px 3px 0 var(--pass);
+  color: var(--pass);
+  transform: rotate(-6deg);
+}
+
+/* the loop */
+.lp-loop {
+  padding: 80px 40px 50px;
+  text-align: center;
+}
+.lp-loop h2 {
+  margin-bottom: 40px;
+}
+.lp-track-wrap {
+  display: flex;
+  justify-content: center;
+}
+.lp-track {
+  position: relative;
+}
+.lp-lane {
+  position: absolute;
+  inset: 0;
+}
+.lp-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-step {
+  position: absolute;
+  z-index: 2;
+  translate: -50% -50%;
+  padding: 7px 16px;
+  border: var(--line);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background 0.25s,
+    color 0.25s,
+    box-shadow 0.25s,
+    scale 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.lp-step.lit {
+  background: var(--orange);
+  color: #fff;
+  box-shadow: 3px 3px 0 var(--ink);
+  scale: 1.08;
+}
+.lp-dot {
+  position: absolute;
+  z-index: 1;
+  left: -9px;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--orange);
+}
+.lp-walker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  overflow: visible;
+}
+
+/* the closing video */
+.lp-intro {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 60px;
+  align-items: center;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 80px 40px 70px;
+}
+.lp-intro h2 {
+  margin-bottom: 16px;
+  line-height: 1.05;
+}
+.lp-intro p {
+  max-width: 380px;
+  margin: 0 0 26px;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.5;
+}
+.lp-intro-video {
+  position: relative;
+}
+.lp-intro-video video {
+  display: block;
+  /* the whole video fits under the top bar, also on a short window */
+  height: clamp(420px, calc(100svh - 150px), 620px);
+  aspect-ratio: 9 / 16;
+  border: var(--line);
+  border-radius: 28px;
+  background: var(--ink);
+  box-shadow: 8px 8px 0 var(--ink);
+  object-fit: cover;
+}
+/* full screen: the whole frame on black, none of the card styling (also on a phone) */
+.lp-intro-video video:fullscreen {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #000;
+  object-fit: contain;
+}
+.lp-video-mascot {
+  position: absolute;
+  z-index: 2;
+  left: -70px;
+  top: 120px;
+  rotate: -8deg;
+}
+.lp-say-play {
+  position: absolute;
+  z-index: 3;
+  left: -120px;
+  top: 70px;
+  padding: 8px 14px;
+  border: var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  rotate: -6deg;
+}
+
+/* footer */
+/* computer: pieces shift and stickers pop when a card is pointed at */
+@media (min-width: 1100px) and (hover: hover) {
+  .lp-tile:hover .lp-ui.a {
+    transform: translate(-4px, -6px) rotate(var(--r));
+  }
+  .lp-tile:hover .lp-ui.b {
+    transform: translate(5px, 4px) rotate(var(--r));
+  }
+  .lp-tile:hover .lp-stk {
+    transform: rotate(var(--r)) scale(1.08);
+  }
+}
+
+/* tablet and phone: cards stack, each collage is a box above the text */
+@media (max-width: 1099px) {
+  .lp-coins {
+    display: none;
+  }
+  .lp-bento {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .lp-tile.wide,
+  .lp-tile.narrow {
+    grid-column: auto;
+    min-height: 0;
+  }
+  .lp-collage {
+    position: relative;
+    inset: auto;
+    width: 360px;
+    max-width: 100%;
+    height: var(--mh);
+    margin: 18px auto;
+  }
+  .lp-ui,
+  .lp-stk {
+    left: var(--ml);
+    top: var(--mt);
+    width: var(--mw);
+  }
+  .lp-copy,
+  .lp-copy.narrow {
+    max-width: none;
+    margin-top: 0;
+  }
+  .lp-checks {
+    margin-top: 0;
+  }
+  .lp-intro {
+    grid-template-columns: 1fr;
+    gap: 34px;
+    text-align: center;
+  }
+  .lp-intro p {
+    margin: 0 auto 22px;
+  }
+  .lp-intro-video {
+    justify-self: center;
+  }
+}
+
+/* phone */
+@media (max-width: 760px) {
+  .lp-hero {
+    padding: 56px 20px 40px;
+  }
+  .lp-hero h1 {
+    font-size: 48px;
+  }
+  .lp-hero > p {
+    font-size: 16px;
+  }
+  .lp-hero-row {
+    flex-direction: column;
+  }
+  .lp-drop {
+    width: 100%;
+    max-width: 340px;
+  }
+  .lp-hero-card {
+    margin: 0 16px;
+    padding: 8px;
+    box-shadow: 5px 5px 0 var(--ink);
+  }
+  .lp-sec {
+    padding: 56px 16px 20px;
+    scroll-margin-top: 56px;
+  }
+  .lp-sec-head {
+    margin-bottom: 32px;
+  }
+  .lp-sec-head h2,
+  .lp-marquee h2,
+  .lp-loop h2,
+  .lp-intro h2 {
+    font-size: 32px;
+  }
+  .lp-tile {
+    padding: 22px;
+  }
+  .lp-tile h3 {
+    font-size: 26px;
+  }
+  .lp-story {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px 16px;
+  }
+  .lp-say {
+    padding: 22px 24px;
+    font-size: 26px;
+  }
+  .lp-panel {
+    padding: 16px;
+  }
+  .lp-bubble {
+    padding: 7px 12px;
+    font-size: 14px;
+  }
+  .lp-shout {
+    font-size: 18px;
+  }
+  .lp-loop {
+    padding: 56px 16px 30px;
+  }
+  .lp-step {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+  .lp-intro {
+    padding: 50px 16px;
+  }
+  .lp-intro-video video {
+    height: clamp(380px, calc(100svh - 130px), 520px);
+  }
+  .lp-video-mascot {
+    left: -30px;
+  }
+  .lp-video-mascot svg {
+    width: 80px;
+    height: auto;
+  }
+  .lp-say-play {
+    left: -10px;
+    top: -18px;
+  }
+}
+
+/* small computer (1100-1279): the collages were laid out for a 1200 px page; shrink them so
+   they stay inside their cards and the window */
+@media (min-width: 1100px) and (max-width: 1199px) {
+  .lp-collage {
+    zoom: 0.84;
+  }
+  .lp-tile h3 {
+    font-size: 30px;
+  }
+}
+@media (min-width: 1200px) and (max-width: 1279px) {
+  .lp-collage {
+    zoom: 0.92;
+  }
+}
+/* tablet: the stacked cards are wide, so the collage box grows with them */
+@media (min-width: 761px) and (max-width: 1099px) {
+  .lp-collage {
+    zoom: 1.3;
+  }
+}
+/* narrow phones: the 360 px collage box and the loop shrink to the width there is */
+@media (max-width: 399px) {
+  .lp-tile {
+    padding: 20px 16px;
+  }
+  .lp-collage {
+    width: 360px;
+    max-width: none;
+    margin-left: -8px;
+    zoom: 0.86;
+  }
+  .lp-video-mascot {
+    left: -8px;
+  }
+}
+@media (max-width: 359px) {
+  .lp-collage {
+    margin-left: -4px;
+    zoom: 0.74;
+  }
+  .lp-hero h1 {
+    font-size: 42px;
+  }
+}
+
+/* motion: only when the person has not asked for less */
+@media (prefers-reduced-motion: no-preference) {
+  .lp-coin {
+    animation: lp-bob 7s ease-in-out infinite;
+  }
+  .lp-say-play {
+    animation: lp-bob 3s ease-in-out infinite;
+  }
+  .lp-mrow {
+    animation: lp-slide 40s linear infinite;
+  }
+  .lp-mrow.rev {
+    animation-direction: reverse;
+  }
+  .lp-marquee:hover .lp-mrow {
+    animation-play-state: paused;
+  }
+  .lp-rainfall {
+    animation: lp-rain 0.6s linear infinite;
+  }
+  .lp-snowfall {
+    animation: lp-snow 4s linear infinite;
+  }
+  .lp-sun {
+    transform-origin: 300px 110px;
+    animation: lp-spin 12s linear infinite;
+  }
+  .lp-fall {
+    animation: lp-fall 1s linear infinite;
+  }
+  .lp-drip {
+    animation: lp-drip 1.6s ease-in infinite;
+  }
+  .lp-wobble {
+    transform-origin: 94px 270px;
+    animation: lp-wobble 2.4s ease-in-out infinite;
+  }
+  .lp-tilt {
+    transform-origin: 200px 160px;
+    animation: lp-wobble 3s ease-in-out infinite;
+  }
+  .lp-drawbox {
+    animation: lp-dash 1s linear infinite;
+  }
+  .lp-spark {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: lp-spark 1.4s ease-in-out infinite;
+  }
+  .lp-dice {
+    animation: lp-dice 2s ease-in-out infinite;
+  }
+  .lp-lens {
+    animation: lp-lens 4s ease-in-out infinite;
+  }
+  .lp-press {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: lp-press 1.6s ease-in-out infinite;
+  }
+}
+@keyframes lp-bob {
+  50% {
+    translate: 0 -10px;
+  }
+}
+@keyframes lp-slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes lp-rain {
+  to {
+    transform: translateY(96px);
+  }
+}
+@keyframes lp-snow {
+  to {
+    transform: translateY(96px);
+  }
+}
+@keyframes lp-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes lp-fall {
+  from {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+}
+@keyframes lp-drip {
+  to {
+    transform: translateY(26px);
+    opacity: 0;
+  }
+}
+@keyframes lp-wobble {
+  50% {
+    transform: rotate(1.5deg);
+  }
+}
+@keyframes lp-dash {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+@keyframes lp-spark {
+  50% {
+    transform: scale(0.6) rotate(20deg);
+  }
+}
+@keyframes lp-dice {
+  0%,
+  100% {
+    transform: translate(300px, 300px) rotate(0);
+  }
+  50% {
+    transform: translate(300px, 280px) rotate(90deg);
+  }
+}
+@keyframes lp-lens {
+  0%,
+  100% {
+    transform: translate(98px, 162px);
+  }
+  35% {
+    transform: translate(150px, 162px);
+  }
+  70% {
+    transform: translate(212px, 156px);
+  }
+}
+@keyframes lp-press {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  70% {
+    transform: translateY(3px) scale(0.97);
+  }
+}

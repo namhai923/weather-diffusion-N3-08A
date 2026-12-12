@@ -7,6 +7,7 @@ import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Box, LabeledBox, Verification } from '../../../shared/api/client'
 import { BDD_CATEGORIES, sameBox, toBdd } from '../model/review'
 import { useMenu } from '../../../shared/ui/menu/useMenu'
@@ -44,6 +45,7 @@ const norm = (a: [number, number], b: [number, number]): Box => [
 
 // What the selected box is: a pill with the categories in the app's own menu.
 function CategoryMenu({ value, onChange }: { value: string | null; onChange: (category: string) => void }) {
+  const { t } = useTranslation()
   const menu = useMenu()
   const known = BDD_CATEGORIES.some((c) => c === value)
   return (
@@ -53,14 +55,14 @@ function CategoryMenu({ value, onChange }: { value: string | null; onChange: (ca
         ref={menu.button}
         type="button"
         className="secondary category-button"
-        aria-label={`Category: ${value ?? 'none'}`}
+        aria-label={t('review.editor.categoryLabel', { category: value ?? t('review.editor.none') })}
         {...menu.buttonProps}
         onClick={menu.toggle}
       >
-        {value ?? 'no category'}
+        {value ?? t('review.editor.noCategory')}
       </button>
       {menu.open && (
-        <span {...menu.menuProps} aria-label="Category">
+        <span {...menu.menuProps} aria-label={t('review.editor.category')}>
           {[...(value && !known ? [value] : []), ...BDD_CATEGORIES].map((c) => (
             <button
               key={c}
@@ -83,6 +85,7 @@ function CategoryMenu({ value, onChange }: { value: string | null; onChange: (ca
 
 // The wipe's line over the stage: before on its left, after on its right. Drag it, or the arrow keys.
 function WipeLine({ at, onMove }: { at: number; onMove: (at: number) => void }) {
+  const { t } = useTranslation()
   const clamp = (v: number) => Math.max(0, Math.min(1, v))
   return (
     <div
@@ -90,7 +93,7 @@ function WipeLine({ at, onMove }: { at: number; onMove: (at: number) => void }) 
       style={{ left: `${at * 100}%` }}
       role="slider"
       tabIndex={0}
-      aria-label="Before and after"
+      aria-label={t('review.editor.wipe')}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(at * 100)}
@@ -110,10 +113,10 @@ function WipeLine({ at, onMove }: { at: number; onMove: (at: number) => void }) 
         ‹ ›
       </span>
       <span className="wipe-side left" aria-hidden="true">
-        Before
+        {t('review.show.before')}
       </span>
       <span className="wipe-side right" aria-hidden="true">
-        After
+        {t('review.show.after')}
       </span>
     </div>
   )
@@ -152,6 +155,7 @@ export function LabelEditor({
   onChange: (labels: LabeledBox[]) => void
   active: boolean // handle the editing keys (B, V, H, Z, + - 0, Delete, Ctrl+Z, Esc)
 }) {
+  const { t } = useTranslation()
   const [size, setSize] = useState<{ w: number; h: number } | null>(null)
   const [tool, setTool] = useState<Tool>('select')
   const [selected, setSelected] = useState<number | null>(null)
@@ -416,13 +420,13 @@ export function LabelEditor({
   return (
     <div className="label-editor">
       <div className="editor-bar">
-        <div className="editor-tools" role="toolbar" aria-label="Edit labels">
+        <div className="editor-tools" role="toolbar" aria-label={t('review.editor.toolbar')}>
           <button
             type="button"
             className="tool"
             aria-pressed={tool === 'select'}
-            title="Select and move (V)"
-            aria-label="Select and move"
+            title={t('review.editor.selectTitle')}
+            aria-label={t('review.editor.select')}
             onClick={() => setTool('select')}
           >
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor">
@@ -433,8 +437,8 @@ export function LabelEditor({
             type="button"
             className="tool"
             aria-pressed={tool === 'draw'}
-            title="Draw a box (B)"
-            aria-label="Draw a box"
+            title={t('review.editor.drawTitle')}
+            aria-label={t('review.editor.draw')}
             onClick={() => setTool('draw')}
           >
             <svg
@@ -453,8 +457,8 @@ export function LabelEditor({
           <button
             type="button"
             className="tool"
-            title="Delete box (Del)"
-            aria-label="Delete box"
+            title={t('review.editor.deleteTitle')}
+            aria-label={t('review.editor.delete')}
             disabled={selected === null}
             onClick={removeSelected}
           >
@@ -474,8 +478,8 @@ export function LabelEditor({
           <button
             type="button"
             className="tool"
-            title="Undo (Ctrl+Z)"
-            aria-label="Undo"
+            title={t('review.editor.undoTitle')}
+            aria-label={t('review.editor.undo')}
             disabled={history.length === 0}
             onClick={undo}
           >
@@ -498,8 +502,8 @@ export function LabelEditor({
             type="button"
             className="tool"
             aria-pressed={hidden}
-            title={hidden ? 'Show labels (H)' : 'Hide labels (H)'}
-            aria-label="Hide labels"
+            title={hidden ? t('review.editor.showLabelsTitle') : t('review.editor.hideLabelsTitle')}
+            aria-label={t('review.editor.hideLabels')}
             onClick={() => setHidden((h) => !h)}
           >
             <svg
@@ -546,12 +550,12 @@ export function LabelEditor({
                 })
               }
             />
-            {before?.shown && before.src && <img className="before-layer" src={before.src} alt="original" />}
+            {before?.shown && before.src && <img className="before-layer" src={before.src} alt={t('review.editor.originalAlt')} />}
             {wiping && (
               <img
                 className="before-layer"
                 src={before!.src!}
-                alt="original"
+                alt={t('review.editor.originalAlt')}
                 // the line stays put on the stage while the layer zooms and moves under it
                 style={{ clipPath: `inset(0 calc(100% - (${line * 100}% - ${zoom.view.x}px) / ${zoom.view.s}) 0 0)` }}
               />
@@ -579,7 +583,7 @@ export function LabelEditor({
                   <>
                     {ghosts.map((g, k) => (
                       <rect key={`g${k}`} className="lost ghost" {...rect(g.box)}>
-                        <title>{`${g.category}: lost here`}</title>
+                        <title>{t('review.editor.lostHere', { category: g.category })}</title>
                       </rect>
                     ))}
                     {(verification?.invented_objects ?? []).map((d, k) => {
@@ -592,12 +596,12 @@ export function LabelEditor({
                             {...r}
                             role="button"
                             tabIndex={0}
-                            aria-label={`Add the new ${d.label} as a label`}
+                            aria-label={t('review.editor.addNew', { label: d.label })}
                             onPointerDown={(e) => e.stopPropagation()}
                             onClick={() => addDetected(d.box, d.label)}
                             onKeyDown={(e) => e.key === 'Enter' && addDetected(d.box, d.label)}
                           >
-                            <title>{`new ${d.label}`}</title>
+                            <title>{t('review.editor.newObject', { label: d.label })}</title>
                           </rect>
                           <text
                             className="add-tag"
@@ -606,7 +610,7 @@ export function LabelEditor({
                             fontSize={tagSize}
                             aria-hidden="true"
                           >
-                            + Add
+                            {t('review.editor.add')}
                           </text>
                         </g>
                       )
@@ -621,13 +625,15 @@ export function LabelEditor({
                           {...rect(l.box)}
                           role="button"
                           tabIndex={0}
-                          aria-label={`${l.category ?? 'box'}, ${status}`}
+                          aria-label={t('review.editor.boxLabel', { category: l.category ?? t('review.editor.box'), status: t(`review.editor.status.${status}`) })}
                           aria-pressed={selected === k}
                           onPointerDown={(e) => startMove(e, k)}
                           onClick={() => setSelected(k)}
                           onKeyDown={(e) => e.key === 'Enter' && setSelected(k)}
                         >
-                          <title>{`${l.category ?? 'box'} (${status})`}</title>
+                          <title>
+                            {t('review.editor.boxTitle', { category: l.category ?? t('review.editor.box'), status: t(`review.editor.status.${status}`) })}
+                          </title>
                         </rect>
                       )
                     })}
@@ -661,7 +667,7 @@ export function LabelEditor({
             </div>
           )}
           {wiping && <WipeLine at={line} onMove={setLine} />}
-          {before?.shown && before.tag && <span className="stage-tag">Before</span>}
+          {before?.shown && before.tag && <span className="stage-tag">{t('review.show.before')}</span>}
           <ZoomControls zoom={zoom} />
         </div>
         {/* one spot under (or, on a computer, over the bottom left of) the image: the selected
@@ -669,28 +675,28 @@ export function LabelEditor({
         {passedIn ? (
           <figcaption className="legend editor-legend">
             <span className="yours">
-              {passedIn.length} {passedIn.length === 1 ? 'label' : 'labels'} of yours
+              {t('review.editor.yours', { count: passedIn.length })}
             </span>
           </figcaption>
         ) : sel && selected !== null ? (
           <div className="selected-bar">
             <CategoryMenu value={sel.category ?? null} onChange={setCategory} />
-            <button type="button" className="secondary" title="Zoom to this box (Z)" onClick={focusSelected}>
-              Zoom in <kbd>Z</kbd>
+            <button type="button" className="secondary" title={t('review.editor.zoomBoxTitle')} onClick={focusSelected}>
+              {t('review.editor.zoomIn')} <kbd>Z</kbd>
             </button>
           </div>
         ) : (
           counts.kept + counts.lost + counts.unchecked + counts.edited + invented > 0 && (
             <figcaption className="legend editor-legend">
-              {counts.kept > 0 && <span className="kept">{counts.kept} kept</span>}
-              {counts.lost > 0 && <span className="lost">{counts.lost} lost</span>}
-              {counts.unchecked > 0 && <span className="unchecked">{counts.unchecked} not checked</span>}
+              {counts.kept > 0 && <span className="kept">{t('review.editor.kept', { n: counts.kept })}</span>}
+              {counts.lost > 0 && <span className="lost">{t('review.editor.lost', { n: counts.lost })}</span>}
+              {counts.unchecked > 0 && <span className="unchecked">{t('review.editor.notChecked', { n: counts.unchecked })}</span>}
               {invented > 0 && (
-                <span className="invented" title="Found on the result, with no label: point at it to add it">
-                  {invented} new
+                <span className="invented" title={t('review.editor.newTitle')}>
+                  {t('review.editor.new', { n: invented })}
                 </span>
               )}
-              {counts.edited > 0 && <span className="edited">{counts.edited} yours</span>}
+              {counts.edited > 0 && <span className="edited">{t('review.editor.editedCount', { n: counts.edited })}</span>}
             </figcaption>
           )
         )}

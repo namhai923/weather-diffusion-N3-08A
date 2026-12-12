@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Box, Verification } from '../../api/client'
 import { targetName } from '../../lib/checkText'
 import { lostText } from '../../lib/lostText'
@@ -14,7 +15,7 @@ export function CheckedImage({
   src,
   verification,
   onBox,
-  alt = 'generated',
+  alt,
   before = false,
 }: {
   src: string
@@ -23,6 +24,7 @@ export function CheckedImage({
   before?: boolean // the original: the same objects, without what is new on the result
   onBox?: (box: Box, image: { w: number; h: number }) => void
 }) {
+  const { t } = useTranslation()
   const [size, setSize] = useState<{ w: number; h: number } | null>(null)
   const rect = (box: Box, cls: string, key: string, title: string) => (
     <rect
@@ -45,7 +47,7 @@ export function CheckedImage({
     <div className="checked">
       <img
         src={src}
-        alt={alt}
+        alt={alt ?? t('labels.check.generatedAlt')}
         decoding="sync"
         onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
       />
@@ -57,10 +59,10 @@ export function CheckedImage({
           aria-hidden="true"
         >
           {verification.objects.map((o) =>
-            rect(o.box, o.kept ? 'kept' : 'lost', `o${o.index}`, `${o.category} (${o.size}) ${o.kept ? 'kept' : 'lost'}`),
+            rect(o.box, o.kept ? 'kept' : 'lost', `o${o.index}`, t(o.kept ? 'labels.check.boxKept' : 'labels.check.boxLost', { category: o.category, size: o.size })),
           )}
           {!before && verification.invented_objects.map((d, k) =>
-            rect(d.box, 'invented', `i${k}`, `new ${d.label} (${d.score.toFixed(2)})`),
+            rect(d.box, 'invented', `i${k}`, t('labels.check.boxNew', { label: d.label, score: d.score.toFixed(2) })),
           )}
         </svg>
       )}
@@ -68,15 +70,13 @@ export function CheckedImage({
   )
 }
 
-const DECISION = {
-  pass: { badge: 'Pass', headline: 'Labels still fit' },
-  review: { badge: 'Needs review', headline: 'Have a look before you keep it' },
-  reject: { badge: 'Rejected', headline: 'Some labels may not fit any more' },
-} as const
+// the check's calls; their words are under labels.decision.<call> (badge, headline)
+const DECISION = { pass: 'pass', review: 'review', reject: 'reject' } as const
 
 // "Pass" / "Needs review" / "Rejected" in the decision's colour.
 export function DecisionBadge({ decision }: { decision: keyof typeof DECISION }) {
-  return <span className={`badge ${decision}`}>{DECISION[decision].badge}</span>
+  const { t } = useTranslation()
+  return <span className={`badge ${decision}`}>{t(`labels.decision.${decision}.badge`)}</span>
 }
 
 const RING_R = 42
@@ -117,7 +117,7 @@ export function LabelCheck({
   verification,
   error,
   actions,
-  title = 'Not checked',
+  title,
   waiting = false,
   celebrate = false,
 }: {
@@ -128,13 +128,14 @@ export function LabelCheck({
   waiting?: boolean
   celebrate?: boolean
 }) {
+  const { t } = useTranslation()
   if (!verification) {
     return (
-      <section className={`card label-check${waiting ? ' waiting' : ''}`} aria-label="Label check">
+      <section className={`card label-check${waiting ? ' waiting' : ''}`} aria-label={t('labels.check.region')}>
         <Ring kept={0} total={0} />
         <div className="label-check-body">
-          <h3>{title}</h3>
-          {!waiting && <p className="muted">{error ?? 'The check did not run.'}</p>}
+          <h3>{title ?? t('labels.check.notChecked')}</h3>
+          {!waiting && <p className="muted">{error ?? t('labels.check.didNotRun')}</p>}
         </div>
         <div className="label-check-actions">{actions}</div>
       </section>
@@ -145,40 +146,46 @@ export function LabelCheck({
 
 // What the check found in one muted line, and the details behind its ⓘ.
 export function CheckLine({ v }: { v: Verification }) {
+  const { t } = useTranslation()
   const tipId = useId()
   const lost = v.objects.filter((o) => !o.kept)
   const unseen = v.checkable - v.baseline // the detector misses them on the original too
   const unchecked = v.gt_boxes - v.checkable // classes it does not know, e.g. traffic signs
   // the note is short (user: little text): the summary line already says what was kept and lost
-  const reference = v.label_source === 'labels' ? 'your labels' : 'objects in the original'
-  const target = v.target_text ? targetName(v.target_text) : 'the weather'
+  const reference = t(v.label_source === 'labels' ? 'labels.check.yourLabels' : 'labels.check.originalObjects')
+  const target = v.target_text ? targetName(v.target_text) : t('labels.check.theWeather')
   const summary = [
-    v.gt_boxes > 0 ? `${v.kept} of ${v.gt_boxes} matched` : 'Nothing to compare',
+    v.gt_boxes > 0 ? t('labels.check.matched', { kept: v.kept, total: v.gt_boxes }) : t('labels.check.nothingToCompare'),
     lost.length > 0 ? lostText(lost) : null,
-    v.invented > 0 ? `${v.invented} new without a label` : null,
+    v.invented > 0 ? t('labels.check.newWithoutLabel', { n: v.invented }) : null,
   ].filter(Boolean)
   return (
     <div className="label-check-line">
       <span className="label-check-says">{summary.join(' · ')}</span>
-      <HoverTip id={tipId} className="label-check-about" label={<InfoIcon label="About this check" />}>
+      <HoverTip id={tipId} className="label-check-about" label={<InfoIcon label={t('labels.check.about')} />}>
         <dl>
-          <dt>Compared with</dt> <dd>{reference}</dd>
+          <dt>{t('labels.check.comparedWith')}</dt> <dd>{reference}</dd>
           {unseen + unchecked > 0 && (
             <>
-              <dt>Not compared</dt>{' '}
+              <dt>{t('labels.check.notCompared')}</dt>{' '}
               <dd>
-                {[unseen > 0 && `${unseen} not found in your photo`, unchecked > 0 && `${unchecked} can't be checked`]
+                {[
+                  unseen > 0 && t('labels.check.notFound', { n: unseen }),
+                  unchecked > 0 && t('labels.check.cantCheck', { n: unchecked }),
+                ]
                   .filter(Boolean)
-                  .join(', ')}
+                  .join(t('labels.check.listJoin'))}
               </dd>
             </>
           )}
           {v.weather_ok !== null && (
             <>
-              <dt>Weather</dt> <dd>{v.weather_ok ? `looks like ${target}` : `doesn't look like ${target}`}</dd>
+              <dt>{t('labels.check.weather')}</dt>{' '}
+              <dd>{t(v.weather_ok ? 'labels.check.looksLike' : 'labels.check.notLike', { target })}</dd>
             </>
           )}
-          <dt>Layout</dt> <dd>{Math.round(v.layout_ssim * 100)}% like the original</dd>
+          <dt>{t('labels.check.layout')}</dt>{' '}
+          <dd>{t('labels.check.layoutValue', { percent: Math.round(v.layout_ssim * 100) })}</dd>
         </dl>
       </HoverTip>
     </div>
@@ -186,8 +193,9 @@ export function CheckLine({ v }: { v: Verification }) {
 }
 
 function Checked({ v, actions, celebrate }: { v: Verification; actions?: ReactNode; celebrate: boolean }) {
+  const { t } = useTranslation()
   return (
-    <section className="card label-check" aria-label="Label check">
+    <section className="card label-check" aria-label={t('labels.check.region')}>
       <Ring kept={v.kept} total={v.gt_boxes} decision={v.decision} />
       <div className="label-check-body">
         <div className="label-check-head">
@@ -195,7 +203,7 @@ function Checked({ v, actions, celebrate }: { v: Verification; actions?: ReactNo
             <DecisionBadge decision={v.decision} />
             {celebrate && v.decision === 'pass' && <Confetti />}
           </span>
-          <h3>{v.decision === 'pass' && v.kept === v.gt_boxes ? 'All labels still fit' : DECISION[v.decision].headline}</h3>
+          <h3>{v.decision === 'pass' && v.kept === v.gt_boxes ? t('labels.check.allFit') : t(`labels.decision.${v.decision}.headline`)}</h3>
         </div>
         <CheckLine v={v} />
       </div>

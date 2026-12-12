@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { formatDuration, type RunTiming } from '../../../shared/lib/runTiming'
 import { useMenu } from '../../../shared/ui/menu/useMenu'
 import '../../../shared/ui/menu/Menu.css'
@@ -6,12 +7,6 @@ import { DiffusionSwitch } from '../../../shared/ui/run/DiffusionSwitch'
 import { useEstimate } from '../../../shared/ui/run/useRunTiming'
 import { picksFor, suggestedPick, type Pick } from '../model/regenerate'
 import type { ReviewItem } from '../model/review'
-
-const PICKS: Record<Pick, [string, string]> = {
-  again: ['Try again', 'Same weather, new seed'],
-  softer: ['Softer weather', 'Safer for the labels'],
-  stronger: ['Stronger weather', 'When it barely shows'],
-}
 
 // Regenerate and its quick picks, with the one that answers the check marked, and whether to
 // use diffusion (starts the way the image was made). R opens it; R again tries again.
@@ -28,6 +23,7 @@ export function RegenerateMenu({
   active: boolean
   onPick: (pick: Pick, useDiffusion: boolean) => void
 }) {
+  const { t } = useTranslation()
   const menu = useMenu()
   const [useDiffusion, setUseDiffusion] = useState(item.useDiffusion)
   const { seconds } = useEstimate(timing, useDiffusion ? 'diffusion' : 'preview')
@@ -55,18 +51,18 @@ export function RegenerateMenu({
   return (
     <span className="menu-box regen-menu" ref={menu.box}>
       <button ref={menu.button} type="button" className="secondary" disabled={disabled} {...menu.buttonProps} onClick={menu.toggle}>
-        Regenerate <kbd>R</kbd>
+        {t('review.regen.button')} <kbd>R</kbd>
       </button>
       {menu.open && (
         <div className="menu" onKeyDown={menu.menuProps.onKeyDown}>
-          <div id={menu.id} role="menu" aria-label="Regenerate" className="regen-picks">
+          <div id={menu.id} role="menu" aria-label={t('review.regen.button')} className="regen-picks">
             {picks.map((p) => {
               const why = suggested?.pick === p ? suggested.why : null
               return (
                 <button key={p} type="button" role="menuitem" className={why ? 'suggested' : undefined} onClick={() => pick(p)}>
                   <span>
-                    {PICKS[p][0]}
-                    <small>{why ? `Suggested: ${why}` : PICKS[p][1]}</small>
+                    {t(`review.regen.picks.${p}.name`)}
+                    <small>{why ? t('review.regen.suggested', { why }) : t(`review.regen.picks.${p}.note`)}</small>
                   </span>
                 </button>
               )

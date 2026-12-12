@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Job, JobStep, Weather } from '../../../shared/api/client'
 import { CheckedImage, DecisionBadge } from '../../../shared/ui/labels/LabelCheck'
+import { stepLabel } from '../../../shared/ui/steps/stepLabel'
 import { CloseupIn } from '../../../shared/ui/steps/CloseupIn'
 import { physicsLabel, precipOf } from '../../../shared/ui/steps/precip'
 import { RunningFrame } from '../../../shared/ui/steps/RunProgress'
@@ -49,6 +51,7 @@ export function RegenSteps({
 }
 
 function Steps({ live, weather, source, onShown }: { live: Job; weather: Weather; source: string | null; onShown: () => void }) {
+  const { t } = useTranslation()
   const job = useStagedJob(live, undefined, SLOW)
   const ended = job.status === 'done'
   const checked = ended ? live.result?.verification : null
@@ -75,7 +78,7 @@ function Steps({ live, weather, source, onShown }: { live: Job; weather: Weather
   const picture = newest && pictureOf(newest, live)
   const zoom = live.artifacts.details_zoom
   const precip = precipOf(weather)
-  const label = (s: JobStep) => (s.id === 'physics' ? physicsLabel(precip) : s.label)
+  const label = (s: JobStep) => (s.id === 'physics' ? physicsLabel(precip) : stepLabel(s))
   return (
     <div className="regen-steps">
       <RunningFrame job={job} source={source} className="regen-phone" />
@@ -106,15 +109,19 @@ function Steps({ live, weather, source, onShown }: { live: Job; weather: Weather
           source && <img className="faded" src={source} alt="" />
         )}
         <p role="status">
-          {now ? `Step ${at + 1} of ${steps.length} · ${label(now)}` : ended ? 'Done' : 'Starting'}
+          {now
+            ? t('review.steps.step', { n: at + 1, total: steps.length, label: label(now) })
+            : ended
+              ? t('review.steps.done')
+              : t('review.steps.starting')}
           {now?.id === 'diffusion' && job.diffusion && (
             <small>
-              {job.diffusion.step} of {job.diffusion.steps}
+              {t('review.steps.diffusion', { n: job.diffusion.step, total: job.diffusion.steps })}
             </small>
           )}
         </p>
       </div>
-      <ol className="regen-strip" aria-label="Steps">
+      <ol className="regen-strip" aria-label={t('review.steps.strip')}>
         {steps.map((s) => {
           const done = s.state === 'done'
           const small = s.state === 'done' ? pictureOf(s, job) : undefined

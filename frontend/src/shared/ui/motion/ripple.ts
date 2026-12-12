@@ -1,7 +1,7 @@
 import { prefersMotion } from './prefersMotion'
 
 // Buttons that answer a press with a ripple from the pointer (styled in app/motion.css).
-const SELECTOR = '.primary, .secondary, .chip, .change-photo'
+const SELECTOR = '.primary, .secondary, .chip, .change-photo, .site-cell'
 
 // One listener for the whole page; returns its remover. The ripple sits in its own layer, clipped
 // to the button's shape, so the button itself need not clip (a chip's ring bursts outside it);

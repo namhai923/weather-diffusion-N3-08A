@@ -1,16 +1,15 @@
 import { useLayoutEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { placeThumb, slideThumb } from '../../../shared/ui/motion/slideThumb'
 
 export type Show = 'after' | 'before' | 'flick' | 'wipe'
 
-const NAMES: Record<Show, string> = { before: 'Before', after: 'After', flick: 'Flick', wipe: 'Wipe' }
-const TITLES: Partial<Record<Show, string>> = {
-  flick: 'Flicks between them; or hold Space for the original',
-  wipe: 'Drag the line between before and after',
-}
+// names under review.show.<show>; flick and wipe also have a title (review.show.<show>Title)
+const TITLED: Show[] = ['flick', 'wipe']
 
 // Before / After / Flick / Wipe, with the same sliding pill as Single / Batch.
 export function ShowSwitch({ show, onShow }: { show: Show; onShow: (show: Show) => void }) {
+  const { t } = useTranslation()
   const group = useRef<HTMLDivElement>(null)
   const thumb = useRef<HTMLSpanElement>(null)
   const last = useRef<Show>(show)
@@ -30,7 +29,7 @@ export function ShowSwitch({ show, onShow }: { show: Show; onShow: (show: Show) 
     return () => sizes.disconnect()
   }, [show])
   return (
-    <div ref={group} className="mode-switch sliding" role="group" aria-label="Show">
+    <div ref={group} className="mode-switch sliding" role="group" aria-label={t('review.show.group')}>
       <span ref={thumb} className="mode-thumb" aria-hidden="true" />
       {(['before', 'after', 'flick', 'wipe'] as const).map((s) => (
         <button
@@ -38,10 +37,10 @@ export function ShowSwitch({ show, onShow }: { show: Show; onShow: (show: Show) 
           type="button"
           data-show={s}
           aria-pressed={show === s}
-          title={TITLES[s]}
+          title={TITLED.includes(s) ? t(`review.show.${s}Title`) : undefined}
           onClick={() => onShow(s)}
         >
-          {NAMES[s]}
+          {t(`review.show.${s}`)}
         </button>
       ))}
     </div>

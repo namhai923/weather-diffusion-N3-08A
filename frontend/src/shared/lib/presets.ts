@@ -1,8 +1,10 @@
-// Weathers and times of day, the same in single and batch mode. A weather only sets the
+// Weathers and times of day, the same in single and batch mode. Their names are read in the
+// current language each time (getters), so a language switch renames them. A weather only sets the
 // weather sliders; the time of day only sets the sun altitude, so any weather can be made at
 // any time. Values follow the backend's WEATHER_PRESETS and TARGET_ALTITUDES
 // (backend/weather_gen/weather.py).
 import type { Weather } from '../api/client'
+import i18n from '../i18n/i18n'
 
 // The sliders before any weather or time of day is chosen: clear by day, the photo's own
 // time detected by the server.
@@ -43,29 +45,45 @@ export type WeatherPreset = {
 export const WEATHERS: WeatherPreset[] = [
   {
     id: 'clear',
-    label: 'Clear',
-    hint: 'no rain, fog or snow',
+    get label() {
+      return i18n.t('weather.preset.clear.label')
+    },
+    get hint() {
+      return i18n.t('weather.preset.clear.hint')
+    },
     icon: 'clear',
     values: { cloudiness: 0, precipitation: 0, fog_density: 0, wetness: 0, snow: 0 },
   },
   {
     id: 'rain',
-    label: 'Rainy',
-    hint: 'heavy rain',
+    get label() {
+      return i18n.t('weather.preset.rain.label')
+    },
+    get hint() {
+      return i18n.t('weather.preset.rain.hint')
+    },
     icon: 'rain',
     values: { cloudiness: 90, precipitation: 85, fog_density: 22, wetness: 90, snow: 0 },
   },
   {
     id: 'fog',
-    label: 'Foggy',
-    hint: 'dense fog',
+    get label() {
+      return i18n.t('weather.preset.fog.label')
+    },
+    get hint() {
+      return i18n.t('weather.preset.fog.hint')
+    },
     icon: 'fog',
     values: { cloudiness: 75, precipitation: 0, fog_density: 80, wetness: 25, snow: 0 },
   },
   {
     id: 'snow',
-    label: 'Snowy',
-    hint: 'snowfall',
+    get label() {
+      return i18n.t('weather.preset.snow.label')
+    },
+    get hint() {
+      return i18n.t('weather.preset.snow.hint')
+    },
     icon: 'snow',
     values: { cloudiness: 85, precipitation: 0, fog_density: 30, wetness: 45, snow: 80 },
   },
@@ -78,10 +96,10 @@ export const START_WEATHER: Weather = { ...DEFAULT_WEATHER, ...WEATHERS[1].value
 // prompt.py): below -10° night, -10..0° dusk, 0..15° golden hour, else day. Azimuth only moves
 // the preview's sun shading, so the app leaves it out (the server defaults it to 0).
 export const TIMES_OF_DAY = [
-  { id: 'day', label: 'Day', icon: 'clear', altitude: 45 },
-  { id: 'golden', label: 'Golden hour', icon: 'partly-cloudy', altitude: 8 },
-  { id: 'dusk', label: 'Dusk', icon: 'dusk', altitude: -5 },
-  { id: 'night', label: 'Night', icon: 'night', altitude: -25 },
+  { id: 'day', get label() { return i18n.t('weather.time.day') }, icon: 'clear', altitude: 45 },
+  { id: 'golden', get label() { return i18n.t('weather.time.golden') }, icon: 'partly-cloudy', altitude: 8 },
+  { id: 'dusk', get label() { return i18n.t('weather.time.dusk') }, icon: 'dusk', altitude: -5 },
+  { id: 'night', get label() { return i18n.t('weather.time.night') }, icon: 'night', altitude: -25 },
 ] as const satisfies readonly { id: string; label: string; icon: WeatherIconName; altitude: number }[]
 
 export type TimeOfDay = (typeof TIMES_OF_DAY)[number]['id']
@@ -120,7 +138,8 @@ export function describeWeather(w: Weather): { id: string; label: string } {
   const time = timeOfDay(w.sun_altitude_angle)
   if (preset) return look(preset, time)
   const t = TIMES_OF_DAY.find((x) => x.id === time)!
-  return time === 'day' ? { id: 'custom', label: 'Custom' } : { id: `custom_${time}`, label: `Custom · ${t.label}` }
+  const custom = i18n.t('weather.custom')
+  return time === 'day' ? { id: 'custom', label: custom } : { id: `custom_${time}`, label: `${custom} · ${t.label}` }
 }
 
 // The Look of any weather, also fine-tuned ones (a batch is made as one Look).
@@ -140,26 +159,30 @@ export const changesNothing = (w: Weather) => clearByDay(w) && w.source_timeofda
 // photo, a hint when the server detects the photo's time (it only changes dusk/night photos).
 export function clearDayNote(w: Weather): { text: string; warn: boolean } | null {
   if (!clearByDay(w)) return null
-  if (w.source_timeofday === 'daytime') return { text: 'Clear by day changes nothing: pick a weather or another time.', warn: true }
-  if (w.source_timeofday === 'auto') return { text: 'Clear by day only changes photos taken at dusk or night.', warn: false }
+  if (w.source_timeofday === 'daytime') return { text: i18n.t('weather.clearDay.warn'), warn: true }
+  if (w.source_timeofday === 'auto') return { text: i18n.t('weather.clearDay.hint'), warn: false }
   return null
 }
 
 // How the photo's detected look reads in a sentence: "night, rainy".
 export function describeSource(s: { timeofday: string; weather: string | null }): string {
-  const time = { daytime: 'day', 'dawn/dusk': 'dusk', night: 'night' }[s.timeofday] ?? s.timeofday
-  return s.weather ? `${time}, ${s.weather}` : time
+  const id = ({ daytime: 'day', 'dawn/dusk': 'dusk', night: 'night' } as Record<string, string>)[s.timeofday]
+  const time = id ? i18n.t(`weather.detected.${id}`) : s.timeofday
+  return s.weather ? i18n.t('weather.detected.withWeather', { time, weather: sourceWeatherName(s.weather) }) : time
 }
+
+// The photo's detected weather ("rainy") in the current language; an unknown one as it came.
+export const sourceWeatherName = (weather: string) => i18n.t(`weather.sourceWeather.${weather}`, { defaultValue: weather })
 
 // Short name of the target weather for titles ("Making it rain…").
 export function weatherVerb(w: Weather): string {
-  if (w.snow >= 25) return 'Making it snow'
-  if (w.precipitation >= 25) return 'Making it rain'
-  if (w.fog_density >= 25) return 'Rolling in the fog'
-  if (timeOfDay(w.sun_altitude_angle) === 'night') return 'Turning it to night'
-  if (timeOfDay(w.sun_altitude_angle) === 'dusk') return 'Setting the sun'
-  if (w.cloudiness >= 25 || w.wetness >= 25) return 'Bringing the clouds'
-  return 'Painting the weather'
+  if (w.snow >= 25) return i18n.t('weather.verb.snow')
+  if (w.precipitation >= 25) return i18n.t('weather.verb.rain')
+  if (w.fog_density >= 25) return i18n.t('weather.verb.fog')
+  if (timeOfDay(w.sun_altitude_angle) === 'night') return i18n.t('weather.verb.night')
+  if (timeOfDay(w.sun_altitude_angle) === 'dusk') return i18n.t('weather.verb.dusk')
+  if (w.cloudiness >= 25 || w.wetness >= 25) return i18n.t('weather.verb.clouds')
+  return i18n.t('weather.verb.other')
 }
 
 // Typical seconds per image until this browser has timed a run of its own.

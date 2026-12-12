@@ -2,6 +2,7 @@
 // One module for the single and batch views: parsing, filling the text from a file, the error to
 // show, and which labels go with which photo.
 import type { Box, LabeledBox } from '../api/client'
+import i18n from '../i18n/i18n'
 import { stem } from './export'
 
 const isBox = (b: unknown): b is Box =>
@@ -22,18 +23,16 @@ export function parseBoxes(text: string): (Box | LabeledBox)[] {
   try {
     value = JSON.parse(text)
   } catch {
-    throw new Error('Boxes must be JSON, e.g. [[100, 200, 180, 260]]')
+    throw new Error(i18n.t('labels.parse.boxesNotJson'))
   }
   const ok = Array.isArray(value) && value.every((b) => isBox(b) || isLabeledBox(b))
   if (!ok)
-    throw new Error(
-      'Each box must be [x1, y1, x2, y2] (4 numbers) or {"box": [x1, y1, x2, y2], "category": "car"}, or BDD100K labels with "box2d"',
-    )
+    throw new Error(i18n.t('labels.parse.boxShape'))
   const boxes = value as (Box | LabeledBox)[]
   const bad = boxes
     .map((b) => (isBox(b) ? b : b.box))
     .find(([x1, y1, x2, y2]) => x2 <= x1 || y2 <= y1)
-  if (bad) throw new Error(`Box [${bad.join(', ')}] needs x2 > x1 and y2 > y1`)
+  if (bad) throw new Error(i18n.t('labels.parse.boxOrder', { box: bad.join(', ') }))
   return boxes
 }
 
@@ -78,10 +77,10 @@ export function parseBddLabels(text: string): Map<string, LabeledBox[]> {
   try {
     value = JSON.parse(text)
   } catch {
-    throw new Error('The labels are not JSON')
+    throw new Error(i18n.t('labels.parse.notJson'))
   }
   const frames = Array.isArray(value) && value.length === 0 ? [] : bddFrames(value)
-  if (!frames) throw new Error('Expected BDD100K labels: one image, or a list of images, with "name" and "labels"')
+  if (!frames) throw new Error(i18n.t('labels.parse.expectedBdd'))
   const byImage = new Map<string, LabeledBox[]>()
   for (const frame of frames) {
     const boxes: LabeledBox[] = []
@@ -183,7 +182,7 @@ export function importLabels(kind: PasteKind, name: string, text: string): Label
       /* goes in as it is */
     }
   }
-  if (text.length > MAX_RAW) return { ...EMPTY_DRAFT, error: `${name}: not a labels file` }
+  if (text.length > MAX_RAW) return { ...EMPTY_DRAFT, error: i18n.t('labels.parse.notLabelsFile', { name }) }
   return { ...EMPTY_DRAFT, text }
 }
 
@@ -247,8 +246,8 @@ function jsonProblem(text: string): { line: number; message: string } | null {
     const line = Math.min(found, lines.length)
     // the parser trips over the next entry; what is missing is the comma before it
     if (/[}\]]\s*$/.test(lines[line - 2] ?? '') && /^\s*[{[]/.test(lines[line - 1]))
-      return { line: line - 1, message: `Line ${line - 1}: a comma is missing at the end` }
-    return { line, message: `Line ${line}: this is not valid JSON` }
+      return { line: line - 1, message: i18n.t('labels.parse.missingComma', { line: line - 1 }) }
+    return { line, message: i18n.t('labels.parse.invalidJson', { line }) }
   }
 }
 
@@ -282,11 +281,11 @@ export function matchStatus(kind: PasteKind, labels: Labels, photos: File[]): st
   if (!labels.given || photos.length === 0) return null
   if (kind === 'boxes') {
     const found = labels.forPhoto(photos[0].name)
-    if (!found) return 'this photo is not in it'
-    return `${found.length} label${found.length === 1 ? '' : 's'} for this photo`
+    if (!found) return i18n.t('labels.parse.notInIt')
+    return i18n.t('labels.parse.forPhoto', { count: found.length })
   }
   const matched = photos.filter((p) => labels.forPhoto(p.name) !== undefined).length
-  return `${matched} of ${photos.length} photos matched`
+  return i18n.t('labels.parse.photosMatched', { matched, total: photos.length })
 }
 
 // The lines each entry of the text's list takes ([first, last], from 0), to link a line to its

@@ -1,7 +1,9 @@
 import { useId } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Job } from '../../api/client'
 import { WeatherSpinner } from '../spinner/Spinner'
 import { HoverTip, InfoIcon } from '../tip/HoverTip'
+import { stepLabel } from './stepLabel'
 import './RunProgress.css'
 
 const jpeg = (b64: string) => `data:image/jpeg;base64,${b64}`
@@ -30,20 +32,21 @@ export function RunProgress({
   const eta = job.eta_s ?? (job.elapsed_s === 0 ? estimate : null)
   const queued = job.status === 'queued' && job.queue_position !== null
   const tipId = useId()
+  const { t } = useTranslation()
 
-  let heading = 'Finishing up'
+  let heading = t('steps.progress.finishing')
   let waiting: string | null = null
   if (legacy) {
-    heading = 'Working on it'
-    waiting = 'This older server does not show its steps.'
+    heading = t('steps.progress.working')
+    waiting = t('steps.progress.legacy')
   } else if (queued) {
-    heading = `Waiting in line · number ${job.queue_position}`
-    waiting = `${job.queue_position} picture${job.queue_position === 1 ? '' : 's'} ahead of yours.`
+    heading = t('steps.progress.queued', { position: job.queue_position })
+    waiting = t('steps.progress.ahead', { count: job.queue_position ?? 0 })
   } else if (job.status === 'queued') {
-    heading = 'Starting'
-    waiting = 'The server is waking up. The first run takes longer.'
+    heading = t('steps.progress.starting')
+    waiting = t('steps.progress.wakingUp')
   } else if (running) {
-    heading = `Step ${done + 1} of ${counted.length} · ${running.label.toLowerCase()}`
+    heading = t('steps.progress.step', { step: done + 1, total: counted.length, label: stepLabel(running).toLowerCase() })
   }
 
   return (
@@ -53,26 +56,26 @@ export function RunProgress({
           <WeatherSpinner />
         </div>
       )}
-      <section className="run-progress" aria-label="Progress">
+      <section className="run-progress" aria-label={t('steps.progress.label')}>
         <div className="progress-head">
           <h3>
             {heading}
             {waiting && (
-              <HoverTip id={tipId} className="run-why" label={<InfoIcon label="Why it waits" />}>
+              <HoverTip id={tipId} className="run-why" label={<InfoIcon label={t('steps.progress.why')} />}>
                 {waiting}
               </HoverTip>
             )}
           </h3>
           <p>
-            {eta !== null && <b>≈ {Math.max(1, Math.round(eta))} s left</b>}
+            {eta !== null && <b>{t('steps.progress.left', { seconds: Math.max(1, Math.round(eta)) })}</b>}
             {eta !== null && job.elapsed_s > 0 && ' · '}
-            {job.elapsed_s > 0 && `${Math.round(job.elapsed_s)} s so far`}
+            {job.elapsed_s > 0 && t('steps.progress.soFar', { seconds: Math.round(job.elapsed_s) })}
           </p>
         </div>
         <div
           className="bar live"
           role="progressbar"
-          aria-label="Generation progress"
+          aria-label={t('steps.progress.bar')}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent}

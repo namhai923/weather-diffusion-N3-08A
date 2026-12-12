@@ -1,0 +1,1561 @@
+{
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "vi": "Vietnamese"
+  },
+  "site": {
+    "home": "WeatherGen home",
+    "report": "Report",
+    "openApp": "Open the app",
+    "tagline": "Weather for your labeled photos.",
+    "project": "Project",
+    "technicalReport": "Technical report"
+  },
+  "landing": {
+    "documentTitle": "WeatherGen · Clear day to any weather",
+    "hero": {
+      "title": "Clear day to<br/><em>any weather.</em>",
+      "lead": "Turn labeled driving photos into rain, fog, snow, dusk or night, and keep the label boxes where they were.",
+      "open": "Open WeatherGen",
+      "drop": "Drop a photo to try it",
+      "dropOver": "Let go to try it",
+      "note": "Opens the app with your photo.",
+      "compare": "Clear day and {{weather}}: drag to compare",
+      "compareValue": "{{split}}% clear",
+      "yourPhoto": "Your photo",
+      "weather": "Weather",
+      "looks": {
+        "rain": {
+          "chip": "Rain",
+          "tag": "Heavy rain"
+        },
+        "fog": {
+          "chip": "Fog",
+          "tag": "Dense fog"
+        },
+        "snow": {
+          "chip": "Snow",
+          "tag": "Snowfall"
+        },
+        "night": {
+          "chip": "Night",
+          "tag": "Night"
+        }
+      }
+    },
+    "features": {
+      "title": "Everything a weather run needs",
+      "lead": "Pick a weather, watch it work, check it, keep it.",
+      "pick": {
+        "title": "Pick the weather",
+        "copy": "Rain, fog, snow, golden hour, dusk or night. Start from a preset, then fine-tune each slider.",
+        "altWeatherCard": "Weather card: weather and time of day chips",
+        "altFineTune": "Fine-tune sliders: cloudiness, precipitation, fog, wetness, snow"
+      },
+      "steps": {
+        "title": "Watch every step",
+        "copy": "Distance, outlines, repainting, weather, details. You see each one.",
+        "altRepainting": "Step card: Repainting, 30 steps, 9 label boxes held still",
+        "altCheck": "Step card: Label check, 5 of 5 objects found again, Pass"
+      },
+      "labels": {
+        "title": "Made for labels",
+        "alt": "Label check: 5 of 5, Pass, all labels still fit",
+        "pill": "Labels",
+        "legendYours": "your labels",
+        "legendKept": "kept",
+        "legendLost": "lost",
+        "checkFile": "Bring a labels file, or paste boxes.",
+        "checkHeld": "Boxes are held while it repaints.",
+        "checkAfter": "Every label is checked after."
+      },
+      "batch": {
+        "title": "Batch it, check it, keep it",
+        "copy": "Up to 200 photos at once. Each image gets a label check; you keep it, fix it, redo it or drop it.",
+        "altProgress": "Batch progress: all 7 done, 3 pass, 3 review, 1 reject, 90% of labels kept",
+        "altReview": "Review buttons: Keep as is, Keep my fixes, Regenerate, Dump",
+        "pass": "Pass"
+      }
+    },
+    "marquee": {
+      "title": "Every kind of weather",
+      "lead": "Presets to start from, sliders to go further.",
+      "looks": {
+        "clear": "Clear",
+        "partlyCloudy": "Partly cloudy",
+        "overcast": "Overcast",
+        "drizzle": "Drizzle",
+        "heavyRain": "Heavy rain",
+        "stormFog": "Storm + fog",
+        "denseFog": "Dense fog",
+        "snowfall": "Snowfall",
+        "day": "Day",
+        "goldenHour": "Golden hour",
+        "dusk": "Dusk",
+        "night": "Night"
+      }
+    },
+    "story": {
+      "label": "Why WeatherGen",
+      "rain": {
+        "no": "Don’t drive around waiting for rain. That’s slow!",
+        "before": "Instead of waiting for a rainy day…",
+        "after": "…make it rain on the photos you have!",
+        "yes": "Make it rain in a minute. That’s easy!"
+      },
+      "boxes": {
+        "no": "Don’t label it all again. That’s boring!",
+        "before": "Instead of drawing every box again…",
+        "after": "…keep the boxes you already have.",
+        "yes": "Same street, same boxes. That’s the point!"
+      },
+      "check": {
+        "no": "Don’t just hope it worked. That’s risky!",
+        "before": "Instead of hoping for the best…",
+        "after": "…check every label, then you decide.",
+        "yes": "You make the last call. Always."
+      },
+      "rainShout": "RAIN!",
+      "passShout": "PASS!",
+      "keepButton": "Keep"
+    },
+    "loop": {
+      "title": "You know all those clear-day photos you have?",
+      "steps": {
+        "way": "The WeatherGen way",
+        "pick": "Pick a weather",
+        "check": "Check the labels",
+        "keep": "Keep the good ones"
+      }
+    },
+    "intro": {
+      "title": "Same street.<br/>Any weather.",
+      "text": "Hi, I’m the WeatherGen cloud! Give me 45 seconds and I’ll show you how I change the weather and keep an eye on your labels.",
+      "cta": "Try it on your photo",
+      "pressPlay": "Press play!",
+      "video": "WeatherGen in 45 seconds"
+    }
+  },
+  "report": {
+    "title": "WeatherGen · Technical report",
+    "toc": {
+      "label": "Contents",
+      "summary": "Summary",
+      "problem": "1. Problem",
+      "method": "2. Method",
+      "arch": "3. Architecture",
+      "arch-pipeline": "One-image pipeline",
+      "arch-system": "System",
+      "arch-app": "Web app",
+      "results": "4. Results",
+      "results-runs": "Two benchmark runs",
+      "results-ad": "Choosing D from A–D",
+      "results-de": "From D to E",
+      "results-cond": "By condition",
+      "results-night": "5 labeled night images",
+      "limits": "5. Caveats",
+      "feasibility": "6. Feasibility",
+      "roadmap": "7. Roadmap"
+    },
+    "summary": {
+      "kicker": "Project report N3-08A · Weather Diffusion · BDD100K",
+      "title": "Changing the weather in driving photos while keeping the labels",
+      "lead": "WeatherGen turns clear daytime driving photos into rain, fog, snow, sunset or night. Cars, pedestrians and signs stay where they are, so the existing bounding box labels can be reused. The team tried four methods (A–D), chose D, then added an object recovery pass to make method E.",
+      "stats": {
+        "kept": {
+          "label": "objects kept in place",
+          "delta": "<up>▲ 11.7</up> vs D (78.7%)"
+        },
+        "small": {
+          "label": "small, distant objects kept",
+          "delta": "<up>▲ 28.9</up> vs D (50.5%)"
+        },
+        "reject": {
+          "label": "images rejected (Reject)",
+          "delta": "<up>▼ 11 images</up> vs D (16 / 50)"
+        },
+        "perHour": {
+          "label": "usable images per hour on a T4",
+          "delta": "measured on version D"
+        }
+      },
+      "fine": "E's numbers are measured on 50 BDD100K images across 12 weather and lighting conditions, scored with an independent YOLO11m. Details in section 4."
+    },
+    "problem": {
+      "title": "Problem",
+      "intro": "Object detection models for self-driving cars have very few images of rain, fog, snow and night. Taking more photos is expensive and dangerous, and labeling by hand takes a lot of work. The idea: take daytime images that already have labels, change the weather, and keep every object in place so the labels can be reused.",
+      "flowLabel": "Data flow",
+      "flow": {
+        "source": {
+          "title": "Clear daytime image",
+          "sub": "+ BDD100K labels"
+        },
+        "weathergen": {
+          "title": "WeatherGen",
+          "sub": "changes the light, keeps the geometry"
+        },
+        "output": {
+          "title": "Rain, fog, night images…",
+          "sub": "same labels"
+        },
+        "check": {
+          "title": "Automatic check",
+          "sub": "Pass / Review / Reject"
+        },
+        "reviewer": {
+          "title": "Reviewer",
+          "sub": "final decision"
+        }
+      },
+      "whyNot": {
+        "title": "Why not use an image generation model directly",
+        "labels": "<b>Shifted or lost labels.</b> The model redraws car shapes and blurs or erases signs, lights and distant people.",
+        "phantom": "<b>Phantom objects.</b> It adds cars that are not in the source image, which means wrong labels.",
+        "control": "<b>Hard to control.</b> A text prompt cannot smoothly adjust the amount of rain or the density of fog.",
+        "hardware": "<b>Hardware.</b> It has to run on a common GPU (T4), not an H100-class cluster."
+      },
+      "metrics": {
+        "title": "Two evaluation metrics",
+        "kept": {
+          "title": "Share of images that keep the original labels",
+          "sub": "measured automatically, confirmed by manual review"
+        },
+        "perHour": {
+          "title": "Labeled, usable images per hour",
+          "sub": "on one T4 GPU"
+        },
+        "note": "A reviewer always makes the final decision; the system never deletes an image on its own."
+      }
+    },
+    "method": {
+      "title": "Method: from A–D to E",
+      "intro": "The common principle: <b>change the light, not the geometry, then measure again</b>. Every version uses Stable Diffusion 1.5 (Realistic Vision 5.1) and needs no retraining. Click a version to see its idea and results.",
+      "tabs": "Methods",
+      "idea": "Idea",
+      "result": "Results",
+      "limit": "Limitations",
+      "methods": {
+        "A": {
+          "short": "Edge + depth ControlNet, then a physics layer",
+          "idea": "ControlNet on edges (Canny) and depth, then fog, rain and sunlight added with a physics layer.",
+          "result": "Fastest (6.1 s/image) but keeps only 46.7% of objects, so only 49 usable images per hour; small, distant objects blur easily."
+        },
+        "B": {
+          "short": "Change the background before drawing",
+          "idea": "Changes the light on the sky and road before diffusion runs, so colors and context stay stable.",
+          "result": "Stable layout, but the weather sometimes looks unnatural; slowest (18.1 s/image)."
+        },
+        "C": {
+          "short": "Three ControlNets + detail recovery",
+          "idea": "Three ControlNets in parallel (edges, depth, color and texture) with a detail recovery step.",
+          "result": "Closest to real photos (KID 0.89) but only 68.2% of images show the right weather; label keeping falls short."
+        },
+        "D": {
+          "short": "A + B + C combined, object regions pinned",
+          "idea": "Combines the strengths of A, B and C; fixes the rain prompt being cut off; pins object regions (box pinning).",
+          "result": "82.7 usable images per hour, the most of the four versions. Still loses almost half of small, distant objects (keeps only 50.5%)."
+        },
+        "E": {
+          "short": "D + an object region recovery pass",
+          "idea": "Keeps D's pipeline as is and adds a final pass: find objects that were blurred or lost after the weather change, fix just that region locally, then check again.",
+          "result": "Keeps 90.4% of objects (D: 78.7%) and 79.4% of small objects (D: 50.5%), with no image worse than D. In exchange, images look slightly less natural."
+        }
+      }
+    },
+    "arch": {
+      "title": "Architecture",
+      "pipeline": "Pipeline for one image",
+      "pipelineHint": "Click a step to see what it does.",
+      "stepsLabel": "Pipeline steps",
+      "steps": {
+        "prompt": {
+          "name": "Sliders → prompt",
+          "tool": "CLIP · 77 tokens",
+          "body": "6 parameters following the CARLA convention, plus snow, are turned into a prompt and an edit strength. Weather keywords come first so CLIP does not cut them off at its 77-token limit."
+        },
+        "depth": {
+          "name": "Depth map",
+          "tool": "Depth Anything V2",
+          "body": "Runs once per image. The result is used for three things: keeping the layout of distant objects, guiding the background change and computing fog by distance."
+        },
+        "background": {
+          "name": "Background prep",
+          "tool": "SegFormer",
+          "body": "Separates sky, road and cars to apply night or sunset light, a wet road or a snow layer in advance. This way diffusion heads in the right direction from the start."
+        },
+        "diffusion": {
+          "name": "Geometry-locked diffusion",
+          "tool": "3 ControlNet + box pinning",
+          "body": "Canny keeps the outlines, Depth keeps the layout, Tile keeps color and texture. Box pinning holds object regions; E's recovery pass fixes objects that got blurred."
+        },
+        "physics": {
+          "name": "Physics layer and check",
+          "tool": "Koschmieder · YOLO + CLIP",
+          "body": "Fog (Koschmieder on the depth map), rain streaks and snowflakes are drawn from formulas, so they cannot shift any car. Then YOLO and CLIP score the labels independently."
+        }
+      },
+      "system": "System",
+      "sys": {
+        "frontend": {
+          "tag": "Frontend",
+          "body": "Single image, batches of up to 200 images, review queue. Review results are stored in IndexedDB; the server keeps no user images."
+        },
+        "jobLink": "progress + previews",
+        "gpu": {
+          "tag": "GPU backend",
+          "host": "T4 GPU",
+          "body": "Quick preview on CPU (~3s) or diffusion on GPU (~15s). Shuts down after 5 minutes idle."
+        },
+        "eachImage": "each image",
+        "scoreLabels": "label scoring",
+        "verify": {
+          "tag": "Verification",
+          "body": "Compares the original labels with the generated image, checks the target weather and layout, and sorts into Pass / Review / Reject with JSON audit metadata."
+        }
+      },
+      "app": {
+        "title": "Web app",
+        "single": {
+          "title": "Single image",
+          "body": "4 weather groups × 4 times of day, sliders for clouds, rain, fog, wetness, snow and seed. Warns when the source image is already rainy or a night shot. \"How it was made\" shows the depth map, segmentation masks and each step."
+        },
+        "batch": {
+          "title": "Batch run",
+          "body": "Up to 200 images, reads BDD100K 2018 and 2020 labels, matched by file name. Counts Pass / Review / Reject in real time. Exports a <code>.zip</code> with images, <code>.json</code> and <code>results.csv</code>."
+        },
+        "review": {
+          "title": "Review queue",
+          "body": "Reject and Review images come first. Keys: <kbd>K</kbd> keep, <kbd>F</kbd> keep with label fixes, <kbd>R</kbd> regenerate, <kbd>D</kbd> reject, <kbd>Space</kbd> show the source image. Exports the kept images, <code>labels.json</code> and <code>decisions.csv</code>."
+        },
+        "audit": {
+          "title": "Audit trail",
+          "body": "Each box is marked as kept, lost or new. JSON audit metadata records the prompt, parameters, pinned regions and model versions so a run can be reproduced."
+        }
+      }
+    },
+    "results": {
+      "title": "Results",
+      "runs": "Two benchmark runs",
+      "run1": {
+        "tag": "Run 1 · choosing the base method",
+        "pick": "→ D chosen",
+        "i1": "44 BDD100K images (A: 36), 6 conditions",
+        "i2": "YOLO, scored before the physics layer",
+        "i3": "Measures time, VRAM and usable images per hour"
+      },
+      "run2": {
+        "tag": "Run 2 · measuring what E adds",
+        "vs": "vs",
+        "pick": "→ E chosen",
+        "i1": "50 BDD100K image pairs, 12 conditions, seed 42",
+        "i2": "Independent YOLO11m (YOLOv8l is only used to pick E's fixes)",
+        "i3": "No time or VRAM measurements"
+      },
+      "callout": "The two runs use different image sets and detectors, so D's numbers in the two runs cannot be compared directly (66.5% of objects kept in run 1, 78.7% in run 2). Both match labels by object class with IoU ≥ 0.5 and only count boxes the detector finds in the source image; a small box is one under 32 × 32 px.",
+      "ad": "Choosing D from four methods",
+      "adText": "A runs almost three times faster, but most of its images lose labels, so it yields few usable images. D keeps labels best and gets the weather right most often, so it yields the most usable images. C produces the most realistic images, but gets the weather wrong in nearly a third of them. \"Usable\" means an image keeps at least 70% of its objects.",
+      "de": "From D to E on 50 images",
+      "deltas": {
+        "kept": {
+          "name": "Objects kept",
+          "value": "78.7% → 90.4%",
+          "note": "310/343 boxes · ▲ 11.7"
+        },
+        "small": {
+          "name": "Small, distant objects",
+          "value": "50.5% → 79.4%",
+          "note": "77/97 boxes · ▲ 28.9"
+        },
+        "yolov8l": {
+          "name": "By YOLOv8l",
+          "value": "75.0% → 87.9%",
+          "note": "334/380 boxes · ▲ 12.9"
+        },
+        "edges": {
+          "name": "Sign and light edges",
+          "value": "0.730 → 0.880",
+          "note": "▲ 0.150"
+        },
+        "layout": {
+          "name": "Layout (Canny SSIM)",
+          "value": "0.759 → 0.773",
+          "note": "▲ 0.013"
+        },
+        "quality": {
+          "name": "MUSIQ / NIQE",
+          "value": "47.6 → 49.4 / 4.40 → 4.18",
+          "note": "both better"
+        },
+        "weather": {
+          "name": "Right weather (CLIP)",
+          "value": "57.4% → 59.6%",
+          "note": "27 → 28 of 47 · almost unchanged"
+        },
+        "photo": {
+          "name": "Photo realism (CLIP)",
+          "value": "0.476 → 0.445",
+          "note": "▼ less natural"
+        },
+        "mismatch": {
+          "name": "Detections not matching labels",
+          "value": "0.22 → 0.28 / image",
+          "note": "▲ more"
+        }
+      },
+      "decisionsTitle": "Decisions of the automatic check",
+      "decisionsNote": "Image by image: E is better than D on 22 images, equal on 25, worse on 0; 3 images have no objects to score.",
+      "cond": "Across 12 conditions",
+      "condHint": "Click a row to see that condition's sample image below.",
+      "night": "5 hand-labeled night images",
+      "nightRows": {
+        "kept": "Objects kept",
+        "small": "Small objects",
+        "weather": "Right weather"
+      },
+      "nightNote": "A small separate run for the night → day direction. Together with the 11 images in the 50-image run (E 70%), this is still the weakest direction."
+    },
+    "charts": {
+      "metric": "Metric",
+      "methodsAria": "{{metric}}: {{values}}",
+      "method": "Method {{key}}",
+      "images_one": "{{count}} image",
+      "images_other": "{{count}} images",
+      "showTable": "Show the numbers",
+      "cols": {
+        "images": "Images",
+        "secPerImage": "s/image",
+        "perHour": "Images/h",
+        "usefulPerHour": "Usable/h",
+        "kept": "Objects kept",
+        "weather": "Right weather",
+        "reject": "Reject",
+        "kid": "KID ×1000",
+        "vram": "Peak VRAM",
+        "condition": "Condition",
+        "small": "Small objects"
+      },
+      "noData": "no data",
+      "conditionsAria": "{{metric}} by condition, D and E",
+      "rowAria": "{{label}}: D {{d}}, E {{e}}. Show sample image",
+      "rowTip": "Click to see the sample image"
+    },
+    "metrics": {
+      "ad": {
+        "usefulPerHour": {
+          "button": "Usable images/h",
+          "label": "Usable images per hour",
+          "note": "Higher is better · images that keep at least 70% of objects"
+        },
+        "kept": {
+          "button": "Objects kept",
+          "label": "Objects kept",
+          "note": "Higher is better · YOLO, before the physics layer"
+        },
+        "weather": {
+          "button": "Right weather",
+          "label": "Right weather (CLIP)",
+          "note": "Higher is better · 6 conditions"
+        },
+        "reject": {
+          "button": "Reject",
+          "label": "Rejected images",
+          "note": "Lower is better"
+        },
+        "seconds": {
+          "button": "Time/image",
+          "label": "Time per image",
+          "note": "Lower is better · Kaggle T4"
+        },
+        "kid": {
+          "button": "KID",
+          "label": "CLIP KID ×1000",
+          "note": "Lower is better · distance to real BDD100K images"
+        },
+        "vram": {
+          "button": "VRAM",
+          "label": "Peak VRAM",
+          "note": "Lower is better · the T4 has 16 GB"
+        }
+      },
+      "condition": {
+        "independent": {
+          "button": "Objects kept",
+          "label": "Objects kept",
+          "note": "Higher is better"
+        },
+        "small": {
+          "button": "Small objects",
+          "label": "Small objects",
+          "note": "Higher is better"
+        },
+        "weather": {
+          "button": "Right weather",
+          "label": "Right weather (CLIP)",
+          "note": "Higher is better · clear sky has no target weather"
+        },
+        "kid": {
+          "button": "Close to real (KID)",
+          "label": "CLIP KID ×1000",
+          "note": "Lower is better · only 9 conditions have reference images"
+        }
+      }
+    },
+    "decision": {
+      "pass": "Pass",
+      "review": "Review",
+      "reject": "Reject"
+    },
+    "figure": {
+      "pickCondition": "Choose a condition",
+      "compareWith": "Compare E with",
+      "source": "Source image",
+      "versionD": "Version D",
+      "showBoxes": "Show check boxes",
+      "altE": "{{label}}, image made by E",
+      "altD": "{{label}}, image made by D",
+      "altSource": "Source image {{sample}}",
+      "drag": "Drag to compare",
+      "caption": "Figure 1 · {{label}}.",
+      "meta_one": "Sample {{sample}}: D {{dKept}}/{{dTotal}} → E {{eKept}}/{{eTotal}} ({{decision}}) · whole group of {{count}} image: D {{d}} → E {{e}}",
+      "meta_other": "Sample {{sample}}: D {{dKept}}/{{dTotal}} → E {{eKept}}/{{eTotal}} ({{decision}}) · whole group of {{count}} images: D {{d}} → E {{e}}",
+      "gallery": "Figure 2 · All 12 samples (source | E)"
+    },
+    "limits": {
+      "title": "Caveats to keep in mind",
+      "items": {
+        "naturalness": {
+          "num": "0.476 → 0.445",
+          "title": "A small trade-off in naturalness",
+          "body": "To hold objects firmly in place, some small details in E can be slightly sharper than in D. Photo realism drops, KID is higher in 7/9 conditions, and detections not matching labels rise from 0.22 to 0.28 per image."
+        },
+        "weatherCheck": {
+          "num": "59.6%",
+          "title": "The weather check is still weak",
+          "body": "CLIP confirms the right weather on only 28/47 of E's images; for overcast, drizzle and partly cloudy it is 0%, because the change is too subtle. The 97.7% in run 1 was measured on 6 more pronounced conditions."
+        },
+        "nightToDay": {
+          "num": "70%",
+          "title": "Night → day is still the hardest",
+          "body": "E keeps 70% of objects and 27% of small objects, while conditions that start from daytime images reach 82%–100%: the model has to guess the details in dark areas."
+        },
+        "speed": {
+          "num": "82.7",
+          "title": "The speed figure is D's",
+          "body": "Run 2 did not measure time or VRAM, so how much E's recovery pass slows things down is not yet known."
+        },
+        "sample": {
+          "num": "50 images",
+          "title": "The sample is still small",
+          "body": "3–11 images per condition is not enough for reliable statistics. The Pass / Review / Reject thresholds have not been calibrated against manual review."
+        }
+      }
+    },
+    "feasibility": {
+      "title": "Feasibility",
+      "cost": {
+        "title": "Cost",
+        "body": "Training-free. Modal T4 serverless keeps ~6 GB of weights cached and shuts down when idle; it also runs on the free Kaggle T4."
+      },
+      "throughput": {
+        "title": "Throughput",
+        "body": "D: 16.8 s per image, 82.7 usable images per hour, peak VRAM 5.97 GB; batches of up to 200 images, exported straight to <code>labels.json</code> and <code>results.csv</code>."
+      },
+      "quality": {
+        "title": "Quality",
+        "body": "E keeps 90.4% of objects and cuts the number of rejected images by more than 3 times. Every image goes through the automatic check and the manual review queue, with audit metadata."
+      },
+      "deploy": {
+        "title": "Deployment",
+        "body": "Web app on Vercel; the GPU API deploys itself to Modal through GitHub Actions CI/CD (lint, typecheck, pytest, vitest)."
+      },
+      "chosen": {
+        "title": "✓ Chosen approach",
+        "p1": "<b>SD 1.5 + ControlNet + physics layer.</b> Fits in the T4's VRAM; the physics layer (Koschmieder, rain, snow) lets sliders set the strength.",
+        "p2": "<b>Only clear day → bad weather.</b> This is a problem of dimming or changing the light, and it reaches 82%–100% of objects kept."
+      },
+      "rejected": {
+        "title": "✕ Rejected approaches",
+        "p1": "<b>2D → 3D → CARLA simulation.</b> BDD100K has no 3D labels; CARLA uses its own 3D assets, so its images look far from real photos.",
+        "p2": "<b>NVIDIA Cosmos Transfer, FLUX Kontext, Qwen-Image-Edit.</b> Cosmos needs an H100-class GPU; the large image editing models are too heavy for a T4 and hard to control with numeric sliders."
+      }
+    },
+    "roadmap": {
+      "title": "Roadmap",
+      "short": {
+        "when": "Short term",
+        "title": "Large-scale validation",
+        "i1": "Benchmark on hundreds to thousands of images instead of 50.",
+        "i2": "Use decisions.csv to tune the Pass / Review / Reject thresholds.",
+        "i3": "Measure E's time and VRAM; add a detector from outside the YOLO family."
+      },
+      "mid": {
+        "when": "Medium term",
+        "title": "Hard cases and multiple GPUs",
+        "i1": "Smooth the edges when recovering small objects.",
+        "i2": "Improve night → day (currently 70%) and crowded parking lots.",
+        "i3": "Job state in modal.Dict to run several GPUs in parallel."
+      },
+      "long": {
+        "when": "Long term",
+        "title": "More formats and video",
+        "i1": "Import and export COCO, YOLO format, KITTI.",
+        "i2": "Measure the mAP gain from training with extra WeatherGen E data.",
+        "i3": "Dashcam video, with consistent weather across frames."
+      }
+    },
+    "conditions": {
+      "rain": {
+        "label": "Heavy rain",
+        "short": "Heavy rain",
+        "story": "The wet road reflects the light and the rain is dense, yet all 9/9 objects stay in place (version D lost 4)."
+      },
+      "storm": {
+        "label": "Rainstorm",
+        "short": "Rainstorm",
+        "story": "A dark sky and heavy rain on a busy street: E keeps 19/19 objects (100%), including 6 that D lost."
+      },
+      "fog": {
+        "label": "Fog",
+        "short": "Fog",
+        "story": "Fog follows depth, thicker in the distance than up close; E keeps 11/11 objects (D: 9/11)."
+      },
+      "snow": {
+        "label": "Snowfall",
+        "short": "Snowfall",
+        "story": "Snow covers both sides of the road and flakes are falling; all 6/6 parked and moving cars stay in place."
+      },
+      "drizzle": {
+        "label": "Drizzle",
+        "short": "Drizzle",
+        "story": "Light rain on a damp road: across the drizzle group E keeps 100% of objects (7/7), D reaches 71%."
+      },
+      "overcast": {
+        "label": "Overcast",
+        "short": "Overcast",
+        "story": "Harsh sunlight turns into soft, cloudy light; all 5/5 vehicles stay sharp."
+      },
+      "day-to-night": {
+        "label": "Day → Night",
+        "short": "Night",
+        "story": "A daytime street becomes a night scene with street lights and headlights; 12/14 objects kept in a busy scene."
+      },
+      "dusk": {
+        "label": "Dusk",
+        "short": "Dusk",
+        "story": "The sun drops to a late sunset with a warm orange glow; the dusk group keeps 95% of objects and 100% of small objects."
+      },
+      "golden-hour": {
+        "label": "Golden hour",
+        "short": "Golden hour",
+        "story": "Warm golden afternoon light; E keeps 7/7 objects, D keeps 6/7 and D's image was rejected."
+      },
+      "partly-cloudy": {
+        "label": "Partly cloudy",
+        "short": "Partly cloudy",
+        "story": "Light clouds added over a scene with many cars: 16/18 objects kept in the sample and 90% across the group."
+      },
+      "clear": {
+        "label": "Clear sky",
+        "short": "Clear sky",
+        "story": "The clear-sky light is left unchanged to test stability: E keeps 12/14 objects, D keeps 11/14."
+      },
+      "night-to-day": {
+        "label": "Night → Day",
+        "short": "Night → Day",
+        "story": "The hardest direction, from dark to light: the sample scores 4/4 (Pass), the group rises from 65% to 70%, and it still needs more research."
+      }
+    }
+  },
+  "app": {
+    "nav": {
+      "main": "Main",
+      "studio": "Studio",
+      "generate": "Generate",
+      "batch": "Batch",
+      "review": "Review",
+      "reviewQueue": "Review queue",
+      "toReview_one": "{{count}} to review",
+      "toReview_other": "{{count}} to review",
+      "showMenu": "Show the menu",
+      "foldMenu": "Fold the menu",
+      "foldMenuShort": "Fold menu"
+    },
+    "topbar": {
+      "mode": "Mode",
+      "single": "Single",
+      "batch": "Batch"
+    },
+    "title": {
+      "single": "Generate",
+      "batch": "Generate · batch"
+    }
+  },
+  "single": {
+    "status": {
+      "working": "Working",
+      "starting": "Starting"
+    },
+    "toast": {
+      "ready": "Your {{weather}} image is ready",
+      "readyBody": "{{file}} · {{seconds}} s",
+      "failed": "The image could not be made",
+      "sent": "Sent to review"
+    },
+    "beforeAfter": "Before & after",
+    "download": "Download the result",
+    "legend": {
+      "yours": "your labels",
+      "kept": "kept",
+      "lost": "lost",
+      "new": "new",
+      "newTitle": "Found on the result, with no label"
+    },
+    "photo": "Photo",
+    "originalAlt": "original",
+    "overlay": {
+      "labels_one": "{{count}} label",
+      "labels_other": "{{count}} labels",
+      "objects_one": "{{count}} object found",
+      "objects_other": "{{count}} objects found"
+    },
+    "box": {
+      "kept": "{{category}} kept",
+      "lost": "{{category}} lost"
+    },
+    "changePhoto": "Change photo",
+    "drop": {
+      "letGo": "Let go to add it",
+      "prompt": "Drop a photo and labels",
+      "or": "or",
+      "choose": "Choose a photo",
+      "hint": "a clear-day photo",
+      "card": "Drop a photo or a BDD labels file"
+    },
+    "before": "Before",
+    "yourPhoto": "your photo",
+    "result": "Result",
+    "yourPicture": "Your {{weather}} picture",
+    "after": "After",
+    "afterCaption": "{{weather}} · seed {{seed}}",
+    "notClear": {
+      "label": "⚠ {{weather}} photo",
+      "tip": "Clear photos work best. The {{weather}} look may show twice."
+    },
+    "anotherSeed": "Try another seed",
+    "inQueue": "In the review queue",
+    "sendToReview": "Send to review",
+    "settings": "Settings for this run",
+    "run": "Run",
+    "generating": "Generating…",
+    "generate": "Generate"
+  },
+  "run": {
+    "diffusion": {
+      "label": "Real diffusion",
+      "about": "About real diffusion",
+      "on": "On",
+      "onText": "AI redraws the photo (slower)",
+      "off": "Off",
+      "offText": "Quick preview, effects only"
+    },
+    "eta": "≈ {{duration}}",
+    "etaPerPhoto": "≈ {{duration}} per photo",
+    "seed": "Seed",
+    "newSeed": "New random seed",
+    "estimated": "Estimated time {{time}}. {{note}}",
+    "estimatedMany": "Estimated time {{time}} ({{photos}} photos × ≈ {{seconds}} s). {{note}}",
+    "note": {
+      "measured": "from your last run",
+      "typical": "typical; the first run after a pause takes longer"
+    },
+    "duration": {
+      "seconds": "{{s}} s",
+      "minutes": "{{m}} min",
+      "hours": "{{h}} h {{m}} min"
+    },
+    "error": {
+      "lost": "the server lost this job (it restarted); try again",
+      "failed": "the generation failed"
+    },
+    "stepOf": "Step {{step}} of {{total}}"
+  },
+  "weather": {
+    "title": "Weather",
+    "timeOfDay": "Time of day",
+    "fineTune": "Fine-tune",
+    "customTag": "custom",
+    "custom": "Custom",
+    "slider": {
+      "cloudiness": "Cloudiness",
+      "precipitation": "Precipitation",
+      "fog_density": "Fog density",
+      "wetness": "Wetness",
+      "snow": "Snow"
+    },
+    "preset": {
+      "clear": {
+        "label": "Clear",
+        "hint": "no rain, fog or snow"
+      },
+      "rain": {
+        "label": "Rainy",
+        "hint": "heavy rain"
+      },
+      "fog": {
+        "label": "Foggy",
+        "hint": "dense fog"
+      },
+      "snow": {
+        "label": "Snowy",
+        "hint": "snowfall"
+      }
+    },
+    "time": {
+      "day": "Day",
+      "golden": "Golden hour",
+      "dusk": "Dusk",
+      "night": "Night"
+    },
+    "takenAt": "Taken at",
+    "sourceTime": {
+      "auto": "Auto-detect",
+      "daytime": "Day",
+      "dusk": "Dusk",
+      "night": "Night"
+    },
+    "sourceTimeShort": {
+      "auto": "Auto",
+      "daytime": "Day",
+      "dusk": "Dusk",
+      "night": "Night"
+    },
+    "clearDay": {
+      "warn": "Clear by day changes nothing: pick a weather or another time.",
+      "hint": "Clear by day only changes photos taken at dusk or night."
+    },
+    "detected": {
+      "day": "day",
+      "dusk": "dusk",
+      "night": "night",
+      "withWeather": "{{time}}, {{weather}}"
+    },
+    "sourceWeather": {
+      "clear": "clear",
+      "overcast": "overcast",
+      "rainy": "rainy",
+      "foggy": "foggy",
+      "snowy": "snowy"
+    },
+    "verb": {
+      "snow": "Making it snow",
+      "rain": "Making it rain",
+      "fog": "Rolling in the fog",
+      "night": "Turning it to night",
+      "dusk": "Setting the sun",
+      "clouds": "Bringing the clouds",
+      "other": "Painting the weather"
+    }
+  },
+  "steps": {
+    "name": {
+      "source": "{{label}}",
+      "depth": "{{label}}",
+      "scene": "{{label}}",
+      "controls": "{{label}}",
+      "prompt": "{{label}}",
+      "diffusion": "{{label}}",
+      "physics": "{{label}}",
+      "details": "{{label}}",
+      "check": "{{label}}"
+    },
+    "state": {
+      "done": "done",
+      "running": "running",
+      "waiting": "waiting",
+      "skipped": "skipped"
+    },
+    "cardLabel": "{{title}}, {{state}}",
+    "doing": {
+      "source": "Looking at your photo",
+      "depth": "Measuring how far everything is",
+      "scene": "Finding sky, road and cars",
+      "controls": "Tracing the outlines",
+      "prompt": "Writing the prompt",
+      "diffusion": "Starting the model",
+      "physics": "Adding rain, snow and fog",
+      "details": "Bringing back edges and signs",
+      "check": "Looking for every label again"
+    },
+    "physics": {
+      "rain": "Rain on top",
+      "snow": "Snow on top",
+      "fog": "Fog on top",
+      "other": "Weather on top",
+      "note": "Drawn on top: nothing moves",
+      "alt": "The picture with the weather on"
+    },
+    "progress": {
+      "label": "Progress",
+      "finishing": "Finishing up",
+      "working": "Working on it",
+      "legacy": "This older server does not show its steps.",
+      "queued": "Waiting in line · number {{position}}",
+      "ahead_one": "{{count}} picture ahead of yours.",
+      "ahead_other": "{{count}} pictures ahead of yours.",
+      "starting": "Starting",
+      "wakingUp": "The server is waking up. The first run takes longer.",
+      "step": "Step {{step}} of {{total}} · {{label}}",
+      "why": "Why it waits",
+      "left": "≈ {{seconds}} s left",
+      "soFar": "{{seconds}} s so far",
+      "bar": "Generation progress"
+    },
+    "input": {
+      "title": "Your photo",
+      "alt": "The photo being worked on",
+      "about": "About the photo",
+      "byClip": "detected by CLIP",
+      "byBrightness": "guessed from brightness",
+      "looking": "looking…",
+      "labels_one": "{{count}} label",
+      "labels_other": "{{count}} labels",
+      "noLabels": "no labels"
+    },
+    "depth": {
+      "noteFog": "Near is bright. Fog thickens with distance.",
+      "noteKeep": "Near is bright. Keeps far cars in place.",
+      "alt": "Depth map: near is bright, far is dark"
+    },
+    "scene": {
+      "noModel": "No scene model: colour rules instead",
+      "street": "street",
+      "found": "sky, road and cars found",
+      "finds": "Finds sky, road and cars",
+      "lands": {
+        "rain": "rain lands on road and cars",
+        "snow": "snow settles on road and roofs",
+        "fog": "fog thickens in the distance"
+      },
+      "alt": "What segmentation found: sky, road, cars and street lights",
+      "colours": "Colours",
+      "keys": {
+        "sky": "sky",
+        "road": "road",
+        "ground": "ground",
+        "vehicle": "cars",
+        "light": "street lights"
+      }
+    },
+    "controls": {
+      "note": "The shapes the model must keep",
+      "alt": "Canny edge map"
+    },
+    "prompt": {
+      "phrases": "Prompt phrases",
+      "cut": "cut to fit CLIP's 77 tokens",
+      "from": "From <b>{{weather}}</b>.",
+      "fromYours": "From your weather.",
+      "struck": "Struck out = cut, too long for the model.",
+      "preview": "Quick preview, no diffusion",
+      "change": "Change",
+      "keepShapes": "Keep shapes",
+      "keepLayout": "Keep layout",
+      "keepColours": "Keep colours"
+    },
+    "tech": {
+      "clipText": "CLIP text",
+      "physics": "physics"
+    },
+    "diffusion": {
+      "skipped": "Real diffusion is off: this is the quick physics preview.",
+      "alt": "Rough preview of the image being painted",
+      "steps_one": "{{count}} step",
+      "steps_other": "{{count}} steps",
+      "done": "Done",
+      "at": "at {{size}}",
+      "ofSteps": "of {{steps}} steps",
+      "holds_one": "{{count}} label box held still",
+      "holds_other": "{{count}} label boxes held still",
+      "noHolds": "No label boxes to hold still"
+    },
+    "details": {
+      "noteZoom": "Up close: edges and signs brought back from your photo",
+      "note": "Edges and signs brought back from your photo",
+      "alt": "The final picture, its details restored",
+      "closeupAlt": "A close-up of the final picture, its details restored"
+    },
+    "check": {
+      "notRequested": "Not requested",
+      "failed": "The check failed: see the label check above.",
+      "notChecked": "Not checked",
+      "findsLabeled_one": "Finds the {{count}} labeled object again and checks the weather.",
+      "findsLabeled_other": "Finds the {{count}} labeled objects again and checks the weather.",
+      "findsObjects": "Finds the objects again and checks the weather.",
+      "foundAgain_one": "{{kept}} of {{count}} object found again",
+      "foundAgain_other": "{{kept}} of {{count}} objects found again",
+      "nothingToCompare": "Nothing to compare",
+      "weather": "weather"
+    },
+    "runDetails": {
+      "title": "Run details",
+      "model": "Model",
+      "seed": "Seed",
+      "labelsHeld": "Labels held",
+      "distance": "Distance",
+      "seedValue": "{{seed}} (same seed, same image)",
+      "none": "none",
+      "held": "boxes held still during diffusion, small ones longer",
+      "notHeld": "not held: {{why}}",
+      "notUsed": "not used",
+      "unknownModel": "unknown model",
+      "physicsPreview": "physics preview, no diffusion",
+      "noDepth": "no depth",
+      "ramp": "top-to-bottom ramp (no depth model)",
+      "onGpu": "{{what}} on GPU",
+      "onAppleGpu": "{{what}} on Apple GPU",
+      "onCpu": "{{what}} on CPU",
+      "pinSkipped": {
+        "noDiffusion": "no diffusion",
+        "off": "switched off",
+        "noBoxes": "no label boxes",
+        "lcm": "fast mode cannot hold boxes",
+        "noUsableBoxes": "boxes too small to hold"
+      },
+      "download": "Download run record (.json)"
+    },
+    "summary": {
+      "title": "How it was made",
+      "starting": "starting",
+      "onServer": "{{total}} s on the server",
+      "mostly": "{{total}} s · most of it {{label}} ({{seconds}} s)"
+    }
+  },
+  "common": {
+    "show": "Show",
+    "openReview": "Open review",
+    "labelCheck": "Label check",
+    "mascotTag": "cloud",
+    "zoom": {
+      "group": "Zoom",
+      "out": "Zoom out",
+      "outTitle": "Zoom out (−)",
+      "fit": "Fit the image",
+      "fitTitle": "Fit the image (0)",
+      "in": "Zoom in",
+      "inTitle": "Zoom in (+)"
+    },
+    "arrow": {
+      "previous": "Previous image",
+      "next": "Next image",
+      "previousTitle": "Previous (←)",
+      "nextTitle": "Next (→)"
+    },
+    "size": {
+      "small": "small",
+      "medium": "medium",
+      "large": "large"
+    },
+    "check": {
+      "weatherWeak": "weather too weak",
+      "nothingToCheck": "Nothing to check",
+      "nothingChecked": "Nothing could be checked",
+      "weatherNotChecked": "Weather not checked",
+      "matchedLabels": "{{kept}} of {{total}} labels matched",
+      "onlyMatchedLabels": "Only {{kept}} of {{total}} labels matched",
+      "matchedObjects": "{{kept}} of {{total}} objects matched",
+      "onlyMatchedObjects": "Only {{kept}} of {{total}} objects matched",
+      "oneLabelKept": "1 label kept",
+      "oneObjectKept": "1 object kept",
+      "allLabelsKept": "all {{total}} labels kept",
+      "allObjectsKept": "all {{total}} objects kept",
+      "lostItem_one": "{{count}} {{size}} {{category}}",
+      "lostItem_other": "{{count}} {{size}} {{category}}s",
+      "lost": "{{items}} lost"
+    }
+  },
+  "toast": {
+    "close": "Close: {{title}}",
+    "region": "Notifications",
+    "undo": "Undo",
+    "show": "Show"
+  },
+  "labels": {
+    "input": {
+      "boxes": {
+        "fileLabel": "Labels file for this photo",
+        "about": "a BDD100K .json, or boxes in photo pixels",
+        "example": "[{\"category\": \"car\", \"box\": [x1, y1, x2, y2]}]"
+      },
+      "bdd": {
+        "fileLabel": "Labels file",
+        "about": "BDD100K .json, matched by file name",
+        "example": "[{\"name\": \"a.jpg\", \"labels\": [{\"category\": \"car\", \"box\": [x1, y1, x2, y2]}]}]"
+      },
+      "waits": "{{file}}: waits for a photo",
+      "notIn": "This photo is not in {{file}}",
+      "theseLabels": "these labels",
+      "button": "Labels",
+      "about": "About labels",
+      "with": "With",
+      "without": "Without",
+      "foundForYou": "objects are found for you",
+      "none": "No labels: objects are found for you",
+      "importFile": "Import file",
+      "clear": "Clear",
+      "done": "Done"
+    },
+    "toast": {
+      "replaced": "Labels replaced",
+      "cleared": "Labels cleared"
+    },
+    "editor": {
+      "box": "Labels",
+      "paste": "Paste labels here",
+      "or": "or",
+      "importAFile": "Import a file"
+    },
+    "decision": {
+      "pass": {
+        "badge": "Pass",
+        "headline": "Labels still fit"
+      },
+      "review": {
+        "badge": "Needs review",
+        "headline": "Have a look before you keep it"
+      },
+      "reject": {
+        "badge": "Rejected",
+        "headline": "Some labels may not fit any more"
+      }
+    },
+    "check": {
+      "generatedAlt": "generated",
+      "boxKept": "{{category}} ({{size}}) kept",
+      "boxLost": "{{category}} ({{size}}) lost",
+      "boxNew": "new {{label}} ({{score}})",
+      "region": "Label check",
+      "notChecked": "Not checked",
+      "didNotRun": "The check did not run.",
+      "allFit": "All labels still fit",
+      "yourLabels": "your labels",
+      "originalObjects": "objects in the original",
+      "theWeather": "the weather",
+      "matched": "{{kept}} of {{total}} matched",
+      "nothingToCompare": "Nothing to compare",
+      "newWithoutLabel": "{{n}} new without a label",
+      "about": "About this check",
+      "comparedWith": "Compared with",
+      "notCompared": "Not compared",
+      "notFound": "{{n}} not found in your photo",
+      "cantCheck": "{{n}} can't be checked",
+      "listJoin": ", ",
+      "weather": "Weather",
+      "looksLike": "looks like {{target}}",
+      "notLike": "doesn't look like {{target}}",
+      "layout": "Layout",
+      "layoutValue": "{{percent}}% like the original"
+    },
+    "parse": {
+      "boxesNotJson": "Boxes must be JSON, e.g. [[100, 200, 180, 260]]",
+      "boxShape": "Each box must be [x1, y1, x2, y2] (4 numbers) or {\"box\": [x1, y1, x2, y2], \"category\": \"car\"}, or BDD100K labels with \"box2d\"",
+      "boxOrder": "Box [{{box}}] needs x2 > x1 and y2 > y1",
+      "notJson": "The labels are not JSON",
+      "expectedBdd": "Expected BDD100K labels: one image, or a list of images, with \"name\" and \"labels\"",
+      "notLabelsFile": "{{name}}: not a labels file",
+      "missingComma": "Line {{line}}: a comma is missing at the end",
+      "invalidJson": "Line {{line}}: this is not valid JSON",
+      "notInIt": "this photo is not in it",
+      "forPhoto_one": "{{count}} label for this photo",
+      "forPhoto_other": "{{count}} labels for this photo",
+      "photosMatched": "{{matched}} of {{total}} photos matched"
+    }
+  },
+  "batch": {
+    "import": {
+      "title": "Photos & labels",
+      "letGo": "Let go to add them",
+      "drop": "Drop photos and labels",
+      "or": "or",
+      "choose": "Choose files",
+      "photosInput": "Photos",
+      "limit": "clear-day photos, up to {{max}}",
+      "count_one": "{{count}} photo",
+      "count_other": "{{count}} photos",
+      "ofMax": "of {{max}}",
+      "removeAll": "Remove all",
+      "chosen": "Chosen photos",
+      "takenAt": "Photos taken at"
+    },
+    "thumb": {
+      "remove": "Remove",
+      "removeName": "Remove {{name}}",
+      "labels": "labels",
+      "noLabels": "no labels"
+    },
+    "add": {
+      "label": "Add photos",
+      "letGo": "Let go to add"
+    },
+    "toast": {
+      "duplicates": "{{n}} already in the batch",
+      "overLimit": "{{n}} over the limit of {{max}}",
+      "leftOut_one": "Left out {{count}} photo",
+      "leftOut_other": "Left out {{count}} photos",
+      "pass": "{{n}} pass",
+      "review": "{{n}} to review",
+      "reject": "{{n}} reject",
+      "failed": "{{n}} failed",
+      "cancelled": "{{n}} cancelled",
+      "done_one": "Batch done: {{count}} image",
+      "done_other": "Batch done: {{count}} images"
+    },
+    "status": {
+      "paused": "Paused",
+      "running": "{{finished}} of {{total}}"
+    },
+    "settings": "Batch settings",
+    "run": {
+      "label": "Batch run",
+      "new": "New batch",
+      "generating": "Generating…",
+      "generate": "Generate",
+      "generateCount_one": "Generate {{count}} image",
+      "generateCount_other": "Generate {{count}} images"
+    },
+    "tiles": {
+      "pass": {
+        "name": "Pass",
+        "note": "ready to use"
+      },
+      "review": {
+        "name": "Review",
+        "note": "worth a look"
+      },
+      "reject": {
+        "name": "Reject",
+        "note": "likely a miss"
+      }
+    },
+    "progress": {
+      "region": "Batch progress",
+      "took": "Took {{time}}",
+      "left": "About {{time}} left",
+      "perHour": "{{rate}} images an hour",
+      "failed": "{{n}} failed",
+      "cancelled": "{{n}} cancelled",
+      "allDone": "All {{total}} done",
+      "pausedAt": "Paused at <num>{{n}}</num> of {{total}}",
+      "countDone": "<num>{{n}}</num> of {{total}} done",
+      "download": "Download {{n}} (.zip)",
+      "review_one": "Review {{count}} image",
+      "review_other": "Review {{count}} images",
+      "openReview": "Open review queue",
+      "resume": "Resume",
+      "pause": "Pause",
+      "cancelRest": "Cancel the rest",
+      "results": "Results so far",
+      "showAll": "Show all photos",
+      "showOnly": "Show only these",
+      "keptOf": "{{kept}} of {{total}} labels kept",
+      "kept": "labels kept"
+    },
+    "item": {
+      "notChecked": "Not checked",
+      "cancelled": "Cancelled",
+      "failed": "Failed",
+      "inLine": "In line",
+      "working": "Working",
+      "expectsClear": "The generator expects clear-weather photos",
+      "sourceWeather": "{{weather}} original",
+      "takeOut": "Take out",
+      "takeOutName": "Take {{name}} out of the batch"
+    },
+    "sheet": {
+      "region": "Batch photos",
+      "title": "Photos",
+      "failed": "{{n}} failed",
+      "showAll": "Show all",
+      "addToBatch": "Add photos to the batch",
+      "none": "None with this call."
+    },
+    "now": {
+      "title": "Now making",
+      "startingNext": "Starting the next photo…",
+      "finishingSent": "Finishing the photos already sent…",
+      "break": "Taking a break",
+      "stillWaiting_one": "{{count}} photo still waiting",
+      "stillWaiting_other": "{{count}} photos still waiting",
+      "before": "Before",
+      "after": "After"
+    },
+    "dialog": {
+      "kept": "{{n}} kept",
+      "lost": "{{n}} lost",
+      "new": "{{n}} new",
+      "newTitle": "Found on the result, with no label",
+      "waiting": "Waiting in line",
+      "images": "Images",
+      "position": "{{n}} of {{total}}",
+      "download": "Download image",
+      "close": "Close",
+      "originalAlt": "original",
+      "toggleTitle": "Hide or show (H)",
+      "hideBoxes": "Hide boxes",
+      "showBoxes": "Show boxes",
+      "clickBox": "Click a box to zoom in"
+    }
+  },
+  "review": {
+    "storageError": "Could not save in this browser: {{error}}",
+    "regen": {
+      "labelsLost_one": "{{count}} label lost",
+      "labelsLost_other": "{{count}} labels lost",
+      "weatherWeak": "weather too weak",
+      "button": "Regenerate",
+      "suggested": "Suggested: {{why}}",
+      "picks": {
+        "again": {
+          "name": "Try again",
+          "note": "Same weather, new seed"
+        },
+        "softer": {
+          "name": "Softer weather",
+          "note": "Safer for the labels"
+        },
+        "stronger": {
+          "name": "Stronger weather",
+          "note": "When it barely shows"
+        }
+      }
+    },
+    "allDone": {
+      "region": "All reviewed",
+      "title": "All {{n}} reviewed",
+      "summary": "{{keep}} kept as is · {{fixed}} fixed · {{dump}} dumped"
+    },
+    "show": {
+      "group": "Show",
+      "before": "Before",
+      "after": "After",
+      "flick": "Flick",
+      "wipe": "Wipe",
+      "flickTitle": "Flicks between them; or hold Space for the original",
+      "wipeTitle": "Drag the line between before and after"
+    },
+    "stamp": {
+      "keep": "Kept",
+      "fixed": "Kept, fixed",
+      "dump": "Dumped"
+    },
+    "steps": {
+      "step": "Step {{n}} of {{total}} · {{label}}",
+      "done": "Done",
+      "starting": "Starting",
+      "diffusion": "{{n}} of {{total}}",
+      "strip": "Steps"
+    },
+    "auto": {
+      "pass": "Pass",
+      "review": "Review",
+      "reject": "Reject"
+    },
+    "mine": {
+      "keep": "Kept",
+      "fixed": "Fixed",
+      "dump": "Dumped"
+    },
+    "notChecked": "Not checked",
+    "passedWaiting_one": "{{count}} passed image waits",
+    "passedWaiting_other": "{{count}} passed images wait",
+    "reviewThemToo": "Review them too",
+    "call": {
+      "keep": {
+        "ask": "Keep as is",
+        "done": "Kept as is"
+      },
+      "fixed": {
+        "ask": "Keep my fixes",
+        "done": "Kept my fixes"
+      },
+      "dump": {
+        "ask": "Dump",
+        "done": "Dumped"
+      },
+      "takeBack": "Press again to take it back",
+      "changedLabels": "You changed the labels",
+      "changeFirst": "Change a label first"
+    },
+    "asked": "{{weather}} · seed {{seed}}",
+    "calls": {
+      "keep": {
+        "name": "Keep as is",
+        "when": "looks right"
+      },
+      "fixed": {
+        "name": "Keep my fixes",
+        "when": "after you move a box"
+      },
+      "again": {
+        "name": "Regenerate",
+        "when": "try another picture"
+      },
+      "dump": {
+        "name": "Dump",
+        "when": "not usable"
+      }
+    },
+    "keys": {
+      "title": "Keyboard shortcuts",
+      "keep": "Keep as is",
+      "fixes": "Keep fixes",
+      "regenerate": "Regenerate",
+      "dump": "Dump",
+      "prevNext": "Prev / next",
+      "hold": "Hold: original",
+      "drawBox": "Draw box",
+      "select": "Select",
+      "deleteBox": "Delete box",
+      "undo": "Undo",
+      "hideLabels": "Hide labels",
+      "boxZoom": "Box zoom",
+      "zoom": "Zoom",
+      "fit": "Fit",
+      "scroll": "Zoom",
+      "move": "Move",
+      "scrollKey": "Scroll",
+      "dragKey": "Drag"
+    },
+    "toast": {
+      "ready": "New image ready to review",
+      "readyBody": "{{name}} · seed {{seed}}",
+      "failed": "Regenerate failed",
+      "removed_one": "Removed {{count}} reviewed image",
+      "removed_other": "Removed {{count}} reviewed images",
+      "removedBody": "Download the decisions first if you need them."
+    },
+    "tried": {
+      "wasSeed": "was seed {{seed}}",
+      "wasOf": "was {{kept}} of {{total}}",
+      "same": "same as before",
+      "was": "was {{kept}}"
+    },
+    "title": "Review queue",
+    "current": "Current image",
+    "images": "Images",
+    "position": "{{n}} of {{total}}",
+    "saved": "Saved in this browser",
+    "empty": {
+      "region": "Nothing to review",
+      "title": "Nothing to review yet",
+      "runBatch": "Run a batch",
+      "generateOne": "Generate one image"
+    },
+    "runAnother": "Run another batch",
+    "underReview": "Image under review",
+    "tryingSeed": "Trying seed {{seed}}",
+    "decision": "Decision",
+    "labelsChanged": "Labels changed",
+    "resetLabels": "Reset labels",
+    "bringBackTitle": "Bring back: the image from before Regenerate",
+    "bringBack": "Bring back",
+    "side": "Queue and export",
+    "queue": {
+      "region": "To review",
+      "progress": "Review progress",
+      "reviewed": "<b>{{n}}</b> of {{total}} reviewed",
+      "about": "About the score",
+      "score": "Score",
+      "scoreText": "counts only “Keep as is”",
+      "order": "Order",
+      "orderText": "rejects first, then reviews",
+      "auto": "Auto",
+      "agreed": "agreed with you on {{n}} of {{total}}",
+      "list": "List"
+    },
+    "stats": {
+      "todo": "to go",
+      "keep": "kept",
+      "fixed": "fixed",
+      "dump": "dumped",
+      "showAll": "Show all",
+      "show": {
+        "todo": "Show to go",
+        "keep": "Show kept",
+        "fixed": "Show fixed",
+        "dump": "Show dumped"
+      }
+    },
+    "list": {
+      "todo": "To go",
+      "keep": "Kept",
+      "fixed": "Fixed",
+      "dump": "Dumped",
+      "all": "All",
+      "fourCalls": "Your four calls",
+      "noneToGo": "None to go.",
+      "noneHere": "None here."
+    },
+    "passed": {
+      "hide": "Hide the {{n}} passed",
+      "show": "{{n}} passed the check"
+    },
+    "export": {
+      "title": "Export",
+      "download": "Download {{n}} reviewed (.zip)",
+      "clearLabel": "Clear reviewed from this browser",
+      "clear": "Clear reviewed",
+      "about": "What the zip holds",
+      "images": "Images",
+      "imagesText": "the ones you kept",
+      "labels": "Labels",
+      "labelsText": "one BDD100K .json",
+      "calls": "Calls",
+      "callsText": "yours and the check’s (decisions.csv)",
+      "nothing": "Nothing reviewed yet"
+    },
+    "editor": {
+      "categoryLabel": "Category: {{category}}",
+      "none": "none",
+      "noCategory": "no category",
+      "category": "Category",
+      "wipe": "Before and after",
+      "toolbar": "Edit labels",
+      "selectTitle": "Select and move (V)",
+      "select": "Select and move",
+      "drawTitle": "Draw a box (B)",
+      "draw": "Draw a box",
+      "deleteTitle": "Delete box (Del)",
+      "delete": "Delete box",
+      "undoTitle": "Undo (Ctrl+Z)",
+      "undo": "Undo",
+      "showLabelsTitle": "Show labels (H)",
+      "hideLabelsTitle": "Hide labels (H)",
+      "hideLabels": "Hide labels",
+      "originalAlt": "original",
+      "lostHere": "{{category}}: lost here",
+      "addNew": "Add the new {{label}} as a label",
+      "newObject": "new {{label}}",
+      "add": "+ Add",
+      "box": "box",
+      "boxLabel": "{{category}}, {{status}}",
+      "boxTitle": "{{category}} ({{status}})",
+      "status": {
+        "kept": "kept",
+        "lost": "lost",
+        "unchecked": "unchecked",
+        "edited": "edited"
+      },
+      "yours_one": "{{count}} label of yours",
+      "yours_other": "{{count}} labels of yours",
+      "zoomBoxTitle": "Zoom to this box (Z)",
+      "zoomIn": "Zoom in",
+      "kept": "{{n}} kept",
+      "lost": "{{n}} lost",
+      "notChecked": "{{n}} not checked",
+      "new": "{{n}} new",
+      "newTitle": "Found on the result, with no label: point at it to add it",
+      "editedCount": "{{n}} yours"
+    }
+  }
+}

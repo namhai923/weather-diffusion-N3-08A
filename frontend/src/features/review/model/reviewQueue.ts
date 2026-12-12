@@ -3,6 +3,7 @@
 // reviewer's work. A failed save is shown, never thrown: the queue keeps working in memory.
 // It lives outside React (one per app, made by the shell); views read it with useReviewQueue.
 import { useSyncExternalStore } from 'react'
+import i18n from '../../../shared/i18n/i18n'
 import { makeItem, type NewReviewItem, type ReviewItem } from './review'
 
 export type ReviewQueueSnapshot = {
@@ -20,7 +21,7 @@ export function createReviewQueue(store: ReviewStore = browserStore()) {
     snap = { ...snap, ...patch }
     listeners.forEach((l) => l())
   }
-  const fail = (e: unknown) => set({ storageError: `Could not save in this browser: ${e instanceof Error ? e.message : String(e)}` })
+  const fail = (e: unknown) => set({ storageError: i18n.t('review.storageError', { error: e instanceof Error ? e.message : String(e) }) })
 
   const ready: Promise<void> = store
     .all()

@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type JobStep, type SourceLook } from '../shared/api/client'
 import { answerJobs, job, json, verification } from '../shared/api/fakeServer'
 import { parseBoxes } from '../shared/lib/labels'
-import App from './App'
+import { renderApp } from './renderApp'
 
 // Whole-app journeys through the single image view: photo, labels, weather, run, result, check.
 
@@ -13,12 +13,12 @@ beforeAll(() => Promise.all([import('../features/batch'), import('../features/re
 
 afterEach(() => {
   vi.restoreAllMocks()
-  window.location.hash = '' // a toast action may have moved to another view
+  window.history.replaceState(null, '', '/app') // a toast action may have moved to another view
 })
 
 describe('Single image', () => {
-  it('disables Generate until an image is chosen', () => {
-    render(<App />)
+  it('disables Generate until an image is chosen', async () => {
+    await renderApp()
     expect(screen.getByRole('button', { name: 'Generate' })).toBeDisabled()
   })
 
@@ -26,7 +26,7 @@ describe('Single image', () => {
     URL.createObjectURL = vi.fn(() => 'blob:preview')
     URL.revokeObjectURL = vi.fn()
     const fetchMock = answerJobs({ image: 'AAAA', meta: { fog_density: 0 } })
-    render(<App />)
+    await renderApp()
     const file = new File(['x'], 'a.jpg', { type: 'image/jpeg' })
     await userEvent.upload(screen.getByLabelText('Photo'), file)
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
@@ -43,7 +43,7 @@ describe('Single image', () => {
     URL.createObjectURL = vi.fn(() => 'blob:preview')
     URL.revokeObjectURL = vi.fn()
     const fetchMock = answerJobs({ image: 'AAAA', meta: {} })
-    render(<App />)
+    await renderApp()
     expect(screen.getByRole('radio', { name: 'Day' })).toBeChecked()
     expect(screen.queryByLabelText(/Sun (altitude|azimuth)/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: 'Golden hour' }))
@@ -59,7 +59,7 @@ describe('Single image', () => {
     URL.createObjectURL = vi.fn(() => 'blob:preview')
     URL.revokeObjectURL = vi.fn()
     const fetchMock = answerJobs({ image: 'AAAA', meta: {} })
-    render(<App />)
+    await renderApp()
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     await userEvent.click(screen.getByRole('button', { name: 'Labels' }))
     expect(screen.getByRole('textbox', { name: 'Labels' })).toHaveFocus()
@@ -92,7 +92,7 @@ describe('Single image', () => {
       target_text: 'a photo of a street at night',
     })
     answerJobs({ image: 'AAAA', meta: {}, verification: check })
-    render(<App />)
+    await renderApp()
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     const panel = await screen.findByRole('region', { name: 'Label check' })
@@ -113,7 +113,7 @@ describe('Single image', () => {
           verification: null,
           verification_error: "check unavailable: ImportError: No module named 'ultralytics'",
         })
-    render(<App />)
+    await renderApp()
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     const panel = await screen.findByRole('region', { name: 'Label check' })
@@ -125,14 +125,14 @@ describe('Single image', () => {
     URL.createObjectURL = vi.fn(() => 'blob:preview')
     URL.revokeObjectURL = vi.fn()
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ detail: 'diffusion needs a GPU' }, 503))
-    render(<App />)
+    await renderApp()
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('503: diffusion needs a GPU')
   })
 
   it('picks the weather and the time of day separately', async () => {
-    render(<App />)
+    await renderApp()
     expect(screen.getByRole('radio', { name: 'Rainy' })).toBeChecked() // the default
     expect(screen.getByRole('radio', { name: 'Day' })).toBeChecked()
     await userEvent.click(screen.getByRole('radio', { name: 'Night' }))
@@ -155,7 +155,7 @@ describe('Single image', () => {
     URL.createObjectURL = vi.fn(() => 'blob:preview')
     URL.revokeObjectURL = vi.fn()
     const fetchMock = answerJobs({ image: 'AAAA', meta: {} })
-    render(<App />)
+    await renderApp()
     const bdd = JSON.stringify([
       { name: 'a.jpg', labels: [{ category: 'car', box2d: { x1: 1, y1: 2, x2: 30, y2: 40 } }] },
       { name: 'other.jpg', labels: [] },
@@ -172,7 +172,7 @@ describe('Single image', () => {
   it('takes a photo dropped on the photo card', async () => {
     URL.createObjectURL = vi.fn(() => 'blob:dropped')
     URL.revokeObjectURL = vi.fn()
-    render(<App />)
+    await renderApp()
     const photo = new File(['x'], 'dropped.jpg', { type: 'image/jpeg' })
     const card = screen.getByRole('region', { name: 'Before & after' })
     const dataTransfer = { files: [photo], types: ['Files'], dropEffect: 'none' }
@@ -193,7 +193,7 @@ describe('Single image', () => {
     URL.revokeObjectURL = vi.fn()
     let reply: (r: Response) => void = () => {}
     vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise((resolve) => (reply = resolve)))
-    render(<App />)
+    await renderApp()
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     await userEvent.click(screen.getByRole('radio', { name: 'Rainy' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
@@ -213,7 +213,7 @@ describe('Single image', () => {
     URL.createObjectURL = vi.fn(() => 'blob:preview')
     URL.revokeObjectURL = vi.fn()
     const fetchMock = answerJobs({ image: 'AAAA', meta: {} })
-    render(<App />)
+    await renderApp()
     const photoCard = screen.getByRole('region', { name: 'Before & after' })
     expect(within(photoCard).queryByRole('button', { name: /taken at/i })).not.toBeInTheDocument() // no photo yet
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
@@ -234,7 +234,7 @@ describe('Single image', () => {
     URL.createObjectURL = vi.fn(() => 'blob:preview')
     URL.revokeObjectURL = vi.fn()
     const fetchMock = answerJobs({ image: 'AAAA', meta: {} })
-    render(<App />)
+    await renderApp()
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Try another seed' }))
@@ -273,7 +273,7 @@ describe('Single image', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
       String(input).endsWith('/api/jobs') ? json(running, 202) : new Promise<Response>((resolve) => (finish = resolve)),
     )
-    render(<App />)
+    await renderApp()
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
 
@@ -307,7 +307,7 @@ describe('Single image', () => {
         ? json({ detail: 'Not Found' }, 404)
         : new Promise<Response>((resolve) => (reply = resolve)),
     )
-    render(<App />)
+    await renderApp()
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     expect(await screen.findByRole('status')).toHaveTextContent('does not show its steps')
@@ -331,7 +331,7 @@ describe('Single image', () => {
       used_timeofday: 'night',
     }
     const fetchMock = answerJobs({ image: 'AAAA', meta: {}, source })
-    render(<App />)
+    await renderApp()
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     await screen.findByAltText('generated')
@@ -349,7 +349,7 @@ describe('Single image', () => {
     URL.createObjectURL = vi.fn(() => 'blob:preview')
     URL.revokeObjectURL = vi.fn()
     answerJobs({ image: 'AAAA', meta: {} })
-    render(<App />)
+    await renderApp()
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     await screen.findByAltText('generated')
@@ -374,7 +374,7 @@ describe('Single image', () => {
       await gate
       return json(job({ result: { image: 'AAAA', meta: {} } }), 202)
     })
-    render(<App />)
+    await renderApp()
     await userEvent.upload(screen.getByLabelText('Photo'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /Batch/ }))

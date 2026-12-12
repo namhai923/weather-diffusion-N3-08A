@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import i18n from '../../../shared/i18n/i18n'
 import { stepSummary } from '../../../shared/api/run'
 import { stem } from '../../../shared/lib/export'
 import { MascotAsleep } from '../../../shared/ui/mascot/Mascot'
@@ -10,28 +12,28 @@ import { isOpenable, jobShare, matches, type Filter } from '../model/progress'
 import { AddTile } from './AddTile'
 import type { RunState } from '../model/batchRun'
 
-const DECISION_LABEL = { pass: 'Pass', review: 'Review', reject: 'Reject' } as const
-
 // The check's call on an image that came back, on its picture; nothing before that.
 function Verdict({ item }: { item: BatchItem }) {
+  const { t } = useTranslation()
   const v = item.result?.verification
-  if (item.status === 'done' && v) return <span className={`badge ${v.decision}`}>{DECISION_LABEL[v.decision]}</span>
-  if (item.status === 'done') return <span className="status-pill">Not checked</span>
-  if (item.status === 'cancelled') return <span className="status-pill">Cancelled</span>
+  if (item.status === 'done' && v) return <span className={`badge ${v.decision}`}>{t(`batch.tiles.${v.decision}.name`)}</span>
+  if (item.status === 'done') return <span className="status-pill">{t('batch.item.notChecked')}</span>
+  if (item.status === 'cancelled') return <span className="status-pill">{t('batch.item.cancelled')}</span>
   if (item.status === 'failed')
     return (
       <span className="status-pill failed" title={item.error ?? undefined}>
-        Failed
+        {t('batch.item.failed')}
       </span>
     )
   return null
 }
 
 // The line under an image: why the check made its call, or where a photo on the server is.
+// Called while rendering, so its words follow the language.
 function noteOf(item: BatchItem): string {
   if (item.status === 'failed') return item.error ?? ''
-  if (item.status === 'queued') return 'In line'
-  if (item.status === 'running') return stepSummary(item.job) ?? 'Working' // an older server reports no steps
+  if (item.status === 'queued') return i18n.t('batch.item.inLine')
+  if (item.status === 'running') return stepSummary(item.job) ?? i18n.t('batch.item.working') // an older server reports no steps
   const v = item.result?.verification
   return v ? checkNote(v) : ''
 }
@@ -81,6 +83,7 @@ function Thumb({
   onOpen: (key: string) => void
   onRemove?: (key: string) => void
 }) {
+  const { t } = useTranslation()
   const name = stem(item.file.name)
   const out = item.result?.image ? `data:image/jpeg;base64,${item.result.image}` : null
   const openable = isOpenable(item)
@@ -92,10 +95,10 @@ function Thumb({
         {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : <span className="bthumb-blank" />}
         {out && <img className="bthumb-result" src={out} alt="" />}
         <span className="bthumb-tags">
-          {!item.hasLabels && showLabels && <small>no labels</small>}
+          {!item.hasLabels && showLabels && <small>{t('batch.thumb.noLabels')}</small>}
           {look?.not_clear && (
-            <small className="source-tag" title="The generator expects clear-weather photos">
-              {look.weather} original
+            <small className="source-tag" title={t('batch.item.expectsClear')}>
+              {t('batch.item.sourceWeather', { weather: look.weather })}
             </small>
           )}
         </span>
@@ -126,7 +129,7 @@ function Thumb({
         {note}
       </span>
       {onRemove && item.status === 'waiting' && (
-        <button type="button" className="thumb-remove" aria-label={`Take ${name} out of the batch`} title="Take out" onClick={() => onRemove(item.key)}>
+        <button type="button" className="thumb-remove" aria-label={t('batch.item.takeOutName', { name })} title={t('batch.item.takeOut')} onClick={() => onRemove(item.key)}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
@@ -161,6 +164,7 @@ export function PhotoSheet({
   onRemove: (key: string) => void
   onAdd: ((files: File[]) => void) | null // null: the batch takes no more photos
 }) {
+  const { t } = useTranslation()
   const list = useRef<HTMLUListElement>(null)
   const fresh = useFreshKeys(items)
   const running = state === 'running' || state === 'paused'
@@ -179,21 +183,21 @@ export function PhotoSheet({
   }, [working])
 
   return (
-    <section className="card photo-sheet" aria-label="Batch photos">
+    <section className="card photo-sheet" aria-label={t('batch.sheet.region')}>
       <div className="sheet-head">
-        <h3>Photos</h3>
+        <h3>{t('batch.sheet.title')}</h3>
         {failed > 0 && filter !== 'failed' && (
           <button type="button" className="secondary sheet-filter" onClick={() => onFilter('failed')}>
-            {failed} failed
+            {t('batch.sheet.failed', { n: failed })}
           </button>
         )}
         {filter !== 'all' && (
           <button type="button" className="secondary sheet-filter" onClick={() => onFilter('all')}>
-            Show all
+            {t('batch.sheet.showAll')}
           </button>
         )}
       </div>
-      <ul className="bthumb-list" aria-label="Photos" ref={list}>
+      <ul className="bthumb-list" aria-label={t('batch.sheet.title')} ref={list}>
         {shown.map((i) => (
           <Thumb
             key={i.key}
@@ -205,29 +209,28 @@ export function PhotoSheet({
             onRemove={running ? onRemove : undefined}
           />
         ))}
-        {onAdd && filter === 'all' && <AddTile label="Add photos to the batch" photosOnly onFiles={onAdd} />}
+        {onAdd && filter === 'all' && <AddTile label={t('batch.sheet.addToBatch')} photosOnly onFiles={onAdd} />}
       </ul>
-      {shown.length === 0 && <p className="muted empty-rows">None with this call.</p>}
+      {shown.length === 0 && <p className="muted empty-rows">{t('batch.sheet.none')}</p>}
     </section>
   )
 }
 
 // "Now making" while nothing is on the server: the next photo is on its way, or the batch rests.
 function Resting({ items, state, onResume }: { items: BatchItem[]; state: RunState; onResume: () => void }) {
-  if (state === 'running') return <p className="muted">Starting the next photo…</p>
-  if (items.some((i) => i.status === 'queued')) return <p className="muted">Finishing the photos already sent…</p>
+  const { t } = useTranslation()
+  if (state === 'running') return <p className="muted">{t('batch.now.startingNext')}</p>
+  if (items.some((i) => i.status === 'queued')) return <p className="muted">{t('batch.now.finishingSent')}</p>
   const left = items.filter((i) => i.status === 'waiting').length
   return (
     <div className="now-asleep">
       <MascotAsleep />
       <p>
-        <b>Taking a break</b>
-        <span className="muted">
-          {left} photo{left === 1 ? '' : 's'} still waiting
-        </span>
+        <b>{t('batch.now.break')}</b>
+        <span className="muted">{t('batch.now.stillWaiting', { count: left })}</span>
       </p>
       <button type="button" className="primary" onClick={onResume}>
-        Resume
+        {t('batch.progress.resume')}
       </button>
     </div>
   )
@@ -250,13 +253,14 @@ export function NowMaking({
   onOpen: (key: string) => void
   onResume: () => void
 }) {
+  const { t } = useTranslation()
   if (state !== 'running' && state !== 'paused') return null
   const item = items.find((i) => i.status === 'running') ?? items.find((i) => i.status === 'queued' && i.job !== null)
   if (!item) {
     return (
-      <section className="card now-making" aria-label="Now making">
+      <section className="card now-making" aria-label={t('batch.now.title')}>
         <div className="card-head">
-          <h3>Now making</h3>
+          <h3>{t('batch.now.title')}</h3>
         </div>
         <Resting items={items} state={state} onResume={onResume} />
       </section>
@@ -265,10 +269,10 @@ export function NowMaking({
   const src = urlOf(item.file)
   const boxes = item.boxes.length
   return (
-    <section className="card now-making" aria-label="Now making">
+    <section className="card now-making" aria-label={t('batch.now.title')}>
       <div className="card-head">
         <h3>
-          Now making{' '}
+          {t('batch.now.title')}{' '}
           <button type="button" className="link-button file-name" onClick={() => onOpen(item.key)}>
             {stem(item.file.name)}
           </button>
@@ -278,13 +282,13 @@ export function NowMaking({
         <figure>
           {src ? <img className="now-frame" src={src} alt="" /> : <span className="now-frame bthumb-blank" />}
           <figcaption>
-            <b>Before</b>
+            <b>{t('batch.now.before')}</b>
           </figcaption>
         </figure>
         <figure>
           <RunningFrame className="now-frame" job={item.job} source={src} estimate={estimate} />
           <figcaption>
-            <b>After</b> <span className="file-name">· {item.look.label}</span>
+            <b>{t('batch.now.after')}</b> <span className="file-name">· {item.look.label}</span>
           </figcaption>
         </figure>
       </div>

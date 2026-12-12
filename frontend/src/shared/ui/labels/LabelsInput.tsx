@@ -1,23 +1,10 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
-import { matchStatus, type PasteKind } from '../../lib/labels'
+import { useTranslation } from 'react-i18next'
+import { matchStatus } from '../../lib/labels'
 import { HoverTip, InfoIcon } from '../tip/HoverTip'
 import { LabelsEditor, type LabelLink } from './LabelsEditor'
 import type { LabelsState } from './useLabels'
 import './LabelsInput.css'
-
-// The words of the labels box per view: one photo (boxes) or a batch (matched by file name).
-const TEXT: Record<PasteKind, { fileLabel: string; about: string; example: string }> = {
-  boxes: {
-    fileLabel: 'Labels file for this photo',
-    about: 'a BDD100K .json, or boxes in photo pixels',
-    example: '[{"category": "car", "box": [x1, y1, x2, y2]}]',
-  },
-  bdd: {
-    fileLabel: 'Labels file',
-    about: 'BDD100K .json, matched by file name',
-    example: '[{"name": "a.jpg", "labels": [{"category": "car", "box": [x1, y1, x2, y2]}]}]',
-  },
-}
 
 // The labels part of the photo cards (single and batch): the "+ Labels" button opens one text box
 // to paste labels in, import a file into, and edit. `lead` goes first on the same row (the photo's
@@ -33,7 +20,13 @@ export function LabelsInput({
   lead?: ReactNode
   link?: LabelLink
 }) {
-  const text = TEXT[state.kind]
+  const { t } = useTranslation()
+  // the words of the labels box per view: one photo (boxes) or a batch (matched by file name)
+  const text = {
+    fileLabel: t(`labels.input.${state.kind}.fileLabel`),
+    about: t(`labels.input.${state.kind}.about`),
+    example: t(`labels.input.${state.kind}.example`),
+  }
   const id = useId()
   const fileInput = useRef<HTMLInputElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -46,9 +39,9 @@ export function LabelsInput({
   const missing = single && status !== null && !found
   const waits = photos.length === 0 && state.fileName !== null
   const note = waits
-    ? `${state.fileName}: waits for a photo`
+    ? t('labels.input.waits', { file: state.fileName })
     : missing
-      ? `This photo is not in ${state.fileName ?? 'these labels'}`
+      ? t('labels.input.notIn', { file: state.fileName ?? t('labels.input.theseLabels') })
       : status
 
   const chooseFile = () => fileInput.current?.click()
@@ -83,18 +76,19 @@ export function LabelsInput({
         >
           {found?.length ? (
             <>
-              Labels <small>{found.length}</small>
+              {t('labels.input.button')} <small>{found.length}</small>
             </>
           ) : (
             <>
-              <span aria-hidden="true">+ </span>Labels
+              <span aria-hidden="true">+ </span>
+              {t('labels.input.button')}
             </>
           )}
         </button>
-        <HoverTip id={`labels-about-${state.kind}`} className="labels-about" label={<InfoIcon label="About labels" />}>
+        <HoverTip id={`labels-about-${state.kind}`} className="labels-about" label={<InfoIcon label={t('labels.input.about')} />}>
           <dl>
-            <dt>With</dt> <dd>{text.about}</dd>
-            <dt>Without</dt> <dd>objects are found for you</dd>
+            <dt>{t('labels.input.with')}</dt> <dd>{text.about}</dd>
+            <dt>{t('labels.input.without')}</dt> <dd>{t('labels.input.foundForYou')}</dd>
           </dl>
         </HoverTip>
         {!open && note && (!single || missing || waits) && <small className="labels-status">{note}</small>}
@@ -116,20 +110,20 @@ export function LabelsInput({
                 {error}
               </p>
             ) : (
-              <p className="labels-status">{note ?? 'No labels: objects are found for you'}</p>
+              <p className="labels-status">{note ?? t('labels.input.none')}</p>
             )}
             {state.text !== '' && (
               <>
                 <button type="button" className="secondary" onClick={chooseFile}>
-                  Import file
+                  {t('labels.input.importFile')}
                 </button>
                 <button type="button" className="secondary" onClick={state.clear}>
-                  Clear
+                  {t('labels.input.clear')}
                 </button>
               </>
             )}
             <button type="button" className="secondary" onClick={close}>
-              Done
+              {t('labels.input.done')}
             </button>
           </div>
         </div>

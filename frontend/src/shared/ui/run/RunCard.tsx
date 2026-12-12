@@ -3,6 +3,7 @@
 // hints, button and error (children). The time estimate rides in the button: children get it
 // as `eta` (visible, hidden from screen readers) and `etaId` (the button's description).
 import { useId, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Estimate } from '../../lib/runTiming'
 import { formatDuration } from '../../lib/runTiming'
 import { RerollIcon } from '../icons/icons'
@@ -19,7 +20,6 @@ export function RunCard({
   photos = 1,
   seed,
   onSeed,
-  note,
   children,
 }: {
   label: string
@@ -29,16 +29,17 @@ export function RunCard({
   photos?: number // how many images the run makes; 0 shows the time per photo
   seed: number
   onSeed: (seed: number) => void
-  note?: string // above the button, e.g. what a run costs
   children: (eta: ReactNode, etaId: string) => ReactNode
 }) {
+  const { t } = useTranslation()
   const perImage = estimate.seconds
   const seedId = useId()
   const etaId = useId()
   const [rolls, setRolls] = useState(0) // new random seeds asked for: each one rolls the number in
   // the number a re-roll replaced: it rolls up and out above the new one, like a counter
   const [rolledOut, setRolledOut] = useState<number | null>(null)
-  const time = `≈ ${formatDuration(Math.max(1, photos) * perImage)}${photos === 0 ? ' per photo' : ''}`
+  const duration = formatDuration(Math.max(1, photos) * perImage)
+  const time = photos === 0 ? t('run.etaPerPhoto', { duration }) : t('run.eta', { duration })
   const eta = (
     <span className="eta" aria-hidden="true" title={estimate.note}>
       {time}
@@ -49,7 +50,7 @@ export function RunCard({
       <DiffusionSwitch on={useDiffusion} onChange={onUseDiffusion} />
       <div className="seed-row">
         {/* a plain name, not a <label>: a click beside the box does not focus it */}
-        <span id={seedId}>Seed</span>
+        <span id={seedId}>{t('run.seed')}</span>
         <div className="seed-box">
           {rolledOut !== null && (
             <span key={`out${rolls}`} className="seed-out" aria-hidden="true" onAnimationEnd={() => setRolledOut(null)}>
@@ -67,8 +68,8 @@ export function RunCard({
           />
           <button
             type="button"
-            aria-label="New random seed"
-            title="New random seed"
+            aria-label={t('run.newSeed')}
+            title={t('run.newSeed')}
             onClick={() => {
               setRolls((n) => n + 1)
               setRolledOut(prefersMotion() ? seed : null)
@@ -82,10 +83,10 @@ export function RunCard({
         </div>
       </div>
       <span id={etaId} className="visually-hidden">
-        Estimated time {time}
-        {photos > 1 ? ` (${photos} photos × ≈ ${Math.round(perImage)} s)` : ''}. {estimate.note}
+        {photos > 1
+          ? t('run.estimatedMany', { time, photos, seconds: Math.round(perImage), note: estimate.note })
+          : t('run.estimated', { time, note: estimate.note })}
       </span>
-      {note && <p className="credits-note">{note}</p>}
       {children(eta, etaId)}
     </section>
   )

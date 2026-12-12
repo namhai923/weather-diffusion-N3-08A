@@ -45,6 +45,8 @@ boxes, models loaded), so results can be reproduced and audited.
 
 ## The web app
 
+The landing page at `/` shows what WeatherGen does; the app itself is under `/app`.
+
 - **Generate**: one photo, with weather and time-of-day choices, optional labels (pasted or
   from a BDD100K file), and a view of every step as it runs.
 - **Batch**: up to 200 photos in one weather, with live pass / review / reject counts and a

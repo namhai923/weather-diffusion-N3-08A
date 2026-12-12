@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { useTranslation } from 'react-i18next'
 import { stepSummary } from '../../../shared/api/run'
 import { stem } from '../../../shared/lib/export'
 import { ArrowButton } from '../../../shared/ui/arrow/ArrowButton'
@@ -93,13 +94,14 @@ function ZoomFrame({
 
 // How many boxes of each kind are drawn on the result; kinds with none are left out.
 function BoxLegend({ kept, lost, invented }: { kept: number; lost: number; invented: number }) {
+  const { t } = useTranslation()
   return (
     <p className="legend">
-      {kept > 0 && <span className="kept">{kept} kept</span>}
-      {lost > 0 && <span className="lost">{lost} lost</span>}
+      {kept > 0 && <span className="kept">{t('batch.dialog.kept', { n: kept })}</span>}
+      {lost > 0 && <span className="lost">{t('batch.dialog.lost', { n: lost })}</span>}
       {invented > 0 && (
-        <span className="invented" title="Found on the result, with no label">
-          {invented} new
+        <span className="invented" title={t('batch.dialog.newTitle')}>
+          {t('batch.dialog.new', { n: invented })}
         </span>
       )}
     </p>
@@ -122,6 +124,7 @@ export function ItemDialog({
   onGo: (key: string) => void
   onClose: () => void
 }) {
+  const { t } = useTranslation()
   const before = useRef<HTMLDivElement>(null)
   const after = useRef<HTMLDivElement>(null)
   const zoom = useZoom(before, after)
@@ -201,34 +204,32 @@ export function ItemDialog({
   const name = stem(shown.item.file.name)
   const lost = v?.objects.filter((o) => !o.kept).length ?? 0
   const hasBoxes = v !== null && v.objects.length + v.invented_objects.length > 0
-  const waiting = `${stepSummary(job) ?? 'Waiting in line'}…`
+  const waiting = `${stepSummary(job) ?? t('batch.dialog.waiting')}…`
 
   const head = (
     <>
       <div className="item-title">
         <h3>{name}</h3>
         {v ? (
-          <section className="item-check" aria-label="Label check">
+          <section className="item-check" aria-label={t('labels.check.region')}>
             <DecisionBadge decision={v.decision} />
             <CheckLine v={v} />
           </section>
         ) : (
-          <span className="muted">{result ? (result.verification_error ?? 'Not checked') : waiting}</span>
+          <span className="muted">{result ? (result.verification_error ?? t('batch.item.notChecked')) : waiting}</span>
         )}
       </div>
       <div className="item-actions">
         {at >= 0 && keys.length > 1 && (
-          <div className="item-nav" role="group" aria-label="Images">
+          <div className="item-nav" role="group" aria-label={t('batch.dialog.images')}>
             <ArrowButton to="previous" onClick={() => go(-1)} />
-            <span>
-              {at + 1} of {keys.length}
-            </span>
+            <span>{t('batch.dialog.position', { n: at + 1, total: keys.length })}</span>
             <ArrowButton to="next" onClick={() => go(1)} />
           </div>
         )}
-        {result && <DownloadLink image={result.image} name={itemName(shown.item)} label="Download image" />}
+        {result && <DownloadLink image={result.image} name={itemName(shown.item)} label={t('batch.dialog.download')} />}
         <button type="button" className="secondary" onClick={onClose} data-autofocus>
-          Close
+          {t('batch.dialog.close')}
         </button>
       </div>
     </>
@@ -242,14 +243,14 @@ export function ItemDialog({
             {shown.source && (
               <CheckedImage
                 src={shown.source}
-                alt="original"
+                alt={t('batch.dialog.originalAlt')}
                 before
                 verification={boxes ? v : null}
                 onBox={(box, size) => zoom.focusBox(box, size)}
               />
             )}
           </ZoomFrame>
-          <figcaption>Before</figcaption>
+          <figcaption>{t('batch.now.before')}</figcaption>
         </figure>
         <figure>
           <ZoomFrame zoom={zoom} frame={after} old={fading(leaving?.after)}>
@@ -263,19 +264,21 @@ export function ItemDialog({
               <div className="after-waiting">{waiting}</div>
             )}
           </ZoomFrame>
-          <figcaption>After · {shown.item.look.label}</figcaption>
+          <figcaption>
+            {t('batch.now.after')} · {shown.item.look.label}
+          </figcaption>
         </figure>
       </div>
       <div className="item-tools">
         {hasBoxes && (
           <>
             <BoxLegend kept={v.objects.length - lost} lost={lost} invented={v.invented_objects.length} />
-            <button type="button" className="secondary" title="Hide or show (H)" onClick={() => setBoxes((b) => !b)}>
-              {boxes ? 'Hide boxes' : 'Show boxes'}
+            <button type="button" className="secondary" title={t('batch.dialog.toggleTitle')} onClick={() => setBoxes((b) => !b)}>
+              {boxes ? t('batch.dialog.hideBoxes') : t('batch.dialog.showBoxes')}
             </button>
           </>
         )}
-        {hasBoxes && boxes && <span className="muted item-hint">Click a box to zoom in</span>}
+        {hasBoxes && boxes && <span className="muted item-hint">{t('batch.dialog.clickBox')}</span>}
         <ZoomControls zoom={zoom} />
       </div>
       {job && (

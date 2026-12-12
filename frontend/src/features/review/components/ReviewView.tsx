@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
 import { type Job, type Weather } from '../../../shared/api/client'
 import { AllDone } from './AllDone'
 import { stampCall } from './stampCall'
@@ -35,17 +36,8 @@ import '../../../shared/ui/download/download.css'
 import { prefersMotion } from '../../../shared/ui/motion/prefersMotion'
 
 // what the list shows: the images still to do, those with one call, or all of them
+// (its title: review.list.<filter>; the check's call: review.auto.<call>; the human's: review.mine.<call>)
 type Filter = 'todo' | HumanDecision | 'all'
-const LIST_TITLE: Record<Filter, string> = {
-  todo: 'To go',
-  keep: 'Kept',
-  fixed: 'Fixed',
-  dump: 'Dumped',
-  all: 'All',
-}
-
-const AUTO_LABEL = { pass: 'Pass', review: 'Review', reject: 'Reject' } as const
-const MINE_LABEL: Record<HumanDecision, string> = { keep: 'Kept', fixed: 'Fixed', dump: 'Dumped' }
 const FLICK_MS = 700
 // The original photo as a data URL (read once per item).
 function useSourceUrl(item: ReviewItem | null) {
@@ -67,27 +59,29 @@ function useSourceUrl(item: ReviewItem | null) {
 }
 
 function AutoBadge({ item }: { item: ReviewItem }) {
+  const { t } = useTranslation()
   const a = autoDecision(item)
   return a ? (
-    <span className={`badge ${a}`}>{AUTO_LABEL[a]}</span>
+    <span className={`badge ${a}`}>{t(`review.auto.${a}`)}</span>
   ) : (
-    <span className="status-pill">Not checked</span>
+    <span className="status-pill">{t('review.notChecked')}</span>
   )
 }
 
 // What the check says about the image, next to its name; `tried`: how that compares with the
 // image a regenerate replaced.
 function CheckSays({ item, tried }: { item: ReviewItem; tried?: string }) {
+  const { t } = useTranslation()
   const v = item.result.verification
   return (
-    <section className="review-check" aria-label="Label check">
+    <section className="review-check" aria-label={t('labels.check.region')}>
       {v ? (
         <>
           <DecisionBadge decision={v.decision} />
           <CheckLine v={v} />
         </>
       ) : (
-        <span className="muted small">{item.result.verification_error ?? 'Not checked'}</span>
+        <span className="muted small">{item.result.verification_error ?? t('review.notChecked')}</span>
       )}
       <span className="tried-note" role="status">
         {tried && `· ${tried}`}
@@ -98,11 +92,12 @@ function CheckSays({ item, tried }: { item: ReviewItem; tried?: string }) {
 
 // Images the check passed, out of the queue until asked for.
 function PassedWaiting({ n, onShow }: { n: number; onShow: () => void }) {
+  const { t } = useTranslation()
   return (
     <p className="muted small">
-      {n === 1 ? '1 passed image waits' : `${n} passed images wait`} ·{' '}
+      {t('review.passedWaiting', { count: n })} ·{' '}
       <button type="button" className="link-button" onClick={onShow}>
-        Review them too
+        {t('review.reviewThemToo')}
       </button>
     </p>
   )
@@ -111,11 +106,8 @@ function PassedWaiting({ n, onShow }: { n: number; onShow: () => void }) {
 // One row's picture, name and call (or the check's badge)
 // A call; the one already made on the image says so, in its colour with a tick;
 // pressed again, it is taken back.
-const CALL_BUTTON: Record<HumanDecision, { ask: string; done: string; key: string }> = {
-  keep: { ask: 'Keep as is', done: 'Kept as is', key: 'K' },
-  fixed: { ask: 'Keep my fixes', done: 'Kept my fixes', key: 'F' },
-  dump: { ask: 'Dump', done: 'Dumped', key: 'D' },
-}
+// words: review.call.<call>.ask / .done
+const CALL_KEY: Record<HumanDecision, string> = { keep: 'K', fixed: 'F', dump: 'D' }
 
 function CallButton({
   call,
@@ -130,10 +122,13 @@ function CallButton({
   title?: string
   onClick: () => void
 }) {
-  const { ask, done, key } = CALL_BUTTON[call]
+  const { t } = useTranslation()
+  const ask = t(`review.call.${call}.ask`)
+  const done = t(`review.call.${call}.done`)
+  const key = CALL_KEY[call]
   if (made === call) {
     return (
-      <button type="button" aria-pressed="true" className={`secondary called ${call}`} {...rest} title="Press again to take it back">
+      <button type="button" aria-pressed="true" className={`secondary called ${call}`} {...rest} title={t('review.call.takeBack')}>
         <TickIcon /> {done}
       </button>
     )
@@ -159,8 +154,9 @@ function BackButton({ image, title, onClick, children }: { image: string; title:
 }
 
 function RowBody({ item }: { item: ReviewItem }) {
+  const { t } = useTranslation()
   const v = item.result.verification
-  const asked = `${item.weatherName} · seed ${item.weather.seed}`
+  const asked = t('review.asked', { weather: item.weatherName, seed: item.weather.seed })
   return (
     <>
       <img src={`data:image/jpeg;base64,${item.result.image}`} alt="" />
@@ -169,7 +165,7 @@ function RowBody({ item }: { item: ReviewItem }) {
         <small className={v?.objects.some((o) => !o.kept) ? 'bad' : undefined}>{v ? checkNote(v) : asked}</small>
       </span>
       {item.decision ? (
-        <small className={`mine ${item.decision}`}>{MINE_LABEL[item.decision]}</small>
+        <small className={`mine ${item.decision}`}>{t(`review.mine.${item.decision}`)}</small>
       ) : (
         <AutoBadge item={item} />
       )}
@@ -190,12 +186,12 @@ function RowName({ name }: { name: string }) {
   )
 }
 
-// the empty list shows the calls to come: what each means and its key
-const CALLS: { name: string; when: string; keyCap: string; tone: string; icon: ReactNode }[] = [
-  { name: 'Keep as is', when: 'looks right', keyCap: 'K', tone: 'keep', icon: <TickIcon /> },
-  { name: 'Keep my fixes', when: 'after you move a box', keyCap: 'F', tone: 'fixed', icon: <BoxIcon /> },
-  { name: 'Regenerate', when: 'try another picture', keyCap: 'R', tone: 'again', icon: <RerollIcon /> },
-  { name: 'Dump', when: 'not usable', keyCap: 'D', tone: 'dump', icon: <TrashIcon /> },
+// the empty list shows the calls to come: what each means and its key (review.calls.<tone>: name, when)
+const CALLS: { keyCap: string; tone: string; icon: ReactNode }[] = [
+  { keyCap: 'K', tone: 'keep', icon: <TickIcon /> },
+  { keyCap: 'F', tone: 'fixed', icon: <BoxIcon /> },
+  { keyCap: 'R', tone: 'again', icon: <RerollIcon /> },
+  { keyCap: 'D', tone: 'dump', icon: <TrashIcon /> },
 ]
 
 function BoxIcon() {
@@ -207,14 +203,15 @@ function BoxIcon() {
 }
 
 function FourCalls() {
+  const { t } = useTranslation()
   return (
     <ul className="review-list call-list">
       {CALLS.map((c, k) => (
         <li key={c.keyCap} style={{ '--turn': k } as CSSProperties}>
           <span className={`call-tile ${c.tone}`}>{c.icon}</span>
           <span className="review-row-name">
-            <b>{c.name}</b>
-            <small>{c.when}</small>
+            <b>{t(`review.calls.${c.tone}.name`)}</b>
+            <small>{t(`review.calls.${c.tone}.when`)}</small>
           </span>
           <kbd>{c.keyCap}</kbd>
         </li>
@@ -223,28 +220,31 @@ function FourCalls() {
   )
 }
 
+// the keys, and what each does under review.keys.<id>; Scroll and Drag are words, also translated
 const KEYS: [string[], string][] = [
-  [['K'], 'Keep as is'],
-  [['F'], 'Keep fixes'],
-  [['R'], 'Regenerate'],
-  [['D'], 'Dump'],
-  [['←', '→'], 'Prev / next'],
-  [['Space'], 'Hold: original'],
-  [['B'], 'Draw box'],
-  [['V'], 'Select'],
-  [['Del'], 'Delete box'],
-  [['Ctrl', 'Z'], 'Undo'],
-  [['H'], 'Hide labels'],
-  [['Z'], 'Box zoom'],
-  [['+', '−'], 'Zoom'],
-  [['0'], 'Fit'],
-  [['Scroll'], 'Zoom'],
-  [['Drag'], 'Move'],
+  [['K'], 'keep'],
+  [['F'], 'fixes'],
+  [['R'], 'regenerate'],
+  [['D'], 'dump'],
+  [['←', '→'], 'prevNext'],
+  [['Space'], 'hold'],
+  [['B'], 'drawBox'],
+  [['V'], 'select'],
+  [['Del'], 'deleteBox'],
+  [['Ctrl', 'Z'], 'undo'],
+  [['H'], 'hideLabels'],
+  [['Z'], 'boxZoom'],
+  [['+', '−'], 'zoom'],
+  [['0'], 'fit'],
+  [['Scroll'], 'scroll'],
+  [['Drag'], 'move'],
 ]
+const KEY_WORDS: Record<string, string> = { Scroll: 'review.keys.scrollKey', Drag: 'review.keys.dragKey' }
 const KEYS_OPEN = 'weathergen.review.keys'
 
 // The keyboard shortcuts, folded away until wanted; open or closed is remembered.
 function Shortcuts() {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(() => {
     try {
       return localStorage.getItem(KEYS_OPEN) === '1'
@@ -279,7 +279,7 @@ function Shortcuts() {
           <rect x="2" y="5" width="16" height="10" rx="2" />
           <path d="M5 8h1M8 8h1M11 8h1M14 8h1M6 12h8" strokeLinecap="round" />
         </svg>
-        <span>Keyboard shortcuts</span>
+        <span>{t('review.keys.title')}</span>
         <svg
           className="keys-chevron"
           width="14"
@@ -298,10 +298,10 @@ function Shortcuts() {
           <div key={keys.join('+')}>
             <dt>
               {keys.map((k) => (
-                <kbd key={k}>{k}</kbd>
+                <kbd key={k}>{KEY_WORDS[k] ? t(KEY_WORDS[k]) : k}</kbd>
               ))}
             </dt>
-            <dd>{what}</dd>
+            <dd>{t(`review.keys.${what}`)}</dd>
           </div>
         ))}
       </dl>
@@ -336,6 +336,7 @@ export function ReviewView({
   onOpenBatch?: () => void
   onOpenSingle?: () => void
 }) {
+  const { t } = useTranslation()
   const { items, loaded, storageError } = useReviewQueue(reviewQueue)
   const [includePassed, setIncludePassed] = useState(false)
   const [filter, setFilter] = useState<Filter>('todo')
@@ -518,18 +519,18 @@ export function ReviewView({
       reviewQueue.update(item.id, { result: run.result, weather, useDiffusion, edited: null, decision: null, decidedAt: null, requested: true })
       if (!activeRef.current)
         toasts?.show({
-          title: 'New image ready to review',
-          body: `${item.sourceName} · seed ${weather.seed}`,
-          action: { label: 'Show', run: () => setCurrentId(item.id) },
+          title: t('review.toast.ready'),
+          body: t('review.toast.readyBody', { name: item.sourceName, seed: weather.seed }),
+          action: { label: t('toast.show'), run: () => setCurrentId(item.id) },
         })
     } catch (e) {
       setRegenError(failureText(e))
       if (!activeRef.current)
         toasts?.show({
           tone: 'error',
-          title: 'Regenerate failed',
+          title: t('review.toast.failed'),
           body: `${item.sourceName}: ${failureText(e)}`,
-          action: { label: 'Show', run: () => setCurrentId(item.id) },
+          action: { label: t('toast.show'), run: () => setCurrentId(item.id) },
         })
     } finally {
       stepsShown.current = null
@@ -554,10 +555,10 @@ export function ReviewView({
     reviewQueue.remove(gone.map((i) => i.id))
     toasts?.show({
       tone: 'info',
-      title: `Removed ${gone.length} reviewed image${gone.length === 1 ? '' : 's'}`,
-      body: 'Download the decisions first if you need them.',
+      title: t('review.toast.removed', { count: gone.length }),
+      body: t('review.toast.removedBody'),
       duration: 10000,
-      action: { label: 'Undo', run: () => reviewQueue.restore(gone) },
+      action: { label: t('toast.undo'), run: () => reviewQueue.restore(gone) },
     })
   }
 
@@ -588,7 +589,7 @@ export function ReviewView({
   }, [active])
 
   const decided = items.filter((i) => i.decision).length
-  const downloadText = `Download ${decided} reviewed (.zip)`
+  const downloadText = t('review.export.download', { n: decided })
 
   // after a regenerate: is the new seed better, and the way back to the old one
   const compare = (() => {
@@ -599,12 +600,12 @@ export function ReviewView({
     return {
       image: tried.was.result.image,
       text: !said
-        ? `was seed ${tried.was.weather.seed}`
+        ? t('review.tried.wasSeed', { seed: tried.was.weather.seed })
         : now.baseline !== old.baseline
-          ? `was ${old.kept} of ${old.baseline}`
+          ? t('review.tried.wasOf', { kept: old.kept, total: old.baseline })
           : now.kept === old.kept
-            ? 'same as before'
-            : `was ${old.kept}`,
+            ? t('review.tried.same')
+            : t('review.tried.was', { kept: old.kept }),
       back: () => {
         reviewQueue.update(current.id, tried.was)
         setTried(null)
@@ -630,21 +631,19 @@ export function ReviewView({
     <>
       <main className="main">
         <header className="topbar review-top">
-          <h1>Review queue</h1>
+          <h1>{t('review.title')}</h1>
           {current && (!allDone || fading) && (
             // the image's name and the check's call share the title's row, so the picture gets the height
-            <section className={`review-now${fading ? ' fading' : ''}`} aria-label="Current image" inert={fading}>
+            <section className={`review-now${fading ? ' fading' : ''}`} aria-label={t('review.current')} inert={fading}>
               <div className="review-title">
                 <h2 title={`${stem(current.sourceName)} · ${current.weatherName}`}>
                   <RowName name={stem(current.sourceName)} /> <span className="muted">· {current.weatherName}</span>
                 </h2>
                 <CheckSays key={current.id} item={current} tried={compare?.text} />
               </div>
-              <div className="review-nav" role="group" aria-label="Images">
+              <div className="review-nav" role="group" aria-label={t('review.images')}>
                 <ArrowButton to="previous" onClick={() => go(-1)} />
-                <span>
-                  {position + 1} of {queue.length}
-                </span>
+                <span>{t('review.position', { n: position + 1, total: queue.length })}</span>
                 <ArrowButton to="next" onClick={() => go(1)} />
               </div>
             </section>
@@ -652,7 +651,7 @@ export function ReviewView({
           {storageError ? (
             <p className="muted small">{storageError}</p>
           ) : (
-            <span className="saved-mark" role="img" aria-label="Saved in this browser" title="Saved in this browser">
+            <span className="saved-mark" role="img" aria-label={t('review.saved')} title={t('review.saved')}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M7 18h10a4 4 0 0 0 .6-8 6 6 0 0 0-11.4 1.6A3.3 3.3 0 0 0 7 18z" />
                 <path d="M9.5 13.5l2 2 3.5-4" />
@@ -663,21 +662,21 @@ export function ReviewView({
 
         {loaded && queue.length === 0 ? (
           // the review card keeps its place, so nothing jumps when the first image arrives
-          <section className="card review-card review-empty" aria-label="Nothing to review">
+          <section className="card review-card review-empty" aria-label={t('review.empty.region')}>
             <div className="empty-stage">
               <DriftingClouds />
               <Mascot size={184} watch clipboard />
-              <h2>Nothing to review yet</h2>
+              <h2>{t('review.empty.title')}</h2>
               {(onOpenBatch || onOpenSingle) && (
                 <div className="empty-actions">
                   {onOpenBatch && (
                     <button type="button" className="primary" onClick={onOpenBatch}>
-                      Run a batch
+                      {t('review.empty.runBatch')}
                     </button>
                   )}
                   {onOpenSingle && (
                     <button type="button" className="secondary" onClick={onOpenSingle}>
-                      Generate one image
+                      {t('review.empty.generateOne')}
                     </button>
                   )}
                 </div>
@@ -697,7 +696,7 @@ export function ReviewView({
                   </button>
                   {onOpenBatch && (
                     <button type="button" className="secondary" onClick={onOpenBatch}>
-                      Run another batch
+                      {t('review.runAnother')}
                     </button>
                   )}
                 </div>
@@ -707,7 +706,7 @@ export function ReviewView({
             {current && (!allDone || fading) && (
               <section
                 className={`card review-card${fading ? ' fading' : ''}`}
-                aria-label="Image under review"
+                aria-label={t('review.underReview')}
                 inert={fading}
                 onAnimationEnd={(e) => fading && e.target === e.currentTarget && setClosing(null)}
               >
@@ -715,7 +714,7 @@ export function ReviewView({
                   <LabelEditor
                     itemKey={`${current.id}:${current.weather.seed}`}
                     src={`data:image/jpeg;base64,${current.result.image}`}
-                    alt="generated"
+                    alt={t('labels.check.generatedAlt')}
                     before={{ src: sourceUrl, shown: showBefore, tag: show !== 'before', wipe: show === 'wipe', labels: current.labels }}
                     labels={labels}
                     start={startLabels(current)}
@@ -728,7 +727,7 @@ export function ReviewView({
                     <div className="stage-busy">
                       <RegenSteps job={regen.job} legacy={regen.legacy} weather={regen.weather} source={sourceUrl} onShown={() => stepsShown.current?.()} />
                       <span className="stage-tag" role="status">
-                        Trying seed {current.weather.seed + 1}
+                        {t('review.tryingSeed', { seed: current.weather.seed + 1 })}
                       </span>
                     </div>
                   )}
@@ -740,13 +739,13 @@ export function ReviewView({
                   </p>
                 )}
 
-                <div className="decision-bar" role="group" aria-label="Decision">
+                <div className="decision-bar" role="group" aria-label={t('review.decision')}>
                   <CallButton
                     call="keep"
                     made={current.decision}
                     main={!edited}
                     disabled={edited || busy}
-                    title={edited ? 'You changed the labels' : undefined}
+                    title={edited ? t('review.call.changedLabels') : undefined}
                     onClick={() => decide('keep')}
                   />
                   <CallButton
@@ -754,7 +753,7 @@ export function ReviewView({
                     made={current.decision}
                     main={edited}
                     disabled={!edited || busy}
-                    title={edited ? undefined : 'Change a label first'}
+                    title={edited ? undefined : t('review.call.changeFirst')}
                     onClick={() => decide('fixed')}
                   />
                   <RegenerateMenu
@@ -769,19 +768,19 @@ export function ReviewView({
                   {edited ? (
                     <span className="undo-call">
                       <span role="status" className="visually-hidden">
-                        Labels changed
+                        {t('review.labelsChanged')}
                       </span>
                       <button type="button" className="secondary" onClick={() => changeLabels(startLabels(current))}>
-                        Reset labels
+                        {t('review.resetLabels')}
                       </button>
                     </span>
                   ) : compare ? (
                     <BackButton
                       image={compare.image}
-                      title="Bring back: the image from before Regenerate"
+                      title={t('review.bringBackTitle')}
                       onClick={compare.back}
                     >
-                      Bring back
+                      {t('review.bringBack')}
                     </BackButton>
                   ) : null}
                 </div>
@@ -791,24 +790,22 @@ export function ReviewView({
         )}
       </main>
 
-      <aside className="settings review-side" aria-label="Queue and export">
-        <section className="card queue-card" aria-label="To review">
+      <aside className="settings review-side" aria-label={t('review.side')}>
+        <section className="card queue-card" aria-label={t('review.queue.region')}>
           {queue.length > 0 && (
-            <section className="queue-progress" aria-label="Review progress">
+            <section className="queue-progress" aria-label={t('review.queue.progress')}>
               <div className="queue-head">
                 <h3>
-                  <b>{stats.reviewed}</b> of {queue.length} reviewed
+                  <Trans i18nKey="review.queue.reviewed" values={{ n: stats.reviewed, total: queue.length }} components={{ b: <b /> }} />
                 </h3>
-                <HoverTip id="review-score" label={<InfoIcon label="About the score" />}>
+                <HoverTip id="review-score" label={<InfoIcon label={t('review.queue.about')} />}>
                   <dl>
-                    <dt>Score</dt> <dd>counts only “Keep as is”</dd>
-                    <dt>Order</dt> <dd>rejects first, then reviews</dd>
+                    <dt>{t('review.queue.score')}</dt> <dd>{t('review.queue.scoreText')}</dd>
+                    <dt>{t('review.queue.order')}</dt> <dd>{t('review.queue.orderText')}</dd>
                     {stats.clearCalls > 0 && (
                       <>
-                        <dt>Auto</dt>{' '}
-                        <dd>
-                          agreed with you on {stats.agreed} of {stats.clearCalls}
-                        </dd>
+                        <dt>{t('review.queue.auto')}</dt>{' '}
+                        <dd>{t('review.queue.agreed', { n: stats.agreed, total: stats.clearCalls })}</dd>
                       </>
                     )}
                   </dl>
@@ -817,7 +814,7 @@ export function ReviewView({
               <div
                 className="run-bar"
                 role="progressbar"
-                aria-label="Review progress"
+                aria-label={t('review.queue.progress')}
                 aria-valuenow={percent}
                 aria-valuemin={0}
                 aria-valuemax={100}
@@ -827,13 +824,13 @@ export function ReviewView({
                 <i className="reject" style={share(stats.dump)} />
               </div>
               {/* the counts are also the list's filter; the chosen one again shows all */}
-              <div className="review-stats" role="group" aria-label="List">
+              <div className="review-stats" role="group" aria-label={t('review.queue.list')}>
                 {(
                   [
-                    ['todo', queue.length - stats.reviewed, 'to go', 'tone-todo'],
-                    ['keep', stats.keep, 'kept', 'tone-pass'],
-                    ['fixed', stats.fixed, 'fixed', 'tone-kept'],
-                    ['dump', stats.dump, 'dumped', 'tone-reject'],
+                    ['todo', queue.length - stats.reviewed, t('review.stats.todo'), 'tone-todo'],
+                    ['keep', stats.keep, t('review.stats.keep'), 'tone-pass'],
+                    ['fixed', stats.fixed, t('review.stats.fixed'), 'tone-kept'],
+                    ['dump', stats.dump, t('review.stats.dump'), 'tone-reject'],
                   ] as const
                 ).map(([f, n, label, tone]) => (
                   <button
@@ -841,7 +838,7 @@ export function ReviewView({
                     type="button"
                     className={tone}
                     aria-pressed={filter === f}
-                    title={filter === f ? 'Show all' : `Show ${LIST_TITLE[f].toLowerCase()}`}
+                    title={filter === f ? t('review.stats.showAll') : t(`review.stats.show.${f}`)}
                     onClick={() => setFilter(filter === f ? 'all' : f)}
                   >
                     <b>{n}</b> {label}
@@ -854,10 +851,10 @@ export function ReviewView({
             <h3>
               {queue.length ? (
                 <>
-                  {LIST_TITLE[filter]} <span className="muted">· {listed.length}</span>
+                  {t(`review.list.${filter}`)} <span className="muted">· {listed.length}</span>
                 </>
               ) : (
-                'Your four calls'
+                t('review.list.fourCalls')
               )}
             </h3>
           </div>
@@ -882,7 +879,7 @@ export function ReviewView({
               {ghostAt === listed.length && ghost}
             </ul>
           ) : queue.length ? (
-            <p className="muted small">{filter === 'todo' ? 'None to go.' : 'None here.'}</p>
+            <p className="muted small">{filter === 'todo' ? t('review.list.noneToGo') : t('review.list.noneHere')}</p>
           ) : (
             <FourCalls />
           )}
@@ -900,7 +897,7 @@ export function ReviewView({
               <span className="passed-mark">
                 <TickIcon />
               </span>
-              {includePassed ? `Hide the ${passedCount} passed` : `${passedCount} passed the check`}
+              {includePassed ? t('review.passed.hide', { n: passedCount }) : t('review.passed.show', { n: passedCount })}
               <svg className="passed-chevron" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -910,33 +907,33 @@ export function ReviewView({
 
         {/* stays at the bottom of the column */}
         <div className="review-foot">
-          <section className="card photo-card export-card" aria-label="Export">
+          <section className="card photo-card export-card" aria-label={t('review.export.title')}>
             <div className="queue-head">
-              <h3>Export</h3>
+              <h3>{t('review.export.title')}</h3>
               <span className="export-tools">
                 {decided > 0 && (
                   <button
                     type="button"
                     className="secondary bin-button"
-                    aria-label="Clear reviewed from this browser"
+                    aria-label={t('review.export.clearLabel')}
                     onClick={clearReviewed}
                   >
                     <TrashIcon />
-                    Clear reviewed
+                    {t('review.export.clear')}
                   </button>
                 )}
-                <HoverTip id="review-export" label={<InfoIcon label="What the zip holds" />}>
+                <HoverTip id="review-export" label={<InfoIcon label={t('review.export.about')} />}>
                   <dl>
-                    <dt>Images</dt> <dd>the ones you kept</dd>
-                    <dt>Labels</dt> <dd>one BDD100K .json</dd>
-                    <dt>Calls</dt> <dd>yours and the check’s (decisions.csv)</dd>
+                    <dt>{t('review.export.images')}</dt> <dd>{t('review.export.imagesText')}</dd>
+                    <dt>{t('review.export.labels')}</dt> <dd>{t('review.export.labelsText')}</dd>
+                    <dt>{t('review.export.calls')}</dt> <dd>{t('review.export.callsText')}</dd>
                   </dl>
                 </HoverTip>
               </span>
             </div>
             <button type="button" className="primary download-button" disabled={decided === 0} onClick={download}>
               <DownloadIcon />
-              {decided === 0 ? 'Nothing reviewed yet' : downloadText}
+              {decided === 0 ? t('review.export.nothing') : downloadText}
             </button>
           </section>
           <Shortcuts />

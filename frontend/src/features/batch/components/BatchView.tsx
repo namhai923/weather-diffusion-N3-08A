@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   exportZip,
   isFinished,
@@ -49,17 +50,18 @@ function ImportZone({
   onFiles: (files: File[]) => void
   ref: Ref<HTMLLabelElement>
 }) {
+  const { t } = useTranslation()
   const { hovered, hoverProps } = useZoneHover()
   return (
     <label ref={ref} className={`empty import-drop drop-zone${dragging ? ' over' : hovered ? ' hovered' : ''}`} {...hoverProps}>
       <Mascot size={64} grin={dragging || hovered} />
-      <b>{dragging ? 'Let go to add them' : 'Drop photos and labels'}</b>
-      <span>or</span>
+      <b>{dragging ? t('batch.import.letGo') : t('batch.import.drop')}</b>
+      <span>{t('batch.import.or')}</span>
       <span className="secondary choose-files">
-        Choose files
-        <FilesInput label="Photos" onFiles={onFiles} />
+        {t('batch.import.choose')}
+        <FilesInput label={t('batch.import.photosInput')} onFiles={onFiles} />
       </span>
-      <small>clear-day photos, up to {MAX_PHOTOS}</small>
+      <small>{t('batch.import.limit', { max: MAX_PHOTOS })}</small>
     </label>
   )
 }
@@ -115,6 +117,7 @@ function PhotoThumb({
   labelled: boolean | null
   onRemove: () => void
 }) {
+  const { t } = useTranslation()
   const [removing, setRemoving] = useState(false)
   const [loaded, setLoaded] = useState(src === null)
   const leaving = removing || clearing
@@ -132,13 +135,13 @@ function PhotoThumb({
       {/* the frame lifts when pointed at, with all that is on it, and the photo zooms inside it */}
       <span className="thumb-frame">
         {src ? <img src={src} alt="" loading="lazy" decoding="async" onLoad={show} onError={show} /> : <span className="thumb-blank" />}
-        <button type="button" className="thumb-remove" aria-label={`Remove ${file.name}`} title="Remove" disabled={leaving} onClick={remove}>
+        <button type="button" className="thumb-remove" aria-label={t('batch.thumb.removeName', { name: file.name })} title={t('batch.thumb.remove')} disabled={leaving} onClick={remove}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
         {labelled !== null && (
-          <span className={`thumb-tag${labelled ? ' ok' : ''}`}>{labelled ? 'labels' : 'no labels'}</span>
+          <span className={`thumb-tag${labelled ? ' ok' : ''}`}>{labelled ? t('batch.thumb.labels') : t('batch.thumb.noLabels')}</span>
         )}
       </span>
       <span className="thumb-name" title={file.name}>
@@ -174,6 +177,7 @@ export function BatchView({
   onOpenItem?: (key: string | null) => void
   onStatus?: (status: string | null) => void // shown next to the tab while the batch runs
 }) {
+  const { t } = useTranslation()
   // the chosen photos with their previews; a preview is freed when its photo is removed or the view goes away
   const [picked, setPicked] = useState<Picked[]>([])
   const pickedRef = useRef<Picked[]>([])
@@ -234,14 +238,14 @@ export function BatchView({
       url: typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null,
     }))
     const notes = [
-      duplicates > 0 && `${duplicates} already in the batch`,
-      fresh.length > room && `${fresh.length - room} over the limit of ${MAX_PHOTOS}`,
+      duplicates > 0 && t('batch.toast.duplicates', { n: duplicates }),
+      fresh.length > room && t('batch.toast.overLimit', { n: fresh.length - room, max: MAX_PHOTOS }),
     ].filter(Boolean)
     const left = files.filter(isImage).length - added.length
     if (left > 0)
       toasts?.show({
         tone: 'warn',
-        title: `Left out ${left} photo${left === 1 ? '' : 's'}`,
+        title: t('batch.toast.leftOut', { count: left }),
         body: `${notes.join(', ')}.`.replace(/^./, (c) => c.toUpperCase()),
       })
     updatePicked([...current, ...added])
@@ -318,21 +322,26 @@ export function BatchView({
     const s = summarize(all)
     const cancelled = all.filter((i) => i.status === 'cancelled').length
     const parts = [
-      `${s.pass} pass`,
-      `${s.review} to review`,
-      `${s.reject} reject`,
-      s.failed > 0 && `${s.failed} failed`,
-      cancelled > 0 && `${cancelled} cancelled`,
+      t('batch.toast.pass', { n: s.pass }),
+      t('batch.toast.review', { n: s.review }),
+      t('batch.toast.reject', { n: s.reject }),
+      s.failed > 0 && t('batch.toast.failed', { n: s.failed }),
+      cancelled > 0 && t('batch.toast.cancelled', { n: cancelled }),
     ].filter(Boolean)
     toasts?.show({
       tone: s.failed > 0 ? 'warn' : 'done',
-      title: `Batch done: ${s.done} image${s.done === 1 ? '' : 's'}`,
+      title: t('batch.toast.done', { count: s.done }),
       body: parts.join(' · '),
-      action: onShow && { label: 'Show', run: onShow },
+      action: onShow && { label: t('toast.show'), run: onShow },
     })
-  }, [state, active, batch, toasts, onShow])
+  }, [state, active, batch, toasts, onShow, t])
 
-  const status = state === 'paused' ? 'Paused' : state === 'running' ? `${finished} of ${items.length}` : null
+  const status =
+    state === 'paused'
+      ? t('batch.status.paused')
+      : state === 'running'
+        ? t('batch.status.running', { finished, total: items.length })
+        : null
   useEffect(() => onStatus?.(status), [status, onStatus])
 
   // photos and a labels file, dropped on the import card or chosen in its drop zone
@@ -354,22 +363,20 @@ export function BatchView({
         {items.length === 0 ? (
           <section
             className={`card batch-import${dragging ? ' dragging' : ''}`}
-            aria-label="Photos & labels"
+            aria-label={t('batch.import.title')}
             {...dropProps}
           >
             <div className="card-head">
-              <h3>Photos &amp; labels</h3>
+              <h3>{t('batch.import.title')}</h3>
               {photos.length > 0 && (
                 <span className="import-count">
                   <span>
-                    <b>
-                      {photos.length} photo{photos.length === 1 ? '' : 's'}
-                    </b>{' '}
-                    of {MAX_PHOTOS}
+                    <b>{t('batch.import.count', { count: photos.length })}</b>{' '}
+                    {t('batch.import.ofMax', { max: MAX_PHOTOS })}
                   </span>
                   <button type="button" className="secondary bin-button" onClick={removeAllPhotos} disabled={clearing}>
                     <TrashIcon />
-                    Remove all
+                    {t('batch.import.removeAll')}
                   </button>
                 </span>
               )}
@@ -377,7 +384,7 @@ export function BatchView({
             {photos.length === 0 ? (
               <ImportZone dragging={dragging} onFiles={takeFiles} ref={adder} />
             ) : (
-              <ul className="photo-grid" aria-label="Chosen photos">
+              <ul className="photo-grid" aria-label={t('batch.import.chosen')}>
                 {photos.length < MAX_PHOTOS && (
                   <AddTile dragging={dragging} onFiles={takeFiles} ref={adder} />
                 )}
@@ -400,7 +407,7 @@ export function BatchView({
               lead={
                 photos.length > 0 && (
                   <PhotoTimeField
-                    label="Photos taken at"
+                    label={t('batch.import.takenAt')}
                     value={weather.source_timeofday}
                     onChange={(source_timeofday) => setWeather({ ...weather, source_timeofday })}
                   />
@@ -447,13 +454,12 @@ export function BatchView({
         )}
       </main>
 
-      <aside className="settings" aria-label="Batch settings">
+      <aside className="settings" aria-label={t('batch.settings')}>
         <fieldset className="settings-lock" disabled={running}>
           <WeatherSettings name="batch" weather={weather} onChange={setWeather} />
 
           <RunCard
-            label="Batch run"
-            note="Every batch uses Modal credits"
+            label={t('batch.run.label')}
             useDiffusion={useDiffusion}
             onUseDiffusion={setUseDiffusion}
             estimate={estimate}
@@ -466,7 +472,7 @@ export function BatchView({
                 {clearNote && <p className={`hint${clearNote.warn ? ' warn' : ''}`}>{clearNote.text}</p>}
                 {state === 'finished' ? (
                   <button type="button" className="primary" onClick={batch.reset}>
-                    New batch
+                    {t('batch.run.new')}
                   </button>
                 ) : (
                   <button
@@ -477,10 +483,10 @@ export function BatchView({
                     disabled={running || plannedCount === 0 || labels.error !== null}
                   >
                     {running ? (
-                      'Generating…'
+                      t('batch.run.generating')
                     ) : (
                       <>
-                        {plannedCount ? `Generate ${plannedCount} image${plannedCount === 1 ? '' : 's'}` : 'Generate'} {eta}
+                        {plannedCount ? t('batch.run.generateCount', { count: plannedCount }) : t('batch.run.generate')} {eta}
                       </>
                     )}
                   </button>
