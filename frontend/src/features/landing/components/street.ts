@@ -41,28 +41,58 @@ export const LABEL_BOXES = (['train', 'sign', 'vendor', 'sitter'] as const).map(
   return { name: key, x: round(left), y: round(top), w: round(box.w * s), h: round(box.h * s) }
 })
 
-// The motorbikes: one rides at the camera on the left of the track, one rides away on the
-// right. Each rides at a steady speed from `from` to `to` (metres ahead) and starts over;
-// with reduced motion it waits at `rest`. Its CSS class is its id.
+// The motorbikes: one rides at the camera on the left of the track and goes past it out of the
+// picture, the other comes past the camera on the right and rides away. Each rides at a steady
+// speed from `from` to `to` (metres ahead) and starts over; with reduced motion it waits at
+// `rest`. Its CSS class is its id.
 export type Mover = { id: string; x: number; from: number; to: number; rest: number; seconds: number }
 export const MOVERS: Mover[] = [
-  { id: 'lp-moto-in', x: -1.35, from: 30, to: 1.3, rest: 8, seconds: 9 },
-  { id: 'lp-moto-out', x: 1.35, from: 1.3, to: 30, rest: 11.5, seconds: 11 },
+  { id: 'lp-moto-in', x: -1.3, from: 32, to: 0.6, rest: 8, seconds: 9 },
+  { id: 'lp-moto-out', x: 1.3, from: 0.6, to: 32, rest: 11.5, seconds: 11 },
 ]
 // a motorbike's label box, in metres around its front wheel
 export const MOVER_BOX: Box = { x: -0.46, y: -1.88, w: 0.92, h: 1.88 }
 
-// The keyframes: CSS moves a picture in straight lines, so the ride is cut in short stretches
-// that follow the perspective. A bike fades in at the far end and out when it gets there.
-const FRAMES = 24
+// The ride as keyframes. CSS moves a picture in straight lines between them, while a bike's
+// place on the picture follows 1/distance, so the stops are spaced by ratio (each one about 9%
+// nearer than the last): close ones near the camera, where the bike moves fast, few far away.
+// The bike fades in at the far end, or out as it gets there; near the camera it simply rides
+// out of the picture. `pct` is the share of the ride's time.
+export type RideFrame = { pct: number; x: number; y: number; s: number; opacity: number }
+export function rideFrames(m: Mover): RideFrame[] {
+  const far = Math.max(m.from, m.to)
+  const near = Math.min(m.from, m.to)
+  const steps = Math.ceil(Math.log(far / near) / Math.log(1.1))
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const z = far * (near / far) ** (i / steps) // far to near
+    const [x, y] = at(m.x, 0, z)
+    const fromFar = (far - z) / (far - near) // 0 at the far end, 1 at the camera
+    const pct = m.from > m.to ? fromFar : 1 - fromFar
+    // fully there once 4 m nearer than the far end
+    const opacity = Math.min(1, (far - z) / 4)
+    return { pct: round(pct * 100, 3), x: round(x), y: round(y), s: round(pxPerMetre(z), 3), opacity: round(opacity, 2) }
+  }).sort((a, b) => a.pct - b.pct)
+}
+
+// where a bike is at a share of its ride (0 to 1), as CSS draws it: straight between keyframes
+export function rideAt(m: Mover, t: number): RideFrame {
+  const frames = rideFrames(m)
+  const pct = t * 100
+  const j = Math.max(
+    1,
+    frames.findIndex((f) => f.pct >= pct),
+  )
+  const [a, b] = [frames[j - 1], frames[j] ?? frames[j - 1]]
+  const k = b.pct === a.pct ? 0 : (pct - a.pct) / (b.pct - a.pct)
+  const mix = (p: number, q: number) => p + (q - p) * k
+  return { pct, x: mix(a.x, b.x), y: mix(a.y, b.y), s: mix(a.s, b.s), opacity: mix(a.opacity, b.opacity) }
+}
+
 export const MOVER_CSS =
-  MOVERS.map((m) => {
-    const frames = Array.from({ length: FRAMES + 1 }, (_, i) => {
-      const z = m.from + ((m.to - m.from) * i) / FRAMES
-      const [x, y] = at(m.x, 0, z)
-      const far = m.from > m.to ? i : FRAMES - i // steps from the far end
-      return `${round((i * 100) / FRAMES, 2)}%{transform:translate(${round(x)}px,${round(y)}px) scale(${round(pxPerMetre(z), 3)});opacity:${round(Math.min(1, far / 3), 2)}}`
-    }).join('')
-    return `@keyframes ${m.id}{${frames}}`
-  }).join('') +
+  MOVERS.map(
+    (m) =>
+      `@keyframes ${m.id}{${rideFrames(m)
+        .map((f) => `${f.pct}%{transform:translate(${f.x}px,${f.y}px) scale(${f.s});opacity:${f.opacity}}`)
+        .join('')}}`,
+  ).join('') +
   `@media (prefers-reduced-motion:no-preference){${MOVERS.map((m) => `.${m.id}{animation:${m.id} ${m.seconds}s linear infinite}`).join('')}}`
