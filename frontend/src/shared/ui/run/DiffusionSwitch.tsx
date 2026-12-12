@@ -28,7 +28,6 @@ export function DiffusionSwitch({ on, onChange }: { on: boolean; onChange: (on: 
           <dt>{t('run.diffusion.off')}</dt> <dd>{t('run.diffusion.offText')}</dd>
         </dl>
       </HoverTip>
-      <small className="credits-note">{t('run.diffusion.credits')}</small>
     </div>
   )
 }

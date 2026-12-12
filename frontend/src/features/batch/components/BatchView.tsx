@@ -460,7 +460,6 @@ export function BatchView({
 
           <RunCard
             label={t('batch.run.label')}
-            note={t('batch.run.note')}
             useDiffusion={useDiffusion}
             onUseDiffusion={setUseDiffusion}
             estimate={estimate}

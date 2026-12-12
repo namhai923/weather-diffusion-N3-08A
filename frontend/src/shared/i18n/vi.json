@@ -752,8 +752,7 @@
       "on": "Bật",
       "onText": "AI vẽ lại ảnh (chậm hơn)",
       "off": "Tắt",
-      "offText": "Xem trước nhanh, chỉ thêm hiệu ứng",
-      "credits": "Tốn credit Modal"
+      "offText": "Xem trước nhanh, chỉ thêm hiệu ứng"
     },
     "eta": "≈ {{duration}}",
     "etaPerPhoto": "≈ {{duration}} mỗi ảnh",
@@ -1202,7 +1201,6 @@
     "settings": "Cài đặt batch",
     "run": {
       "label": "Chạy batch",
-      "note": "Mỗi batch đều tốn credit Modal",
       "new": "Batch mới",
       "generating": "Đang tạo…",
       "generate": "Tạo ảnh",

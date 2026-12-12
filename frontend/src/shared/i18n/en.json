@@ -757,8 +757,7 @@
       "on": "On",
       "onText": "AI redraws the photo (slower)",
       "off": "Off",
-      "offText": "Quick preview, effects only",
-      "credits": "Uses Modal credits"
+      "offText": "Quick preview, effects only"
     },
     "eta": "≈ {{duration}}",
     "etaPerPhoto": "≈ {{duration}} per photo",
@@ -1218,7 +1217,6 @@
     "settings": "Batch settings",
     "run": {
       "label": "Batch run",
-      "note": "Every batch uses Modal credits",
       "new": "New batch",
       "generating": "Generating…",
       "generate": "Generate",
