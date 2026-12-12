@@ -417,13 +417,13 @@ function BikeOut() {
 function BikeLight({ kind, uid }: { kind: 'in' | 'out'; uid: string }) {
   return kind === 'in' ? (
     <g>
-      <ellipse cx={0} cy={-0.05} rx={0.7} ry={0.12} fill="#fff2b0" opacity={0.35} />
-      <circle cx={0} cy={-0.88} r={0.42} fill={`url(#glow${uid})`} />
+      <ellipse cx={0} cy={-0.03} rx={0.5} ry={0.08} fill="#fff2b0" opacity={0.3} />
+      <circle cx={0} cy={-0.88} r={0.22} fill={`url(#glow${uid})`} />
       <ellipse cx={0} cy={-0.88} rx={0.085} ry={0.06} fill="#fffbe0" />
     </g>
   ) : (
     <g>
-      <circle cx={0} cy={-0.72} r={0.3} fill={`url(#redglow${uid})`} />
+      <circle cx={0} cy={-0.715} r={0.16} fill={`url(#redglow${uid})`} />
       <rect x={-0.09} y={-0.75} width={0.18} height={0.07} rx={0.02} fill="#ff6b6b" />
     </g>
   )
@@ -494,6 +494,10 @@ export const StreetScene = memo(function StreetScene({ weather }: { weather: Sce
           <stop offset="0" stopColor="#ffd565" stopOpacity={0.8} />
           <stop offset="1" stopColor="#ffd565" stopOpacity={0} />
         </radialGradient>
+        <radialGradient id={`lanternglow${uid}`}>
+          <stop offset="0.4" stopColor="#ff9a5e" stopOpacity={0.45} />
+          <stop offset="1" stopColor="#ff9a5e" stopOpacity={0} />
+        </radialGradient>
         <radialGradient id={`redglow${uid}`}>
           <stop offset="0" stopColor="#ff5a5a" stopOpacity={0.75} />
           <stop offset="1" stopColor="#ff5a5a" stopOpacity={0} />
@@ -503,10 +507,6 @@ export const StreetScene = memo(function StreetScene({ weather }: { weather: Sce
             <feColorMatrix type="matrix" values={tintMatrix(tint)} />
           </filter>
         )}
-        <linearGradient id={`beam${uid}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff2b0" stopOpacity={0.6} />
-          <stop offset="1" stopColor="#fff2b0" stopOpacity={0} />
-        </linearGradient>
       </defs>
 
       <rect width={1280} height={720} fill={SKY[weather]} />
@@ -563,7 +563,6 @@ export const StreetScene = memo(function StreetScene({ weather }: { weather: Sce
           {HOUSES.filter((h) => h.shop).map((h) => (
             <polygon key={h.key} points={h.shop!.pts} fill="#f0a956" opacity={0.7} />
           ))}
-          <polygon points={onGround(-1.3, 1.3, 9, 35.5)} fill={`url(#beam${uid})`} />
         </g>
       )}
 
@@ -629,13 +628,13 @@ export const StreetScene = memo(function StreetScene({ weather }: { weather: Sce
         <g>
           {LANTERNS.map((l) => (
             <g key={l.cx}>
-              <circle cx={l.cx} cy={l.cy} r={l.s * 0.75} fill={`url(#redglow${uid})`} />
+              <circle cx={l.cx} cy={l.cy} r={l.s * 0.4} fill={`url(#lanternglow${uid})`} />
               <ellipse cx={l.cx} cy={l.cy} rx={l.s * 0.17} ry={l.s * 0.23} fill="#ff6b5e" stroke={INK} strokeWidth={1.6} />
             </g>
           ))}
           <g transform={place(SPOTS.train.x, SPOTS.train.z)}>
-            <circle cx={-0.82} cy={-0.88} r={0.7} fill={`url(#glow${uid})`} />
-            <circle cx={0.82} cy={-0.88} r={0.7} fill={`url(#glow${uid})`} />
+            <circle cx={-0.82} cy={-0.88} r={0.45} fill={`url(#glow${uid})`} />
+            <circle cx={0.82} cy={-0.88} r={0.45} fill={`url(#glow${uid})`} />
           </g>
           {MOVERS.map((m) => (
             <Ride key={m.id} mover={m}>
