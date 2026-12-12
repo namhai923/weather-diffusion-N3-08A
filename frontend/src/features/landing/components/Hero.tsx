@@ -5,9 +5,9 @@ import { isImage, useFileDrop } from '../../../shared/ui/fileDrop/useFileDrop'
 import { prefersMotion } from '../../../shared/ui/motion/prefersMotion'
 import type { WeatherIconName } from '../../../shared/lib/presets'
 import '../../../shared/ui/weather/WeatherSettings.css'
-import { LABEL_BOXES, MOVER_BOX, MOVER_CSS, MOVERS, place, type SceneWeather } from './street'
+import { LABEL_BOXES, MOVER_BOX, MOVER_CSS, MOVERS, type SceneWeather } from './street'
 import { StreetScene } from './StreetScene'
-import { useMoverDelays } from './useMoverDelays'
+import { Ride } from './Ride'
 import { PageLink } from '../../../shared/ui/pageLink/PageLink'
 
 // chip and tag: the chip's name and the picture's tag, as i18n keys (translated at render)
@@ -85,16 +85,15 @@ function useCoinDrift() {
 
 // The label boxes over both pictures: the bikes' boxes ride with the bikes, on the same clock
 function LabelBoxes() {
-  const delays = useMoverDelays()
   return (
     <svg className="lp-boxes" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       {LABEL_BOXES.map((b) => (
         <rect key={b.name} x={b.x} y={b.y} width={b.w} height={b.h} rx={3} />
       ))}
       {MOVERS.map((m) => (
-        <g key={m.id} className={m.id} transform={place(m.x, m.rest)} style={{ animationDelay: delays[m.id] }}>
+        <Ride key={m.id} mover={m}>
           <rect x={MOVER_BOX.x} y={MOVER_BOX.y} width={MOVER_BOX.w} height={MOVER_BOX.h} rx={0.02} />
-        </g>
+        </Ride>
       ))}
     </svg>
   )

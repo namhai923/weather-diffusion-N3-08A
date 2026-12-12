@@ -1,6 +1,6 @@
 import { memo, useId } from 'react'
 import { INK } from './drawing'
-import { useMoverDelays } from './useMoverDelays'
+import { Ride } from './Ride'
 import { at, MOVERS, place, points, pxPerMetre, SPOTS, type Pt, type SceneWeather } from './street'
 
 // Hanoi's train street, drawn (no real photo: BDD100K images are not ours to publish), in one
@@ -461,7 +461,6 @@ const STOOLS = [
 
 export const StreetScene = memo(function StreetScene({ weather }: { weather: SceneWeather }) {
   const uid = useId().replace(/:/g, '')
-  const delays = useMoverDelays()
   const night = weather === 'night'
   const snow = weather === 'snow'
   const rain = weather === 'rain'
@@ -608,9 +607,9 @@ export const StreetScene = memo(function StreetScene({ weather }: { weather: Sce
 
         {/* the motorbikes, riding through */}
         {MOVERS.map((m) => (
-          <g key={m.id} className={m.id} transform={place(m.x, m.rest)} style={{ animationDelay: delays[m.id] }}>
+          <Ride key={m.id} mover={m}>
             {m.id === 'lp-moto-in' ? <BikeIn /> : <BikeOut />}
-          </g>
+          </Ride>
         ))}
 
         {/* overhead: the wires, the lanterns */}
@@ -639,9 +638,9 @@ export const StreetScene = memo(function StreetScene({ weather }: { weather: Sce
             <circle cx={0.82} cy={-0.88} r={0.7} fill={`url(#glow${uid})`} />
           </g>
           {MOVERS.map((m) => (
-            <g key={m.id} className={m.id} transform={place(m.x, m.rest)} style={{ animationDelay: delays[m.id] }}>
+            <Ride key={m.id} mover={m}>
               <BikeLight kind={m.id === 'lp-moto-in' ? 'in' : 'out'} uid={uid} />
-            </g>
+            </Ride>
           ))}
         </g>
       )}
