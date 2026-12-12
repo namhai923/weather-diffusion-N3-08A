@@ -1,11 +1,10 @@
 // Report data (generated from the benchmark runs; see docs/DEVELOPMENT.md). One sample per
 // condition: pictures in public/report/{key}-source|d|e|e-boxes.webp, numbers from the D/E run.
+// The words for each condition (label, short, story) are in the translation files under
+// report.conditions.<key>.
 export type Score = { independent: number | null; small: number | null; weather: number | null; kid: number | null }
 export type Condition = {
   key: string
-  label: string
-  short: string
-  story: string
   sample: string
   dimensions: [number, number]
   boxes: [number, number, number, number][]
@@ -20,9 +19,6 @@ export type Condition = {
 export const CONDITIONS: Condition[] = [
  {
   "key": "rain",
-  "label": "Mưa lớn",
-  "short": "Mưa lớn",
-  "story": "Mặt đường ướt phản chiếu ánh sáng, mưa dày, nhưng cả 9/9 vật thể vẫn đúng vị trí (bản D mất 4).",
   "sample": "c0726425-0b2f4892.jpg",
   "dimensions": [
    1280,
@@ -145,9 +141,6 @@ export const CONDITIONS: Condition[] = [
  },
  {
   "key": "storm",
-  "label": "Mưa bão",
-  "short": "Mưa bão",
-  "story": "Trời tối và mưa nặng hạt trên phố đông xe: E giữ 19/19 vật thể (100%), gồm 6 vật thể mà D làm mất.",
   "sample": "b7497244-1b64c54d.jpg",
   "dimensions": [
    1280,
@@ -384,9 +377,6 @@ export const CONDITIONS: Condition[] = [
  },
  {
   "key": "fog",
-  "label": "Sương mù",
-  "short": "Sương mù",
-  "story": "Sương phủ theo chiều sâu, xa mờ hơn gần; E giữ 11/11 vật thể (D: 9/11).",
   "sample": "bae5905c-b009aff3.jpg",
   "dimensions": [
    1280,
@@ -563,9 +553,6 @@ export const CONDITIONS: Condition[] = [
  },
  {
   "key": "snow",
-  "label": "Tuyết rơi",
-  "short": "Tuyết rơi",
-  "story": "Tuyết phủ hai bên đường và bông tuyết rơi; 6/6 xe đang đỗ và đang chạy giữ nguyên vị trí.",
   "sample": "c2f8b141-5ef7d661.jpg",
   "dimensions": [
    1280,
@@ -634,9 +621,6 @@ export const CONDITIONS: Condition[] = [
  },
  {
   "key": "drizzle",
-  "label": "Mưa phùn",
-  "short": "Mưa phùn",
-  "story": "Mưa nhẹ, mặt đường ẩm: cả nhóm mưa phùn của E giữ 100% vật thể (7/7), D đạt 71%.",
   "sample": "c093f8be-f17f116a.jpg",
   "dimensions": [
    1280,
@@ -723,9 +707,6 @@ export const CONDITIONS: Condition[] = [
  },
  {
   "key": "overcast",
-  "label": "Trời âm u",
-  "short": "Âm u",
-  "story": "Nắng gắt chuyển thành ánh sáng mây dịu; 5/5 phương tiện vẫn rõ nét.",
   "sample": "c4cd1f3d-ff8db980.jpg",
   "dimensions": [
    1280,
@@ -800,9 +781,6 @@ export const CONDITIONS: Condition[] = [
  },
  {
   "key": "day-to-night",
-  "label": "Ngày → Đêm",
-  "short": "Ban đêm",
-  "story": "Phố ban ngày thành cảnh đêm có đèn đường và đèn xe; giữ 12/14 vật thể trong cảnh đông.",
   "sample": "b3154d05-8bc595ba.jpg",
   "dimensions": [
    1280,
@@ -1069,9 +1047,6 @@ export const CONDITIONS: Condition[] = [
  },
  {
   "key": "dusk",
-  "label": "Chạng vạng",
-  "short": "Chạng vạng",
-  "story": "Nắng hạ xuống hoàng hôn muộn, ánh cam ấm; cả nhóm chạng vạng giữ 95% vật thể và 100% vật thể nhỏ.",
   "sample": "b8854854-756c468f.jpg",
   "dimensions": [
    1280,
@@ -1302,9 +1277,6 @@ export const CONDITIONS: Condition[] = [
  },
  {
   "key": "golden-hour",
-  "label": "Giờ vàng",
-  "short": "Giờ vàng",
-  "story": "Ánh nắng chiều vàng ấm; E giữ 7/7 vật thể, D giữ 6/7 và ảnh của D bị loại.",
   "sample": "beb87fd7-6120b637.jpg",
   "dimensions": [
    1280,
@@ -1487,9 +1459,6 @@ export const CONDITIONS: Condition[] = [
  },
  {
   "key": "partly-cloudy",
-  "label": "Ít mây",
-  "short": "Ít mây",
-  "story": "Thêm mây nhẹ trên cảnh nhiều xe: giữ 16/18 vật thể ở ảnh mẫu và 90% trên cả nhóm.",
   "sample": "c7c97006-1093a6d0.jpg",
   "dimensions": [
    1280,
@@ -1774,9 +1743,6 @@ export const CONDITIONS: Condition[] = [
  },
  {
   "key": "clear",
-  "label": "Trời quang",
-  "short": "Trời quang",
-  "story": "Giữ nguyên ánh sáng trời quang để thử độ ổn định: E giữ 12/14 vật thể, D giữ 11/14.",
   "sample": "c68bb3b7-ae8ce5d9.jpg",
   "dimensions": [
    1280,
@@ -2025,9 +1991,6 @@ export const CONDITIONS: Condition[] = [
  },
  {
   "key": "night-to-day",
-  "label": "Đêm → Ngày",
-  "short": "Đêm → Ngày",
-  "story": "Chiều khó nhất, từ tối sang sáng: ảnh mẫu đạt 4/4 (Pass), cả nhóm tăng từ 65% lên 70%, vẫn cần nghiên cứu thêm.",
   "sample": "b7234188-8102b743.jpg",
   "dimensions": [
    1280,

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { entryLines, isBddLabels } from '../../lib/labels'
 import { Mascot } from '../mascot/Mascot'
 
@@ -47,6 +48,7 @@ export function LabelsEditor({
   onClose: () => void
   link?: LabelLink
 }) {
+  const { t } = useTranslation()
   const scroller = useRef<HTMLDivElement>(null)
   const lines = useMemo(() => text.split('\n'), [text])
   const plain = lines.length > PLAIN_OVER
@@ -99,7 +101,7 @@ export function LabelsEditor({
           {/* it opens only when asked for, so it takes the focus then */}
           <textarea
             autoFocus
-            aria-label="Labels"
+            aria-label={t('labels.editor.box')}
             aria-invalid={errorLine !== null || undefined}
             placeholder={example}
             spellCheck={false}
@@ -123,10 +125,10 @@ export function LabelsEditor({
       {!text && (
         <div className="labels-empty">
           <Mascot size={66} labeled />
-          <b>Paste labels here</b>
-          <span>or</span>
+          <b>{t('labels.editor.paste')}</b>
+          <span>{t('labels.editor.or')}</span>
           <button type="button" className="secondary" onClick={onImport}>
-            Import a file
+            {t('labels.editor.importAFile')}
           </button>
         </div>
       )}

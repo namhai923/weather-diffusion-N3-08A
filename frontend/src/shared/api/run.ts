@@ -14,6 +14,7 @@ import {
   type LabeledBox,
   type Weather,
 } from './client'
+import i18n from '../i18n/i18n'
 
 export type RunInput = {
   file: File
@@ -61,12 +62,12 @@ export async function runGeneration(
       job = await getJob(job.id, baseUrl)
     } catch (e) {
       // jobs live in server memory: a restart or the 1 h limit forgets them
-      if (e instanceof ApiError && e.status === 404) throw new Error('the server lost this job (it restarted); try again')
+      if (e instanceof ApiError && e.status === 404) throw new Error(i18n.t('run.error.lost'))
       throw e
     }
     onProgress({ job, legacy: false })
   }
-  if (job.status === 'failed' || !job.result) throw new Error(job.error ?? 'the generation failed')
+  if (job.status === 'failed' || !job.result) throw new Error(job.error ?? i18n.t('run.error.failed'))
   return { ...input, result: job.result, seconds: job.elapsed_s }
 }
 
@@ -79,5 +80,5 @@ export function stepSummary(job: Job | null): string | null {
   const counted = job.steps.filter((s) => s.state !== 'skipped')
   if (counted.length === 0) return null
   const done = counted.filter((s) => s.state === 'done').length
-  return `Step ${Math.min(done + 1, counted.length)} of ${counted.length}`
+  return i18n.t('run.stepOf', { step: Math.min(done + 1, counted.length), total: counted.length })
 }

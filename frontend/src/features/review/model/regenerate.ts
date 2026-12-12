@@ -1,6 +1,7 @@
 // The quick picks of Regenerate: the same weather again, or turned down or up. Every one takes
 // the next seed and the photo's own labels.
 import type { Weather } from '../../../shared/api/client'
+import i18n from '../../../shared/i18n/i18n'
 import type { ReviewItem } from './review'
 
 export type Pick = 'again' | 'softer' | 'stronger'
@@ -25,14 +26,14 @@ export function picksFor(weather: Weather): Pick[] {
 }
 
 // The pick that answers what the check found: softer for lost labels, stronger for weather
-// that does not show.
+// that does not show. `why` is in the page's language: call it while rendering.
 export function suggestedPick(item: Pick_): { pick: Pick; why: string } | null {
   const v = item.result.verification
   if (!v) return null
   const lost = v.objects.filter((o) => !o.kept).length
   const picks = picksFor(item.weather)
-  if (lost > 0) return picks.includes('softer') ? { pick: 'softer', why: `${lost} ${lost === 1 ? 'label' : 'labels'} lost` } : null
-  if (v.weather_ok === false && picks.includes('stronger')) return { pick: 'stronger', why: 'weather too weak' }
+  if (lost > 0) return picks.includes('softer') ? { pick: 'softer', why: i18n.t('review.regen.labelsLost', { count: lost }) } : null
+  if (v.weather_ok === false && picks.includes('stronger')) return { pick: 'stronger', why: i18n.t('review.regen.weatherWeak') }
   return null
 }
 

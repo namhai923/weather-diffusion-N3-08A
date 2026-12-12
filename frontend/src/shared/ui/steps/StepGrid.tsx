@@ -1,5 +1,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
 import type { Job, JobStep, JobStepId, Verification, Weather } from '../../api/client'
+import i18n from '../../i18n/i18n'
 import { describeSource, describeWeather } from '../../lib/presets'
 import { DecisionBadge, Ring } from '../labels/LabelCheck'
 import { WeatherSpinner } from '../spinner/Spinner'
@@ -9,6 +11,7 @@ import { prefersMotion } from '../motion/prefersMotion'
 import { CloseupIn } from './CloseupIn'
 import { physicsLabel, precipOf, type Precip } from './precip'
 import { RunDetails, type RunRecord } from './RunDetails'
+import { stepLabel } from './stepLabel'
 import { useArrived, useStagedJob } from './stepMotion'
 import './StepGrid.css'
 
@@ -22,20 +25,8 @@ function Check() {
   )
 }
 
-const STATE_TEXT = { done: 'done', running: 'running', waiting: 'waiting', skipped: 'skipped' } as const
-
-// What each step is doing while it runs (shown under the spinner in its card).
-const DOING: Record<JobStepId, string> = {
-  source: 'Looking at your photo',
-  depth: 'Measuring how far everything is',
-  scene: 'Finding sky, road and cars',
-  controls: 'Tracing the outlines',
-  prompt: 'Writing the prompt',
-  diffusion: 'Starting the model',
-  physics: 'Adding rain, snow and fog',
-  details: 'Bringing back edges and signs',
-  check: 'Looking for every label again',
-}
+// A step's state in words (steps.state.*) and what each step is doing while it runs, shown
+// under the spinner in its card (steps.doing.*, by step id).
 
 const SLOW = { details: 900 } // ms a phase: time for its close-up
 
@@ -80,10 +71,11 @@ function Output({
 }
 
 function StepLoading({ step, short = false }: { step: JobStep; short?: boolean }) {
+  const { t } = useTranslation()
   return (
     <div className={`step-img step-loading${short ? ' short' : ''}`} role="status">
       <WeatherSpinner />
-      <span>{DOING[step.id]}…</span>
+      <span>{t(`steps.doing.${step.id}`)}…</span>
     </div>
   )
 }
@@ -107,14 +99,15 @@ function StepCard({
   children?: ReactNode
   note?: ReactNode
 }) {
-  const title = label ?? step.label
+  const { t } = useTranslation()
+  const title = label ?? stepLabel(step)
   // H2: a step that finishes while you watch pops its dot green and draws its check mark
   const justDone = useArrived(step.state === 'done', jobKey)
   return (
     <section
       className={`step-card ${step.state} ${className}`}
       data-step={step.id}
-      aria-label={`${title}, ${STATE_TEXT[step.state]}`}
+      aria-label={t('steps.cardLabel', { title, state: t(`steps.state.${step.state}`) })}
     >
       <p className="step-title">
         <span className={`step-dot${justDone ? ' just-done' : ''}`} aria-hidden="true">
@@ -133,20 +126,12 @@ function StepCard({
 // A step's time, only when it took long enough to matter (T1: no "<1 s" on every card).
 const seconds = (s: number | null) => (s === null || s < 2 ? '' : ` · ${s.toFixed(1)} s`)
 
-const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`
-
-// Where the weather goes, for the scene card's note.
-const LANDS = { rain: 'rain lands on road and cars', snow: 'snow settles on road and roofs', fog: 'fog thickens in the distance' } as const
+// Where the weather goes, for the scene card's note: steps.scene.lands.{rain,snow,fog}.
 
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-const SEGMENT_KEYS = [
-  ['sky', 'sky'],
-  ['road', 'road'],
-  ['ground', 'ground'],
-  ['vehicle', 'cars'],
-  ['light', 'street lights'],
-] as const
+// the segmentation colours, by class (their words: steps.scene.keys.*)
+const SEGMENT_KEYS = ['sky', 'road', 'ground', 'vehicle', 'light'] as const
 
 // The job's steps by id (only those the server sent; an older server may leave some out),
 // and the ones that count towards "Step N of M".
@@ -158,16 +143,17 @@ function jobSteps(job: Job) {
 // The prompt's phrases (H5: they pop in in the order the model reads them when the prompt comes
 // in while you watch; phrases cut to fit 77 tokens get a strike drawn through).
 export function PromptChips({ prompt, arrived }: { prompt: { text: string; dropped: string[] }; arrived: boolean }) {
+  const { t } = useTranslation()
   const phrases = prompt.text.split(/,\s*/).filter(Boolean)
   return (
-    <ul className={`chips${arrived ? ' arrive' : ''}`} aria-label="Prompt phrases">
+    <ul className={`chips${arrived ? ' arrive' : ''}`} aria-label={t('steps.prompt.phrases')}>
       {phrases.map((p, i) => (
         <li key={p} style={{ '--i': i } as CSSProperties}>
           {p}
         </li>
       ))}
       {prompt.dropped.map((p, i) => (
-        <li key={`x${p}`} className="dropped" title="cut to fit CLIP's 77 tokens" style={{ '--i': phrases.length + i } as CSSProperties}>
+        <li key={`x${p}`} className="dropped" title={t('steps.prompt.cut')} style={{ '--i': phrases.length + i } as CSSProperties}>
           {p}
         </li>
       ))}
@@ -178,10 +164,14 @@ export function PromptChips({ prompt, arrived }: { prompt: { text: string; dropp
 // P1: the prompt's numbers in words: how much the model may change (img2img strength) and how
 // hard it holds on to the photo (the Canny, Depth and Tile ControlNet scales), as 0-100 meters.
 // The exact numbers are in Run details' .json.
-const HOLDS = ['Keep shapes', 'Keep layout', 'Keep colours'] as const
+const HOLDS = ['keepShapes', 'keepLayout', 'keepColours'] as const
 
 function PromptMeters({ strength, scales }: { strength: number; scales: number[] | null }) {
-  const rows: [string, number, boolean][] = [['Change', strength, false], ...(scales ?? []).slice(0, 3).map((s, i) => [HOLDS[i], s, true] as [string, number, boolean])]
+  const { t } = useTranslation()
+  const rows: [string, number, boolean][] = [
+    [t('steps.prompt.change'), strength, false],
+    ...(scales ?? []).slice(0, 3).map((s, i) => [t(`steps.prompt.${HOLDS[i]}`), s, true] as [string, number, boolean]),
+  ]
   return (
     <dl className="prompt-meters">
       {rows.map(([name, v, hold]) => {
@@ -205,16 +195,17 @@ function PromptMeters({ strength, scales }: { strength: number; scales: number[]
 // K1: what the label check decided, small: the kept ring, the badge, objects found again and the
 // weather score (the full card with its reasons is the label check above the steps).
 function CheckVerdict({ v }: { v: Verification }) {
+  const { t } = useTranslation()
   const target = v.target_text?.replace(/^a (photo of )?(a )?street (in |at |on |with )?/i, '') ?? null
   return (
     <div className="check-verdict">
       <Ring kept={v.kept} total={v.gt_boxes} decision={v.decision} small />
       <div>
         <DecisionBadge decision={v.decision} />
-        <p>{v.gt_boxes > 0 ? `${v.kept} of ${plural(v.gt_boxes, 'object')} found again` : 'Nothing to compare'}</p>
+        <p>{v.gt_boxes > 0 ? t('steps.check.foundAgain', { kept: v.kept, count: v.gt_boxes }) : t('steps.check.nothingToCompare')}</p>
         {v.weather_ok !== null && (
           <p>
-            weather <span className={v.weather_ok ? 'ok' : 'off'}>{v.weather_ok ? '✓' : '✗'}</span>
+            {t('steps.check.weather')} <span className={v.weather_ok ? 'ok' : 'off'}>{v.weather_ok ? '✓' : '✗'}</span>
             {target && ` ${target}`}
           </p>
         )}
@@ -226,11 +217,12 @@ function CheckVerdict({ v }: { v: Verification }) {
 // H6: the step count runs up between polls instead of jumping; the preview comes into focus as
 // the steps go (blur and colour follow --f, the share of steps done).
 function DiffusionProgress({ step, steps }: { step: number; steps: number }) {
+  const { t } = useTranslation()
   const shown = useCountUp(step, 600, 'last')
   return (
     <>
       <p className="big">
-        {shown} <span>of {steps || '…'} steps</span>
+        {shown} <span>{t('steps.diffusion.ofSteps', { steps: steps || '…' })}</span>
       </p>
       <div className="bar small" aria-hidden="true">
         <span style={{ width: `${(step / Math.max(1, steps)) * 100}%` }} />
@@ -242,10 +234,11 @@ function DiffusionProgress({ step, steps }: { step: number; steps: number }) {
 // The physics card's picture; H7: when it comes in while you watch, a short burst of its weather
 // (rain streaks, snow, a fog bank) passes over it.
 function PhysicsOutput({ step, src, precip, jobKey }: { step: JobStep; src?: string | null; precip: Precip; jobKey: string }) {
+  const { t } = useTranslation()
   const arrived = useArrived(!!src, jobKey)
   return (
     <div className="lands">
-      <Output step={step} src={src} jobKey={jobKey} arrival="develop" alt="The picture with the weather on" />
+      <Output step={step} src={src} jobKey={jobKey} arrival="develop" alt={t('steps.physics.alt')} />
       {arrived && precip && <span className={`weather-burst burst-${precip}`} aria-hidden="true" />}
     </div>
   )
@@ -256,13 +249,14 @@ function PhysicsOutput({ step, src, precip, jobKey }: { step: JobStep; src?: str
 // that spot as it was, then a line wipes it sharp. No close-up (nothing to see, an older
 // server): the whole picture.
 function DetailsOutput({ step, art, jobKey }: { step: JobStep; art: Job['artifacts']; jobKey: string }) {
+  const { t } = useTranslation()
   const zoom = art.details_zoom
   const arrived = useArrived(!!zoom, jobKey)
   if (!zoom)
-    return <Output step={step} src={art.details} jobKey={jobKey} arrival="develop" alt="The final picture, its details restored" />
+    return <Output step={step} src={art.details} jobKey={jobKey} arrival="develop" alt={t('steps.details.alt')} />
   return (
     <div className="closeup">
-      <img className="step-img" src={jpeg(zoom.after)} alt="A close-up of the final picture, its details restored" />
+      <img className="step-img" src={jpeg(zoom.after)} alt={t('steps.details.closeupAlt')} />
       {arrived && <CloseupIn zoom={zoom} from={art.physics ?? art.details} />}
     </div>
   )
@@ -294,6 +288,7 @@ export function StepGrid({
   follow?: boolean
   onShown?: () => void
 }) {
+  const { t } = useTranslation()
   const { steps, counted } = jobSteps(job)
   const { depth, scene, controls, prompt: promptStep, diffusion: diffusionStep, physics, details, check } = steps
   const diffusion = job.diffusion
@@ -301,7 +296,7 @@ export function StepGrid({
   const prompt = art.prompt
   const look = art.source
   const verification = job.result?.verification ?? null
-  const holds = boxes > 0 ? `${plural(boxes, 'label box', 'label boxes')} held still` : 'No label boxes to hold still'
+  const holds = boxes > 0 ? t('steps.diffusion.holds', { count: boxes }) : t('steps.diffusion.noHolds')
   const number = (id: JobStepId) => counted.findIndex((s) => s.id === id) + 1
   const workSize = prompt?.work_size ? `${prompt.work_size[0]} × ${prompt.work_size[1]}` : null
   const precip = precipOf(weather)
@@ -322,16 +317,18 @@ export function StepGrid({
   return (
       <div ref={grid} className={`step-grid${source ? ' with-input' : ''}`}>
         {source && (
-          <section className="step-card done area-input" data-step="input" aria-label="Your photo">
-            <p className="step-title">Your photo</p>
-            <img className="step-img" src={source} alt="The photo being worked on" />
-            <ul className="step-tags" aria-label="About the photo">
+          <section className="step-card done area-input" data-step="input" aria-label={t('steps.input.title')}>
+            <p className="step-title">{t('steps.input.title')}</p>
+            <img className="step-img" src={source} alt={t('steps.input.alt')} />
+            <ul className="step-tags" aria-label={t('steps.input.about')}>
               {look ? (
-                <li title={look.method === 'clip' ? 'detected by CLIP' : 'guessed from brightness'}>{describeSource(look).replace(', ', ' · ')}</li>
+                <li title={look.method === 'clip' ? t('steps.input.byClip') : t('steps.input.byBrightness')}>
+                  {describeSource(look).replace(', ', ' · ')}
+                </li>
               ) : (
-                steps.source?.state === 'running' && <li>looking…</li>
+                steps.source?.state === 'running' && <li>{t('steps.input.looking')}</li>
               )}
-              <li>{boxes > 0 ? plural(boxes, 'label') : 'no labels'}</li>
+              <li>{boxes > 0 ? t('steps.input.labels', { count: boxes }) : t('steps.input.noLabels')}</li>
             </ul>
           </section>
         )}
@@ -342,9 +339,9 @@ export function StepGrid({
             jobKey={key}
             tech="Depth Anything"
             className="area-depth"
-            note={`Near is bright. ${precip === 'fog' ? 'Fog thickens with distance.' : 'Keeps far cars in place.'}${seconds(depth.seconds)}`}
+            note={`${precip === 'fog' ? t('steps.depth.noteFog') : t('steps.depth.noteKeep')}${seconds(depth.seconds)}`}
           >
-            <Output step={depth} src={art.depth} jobKey={key} arrival="scan" alt="Depth map: near is bright, far is dark" />
+            <Output step={depth} src={art.depth} jobKey={key} arrival="scan" alt={t('steps.depth.alt')} />
           </StepCard>
         )}
 
@@ -357,27 +354,28 @@ export function StepGrid({
             className="area-scene"
             note={
               scene.state === 'done' && !art.segmentation ? (
-                'No scene model: colour rules instead'
+                t('steps.scene.noModel')
               ) : scene.state === 'done' ? (
                 <>
-                  <b>{capitalise(art.scene ?? 'street')}</b> · {precip ? LANDS[precip] : 'sky, road and cars found'}
+                  <b>{capitalise(art.scene ?? t('steps.scene.street'))}</b> ·{' '}
+                  {precip ? t(`steps.scene.lands.${precip}`) : t('steps.scene.found')}
                   {seconds(scene.seconds)}
                 </>
               ) : (
-                'Finds sky, road and cars'
+                t('steps.scene.finds')
               )
             }
           >
-            <Output step={scene} src={art.segmentation} jobKey={key} arrival="spread" alt="What segmentation found: sky, road, cars and street lights" />
+            <Output step={scene} src={art.segmentation} jobKey={key} arrival="spread" alt={t('steps.scene.alt')} />
             {/* the legend keeps its room before the colours are in, so the card does not grow */}
             <ul
               className={`segment-keys${art.segmentation ? '' : ' reserve'}`}
-              aria-label={art.segmentation ? 'Colours' : undefined}
+              aria-label={art.segmentation ? t('steps.scene.colours') : undefined}
               aria-hidden={art.segmentation ? undefined : true}
             >
-              {SEGMENT_KEYS.map(([cls, text]) => (
+              {SEGMENT_KEYS.map((cls) => (
                 <li key={cls} className={`seg-${cls}`}>
-                  {text}
+                  {t(`steps.scene.keys.${cls}`)}
                 </li>
               ))}
             </ul>
@@ -385,8 +383,8 @@ export function StepGrid({
         )}
 
         {controls && (
-          <StepCard step={controls} number={number('controls')} jobKey={key} tech="Canny" className="area-controls" note={`The shapes the model must keep${seconds(controls.seconds)}`}>
-            <Output step={controls} src={art.canny} jobKey={key} arrival="trace" alt="Canny edge map" />
+          <StepCard step={controls} number={number('controls')} jobKey={key} tech="Canny" className="area-controls" note={`${t('steps.controls.note')}${seconds(controls.seconds)}`}>
+            <Output step={controls} src={art.canny} jobKey={key} arrival="trace" alt={t('steps.controls.alt')} />
           </StepCard>
         )}
 
@@ -395,18 +393,16 @@ export function StepGrid({
             step={promptStep}
             number={number('prompt')}
             jobKey={key}
-            tech="CLIP text"
+            tech={t('steps.tech.clipText')}
             className="area-prompt"
             note={
               <>
                 {weather ? (
-                  <>
-                    From <b>{describeWeather(weather).label}</b>.
-                  </>
+                  <Trans i18nKey="steps.prompt.from" values={{ weather: describeWeather(weather).label }} components={{ b: <b /> }} />
                 ) : (
-                  'From your weather.'
+                  t('steps.prompt.fromYours')
                 )}
-                {prompt && prompt.dropped.length > 0 && ' Struck out = cut, too long for the model.'}
+                {prompt && prompt.dropped.length > 0 && ` ${t('steps.prompt.struck')}`}
               </>
             }
           >
@@ -418,7 +414,7 @@ export function StepGrid({
                   {prompt.strength !== null ? (
                     <PromptMeters strength={prompt.strength} scales={prompt.scales} />
                   ) : (
-                    <p className="prompt-preview">Quick preview, no diffusion</p>
+                    <p className="prompt-preview">{t('steps.prompt.preview')}</p>
                   )}
                 </>
               ) : promptStep.state === 'running' ? (
@@ -437,7 +433,7 @@ export function StepGrid({
               number={0}
               jobKey={key}
               className="area-diffusion skipped-card"
-              note="Real diffusion is off: this is the quick physics preview."
+              note={t('steps.diffusion.skipped')}
             />
           ) : (
             <StepCard step={diffusionStep} number={number('diffusion')} jobKey={key} tech="ControlNet" className="area-diffusion diffusion-card">
@@ -446,15 +442,15 @@ export function StepGrid({
                 src={art.preview}
                 jobKey={key}
                 className="blurry"
-                alt="Rough preview of the image being painted"
+                alt={t('steps.diffusion.alt')}
                 style={{ '--f': diffusion ? diffusion.step / Math.max(1, diffusion.steps) : 0 } as CSSProperties}
               />
               {diffusionStep.state === 'done' ? (
                 // D1: nothing left to count once done: one line with the steps, size and time
                 <div className="diffusion-done">
                   <p>
-                    <b>{diffusion ? plural(diffusion.step, 'step') : 'Done'}</b>
-                    {workSize && ` at ${workSize}`}
+                    <b>{diffusion ? t('steps.diffusion.steps', { count: diffusion.step }) : t('steps.diffusion.done')}</b>
+                    {workSize && ` ${t('steps.diffusion.at', { size: workSize })}`}
                     {diffusionStep.seconds !== null && (
                       <>
                         {' · '}
@@ -479,9 +475,9 @@ export function StepGrid({
             number={number('physics')}
             jobKey={key}
             label={physicsLabel(precip)}
-            tech="physics"
+            tech={t('steps.tech.physics')}
             className="area-physics"
-            note={`Drawn on top: nothing moves${seconds(physics.seconds)}`}
+            note={`${t('steps.physics.note')}${seconds(physics.seconds)}`}
           >
             <PhysicsOutput step={physics} src={art.physics} precip={precip} jobKey={key} />
           </StepCard>
@@ -494,7 +490,7 @@ export function StepGrid({
             jobKey={key}
             tech="OpenCV"
             className="area-details"
-            note={`${art.details_zoom ? 'Up close: edges' : 'Edges'} and signs brought back from your photo${seconds(details.seconds)}`}
+            note={`${art.details_zoom ? t('steps.details.noteZoom') : t('steps.details.note')}${seconds(details.seconds)}`}
           >
             <DetailsOutput step={details} art={art} jobKey={key} />
           </StepCard>
@@ -507,7 +503,7 @@ export function StepGrid({
             jobKey={key}
             tech={check.state === 'skipped' ? undefined : 'YOLO + CLIP'}
             className="area-check"
-            note={check.state === 'skipped' ? 'Not requested' : undefined}
+            note={check.state === 'skipped' ? t('steps.check.notRequested') : undefined}
           >
             {check.state === 'skipped' ? null : (
               // as tall as the spinner, so the card keeps its size while the check runs
@@ -517,9 +513,9 @@ export function StepGrid({
                 ) : check.state === 'done' && verification ? (
                   <CheckVerdict v={verification} />
                 ) : check.state === 'done' ? (
-                  <p>{job.result?.verification_error ? 'The check failed: see the label check above.' : 'Not checked'}</p>
+                  <p>{job.result?.verification_error ? t('steps.check.failed') : t('steps.check.notChecked')}</p>
                 ) : (
-                  <p>Finds the {labels > 0 ? plural(labels, 'labeled object') : 'objects'} again and checks the weather.</p>
+                  <p>{labels > 0 ? t('steps.check.findsLabeled', { count: labels }) : t('steps.check.findsObjects')}</p>
                 )}
               </div>
             )}
@@ -530,7 +526,7 @@ export function StepGrid({
         {/* its place beside the check while the run goes on, so the check keeps its width */}
         {(job.status === 'queued' || job.status === 'running') && check && (
           <div className="step-card waiting run-details" aria-hidden="true">
-            <p className="step-title">Run details</p>
+            <p className="step-title">{t('steps.runDetails.title')}</p>
           </div>
         )}
       </div>
@@ -542,8 +538,8 @@ export function StepGrid({
 function timeSpent(job: Job): string {
   const total = Math.max(1, Math.round(job.elapsed_s))
   const slowest = job.steps.reduce<JobStep | null>((a, s) => ((s.seconds ?? 0) > (a?.seconds ?? 0) ? s : a), null)
-  if (!slowest?.seconds || slowest.seconds < Math.max(2, job.elapsed_s / 2)) return `${total} s on the server`
-  return `${total} s · most of it ${slowest.label.toLowerCase()} (${Math.round(slowest.seconds)} s)`
+  if (!slowest?.seconds || slowest.seconds < Math.max(2, job.elapsed_s / 2)) return i18n.t('steps.summary.onServer', { total })
+  return i18n.t('steps.summary.mostly', { total, label: stepLabel(slowest).toLowerCase(), seconds: Math.round(slowest.seconds) })
 }
 
 // H10: one pip per step on the summary, green when done, the running one pulsing orange, so a
@@ -587,15 +583,16 @@ export function HowItWasMade({
   className?: string
 }) {
   // the server's job, its finished steps replayed one at a time so each one can be seen
+  const { t } = useTranslation()
   const job = useStagedJob(serverJob, undefined, SLOW)
   const running = job.status === 'queued' || job.status === 'running'
   if (!running && job.steps.length === 0) return null // an old job that reported no steps
   return (
     <details className={`how-made smooth ${className}`}>
       <summary>
-        How it was made{' '}
+        {t('steps.summary.title')}{' '}
         <span>
-          · {running ? (stepSummary(job) ?? 'starting') : timeSpent(job)}
+          · {running ? (stepSummary(job) ?? t('steps.summary.starting')) : timeSpent(job)}
         </span>
         <StepPips job={job} />
       </summary>

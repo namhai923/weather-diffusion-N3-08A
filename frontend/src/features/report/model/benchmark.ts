@@ -24,24 +24,26 @@ export const RUN_AD: MethodRun[] = [
 
 export type AdMetric = 'usefulPerHour' | 'kept' | 'weather' | 'reject' | 'seconds' | 'kid' | 'vram'
 
-export const AD_METRICS: { id: AdMetric; button: string; label: string; note: string; max: number; format: (v: number) => string }[] = [
-  { id: 'usefulPerHour', button: 'Ảnh dùng được/giờ', label: 'Ảnh dùng được mỗi giờ', note: 'Cao hơn tốt hơn · ảnh giữ ít nhất 70% vật thể', max: 100, format: (v) => v.toFixed(1) },
-  { id: 'kept', button: 'Giữ vật thể', label: 'Giữ vật thể', note: 'Cao hơn tốt hơn · YOLO, trước lớp vật lý', max: 100, format: (v) => `${v.toFixed(1)}%` },
-  { id: 'weather', button: 'Đúng thời tiết', label: 'Đúng thời tiết (CLIP)', note: 'Cao hơn tốt hơn · 6 điều kiện', max: 100, format: (v) => `${v.toFixed(1)}%` },
-  { id: 'reject', button: 'Reject', label: 'Ảnh bị loại', note: 'Thấp hơn tốt hơn', max: 100, format: (v) => `${v.toFixed(1)}%` },
-  { id: 'seconds', button: 'Thời gian/ảnh', label: 'Thời gian mỗi ảnh', note: 'Thấp hơn tốt hơn · Kaggle T4', max: 20, format: (v) => `${v.toFixed(1)} s` },
-  { id: 'kid', button: 'KID', label: 'CLIP KID ×1000', note: 'Thấp hơn tốt hơn · khoảng cách tới ảnh BDD100K thật', max: 1.5, format: (v) => v.toFixed(2) },
-  { id: 'vram', button: 'VRAM', label: 'VRAM đỉnh', note: 'Thấp hơn tốt hơn · T4 có 16 GB', max: 8, format: (v) => `${v.toFixed(2)} GB` },
+// The button, label and note of each metric are in the translation files under report.metrics.ad.<id>.
+export const AD_METRICS: { id: AdMetric; max: number; format: (v: number) => string }[] = [
+  { id: 'usefulPerHour', max: 100, format: (v) => v.toFixed(1) },
+  { id: 'kept', max: 100, format: (v) => `${v.toFixed(1)}%` },
+  { id: 'weather', max: 100, format: (v) => `${v.toFixed(1)}%` },
+  { id: 'reject', max: 100, format: (v) => `${v.toFixed(1)}%` },
+  { id: 'seconds', max: 20, format: (v) => `${v.toFixed(1)} s` },
+  { id: 'kid', max: 1.5, format: (v) => v.toFixed(2) },
+  { id: 'vram', max: 8, format: (v) => `${v.toFixed(2)} GB` },
 ]
 
 // Run 2 (D/E, 50 pairs, 12 conditions): per-condition metrics shown in the dumbbell chart.
 export type ConditionMetric = keyof Score
 
-export const CONDITION_METRICS: { id: ConditionMetric; button: string; label: string; percent: boolean; note: string; max: number }[] = [
-  { id: 'independent', button: 'Giữ vật thể', label: 'Giữ vật thể', percent: true, note: 'Cao hơn tốt hơn', max: 1 },
-  { id: 'small', button: 'Vật thể nhỏ', label: 'Vật thể nhỏ', percent: true, note: 'Cao hơn tốt hơn', max: 1 },
-  { id: 'weather', button: 'Đúng thời tiết', label: 'Đúng thời tiết (CLIP)', percent: true, note: 'Cao hơn tốt hơn · trời quang không có thời tiết đích', max: 1 },
-  { id: 'kid', button: 'Gần ảnh thật (KID)', label: 'CLIP KID ×1000', percent: false, note: 'Thấp hơn tốt hơn · chỉ 9 điều kiện có ảnh tham chiếu', max: 4000 },
+// The button, label and note of each metric are in the translation files under report.metrics.condition.<id>.
+export const CONDITION_METRICS: { id: ConditionMetric; percent: boolean; max: number }[] = [
+  { id: 'independent', percent: true, max: 1 },
+  { id: 'small', percent: true, max: 1 },
+  { id: 'weather', percent: true, max: 1 },
+  { id: 'kid', percent: false, max: 4000 },
 ]
 
 export const formatScore = (v: number | null, percent: boolean) => (v == null ? '—' : percent ? `${Math.round(v * 100)}%` : `${Math.round(v)}`)

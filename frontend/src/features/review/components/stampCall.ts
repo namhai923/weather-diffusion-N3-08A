@@ -1,12 +1,8 @@
+import i18n from '../../../shared/i18n/i18n'
 import { prefersMotion } from '../../../shared/ui/motion/prefersMotion'
 import type { HumanDecision } from '../model/review'
 
-// stamped on the picture when a call is made
-const STAMP: Record<HumanDecision, string> = {
-  keep: 'Kept',
-  fixed: 'Kept, fixed',
-  dump: 'Dumped',
-}
+// stamped on the picture when a call is made: review.stamp.<decision>
 
 // The decided picture gets its stamp and fades into the next one. A copy does it, over the
 // next picture which is already there, so a fast reviewer never waits for it. After the
@@ -29,7 +25,7 @@ export function stampCall(decision: HumanDecision, last: boolean) {
   img.style.transform = layer.style.transform // at the zoom it had
   const stamp = document.createElement('span')
   stamp.className = `review-stamp ${decision}`
-  stamp.textContent = STAMP[decision]
+  stamp.textContent = i18n.t(`review.stamp.${decision}`)
   copy.append(img, stamp)
   layer.after(copy)
 

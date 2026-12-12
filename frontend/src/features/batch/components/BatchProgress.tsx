@@ -1,3 +1,4 @@
+import { Trans, useTranslation } from 'react-i18next'
 import { MoodIcon, WeatherIcon } from '../../../shared/ui/icons/icons'
 import { Bump } from '../../../shared/ui/motion/Bump'
 import { ConfettiFall } from '../../../shared/ui/motion/Confetti'
@@ -7,10 +8,11 @@ import { isFinished, summarize, type BatchItem } from '../model/batch'
 import type { BatchRun, RunState } from '../model/batchRun'
 import { jobShare, perHour, type Filter } from '../model/progress'
 
+// their words are under batch.tiles.<id> (name, note)
 const TILES = [
-  { id: 'pass', name: 'Pass', note: 'ready to use', mood: 'done' },
-  { id: 'review', name: 'Review', note: 'worth a look', mood: 'warn' },
-  { id: 'reject', name: 'Reject', note: 'likely a miss', mood: 'error' },
+  { id: 'pass', mood: 'done' },
+  { id: 'review', mood: 'warn' },
+  { id: 'reject', mood: 'error' },
 ] as const
 
 // How the batch is doing: how many are back, a bar in the colours of the check's calls, the pace,
@@ -39,6 +41,7 @@ export function BatchProgress({
   onDownload: () => void
   onOpenReview?: () => void
 }) {
+  const { t } = useTranslation()
   const sum = summarize(items)
   const total = items.length
   const finished = items.filter(isFinished).length
@@ -50,23 +53,25 @@ export function BatchProgress({
   const inWork = items.reduce((n, i) => n + (i.status === 'running' ? jobShare(i.job) : 0), 0)
   const { look } = items[0]
   const pace = [
-    over ? `Took ${formatDuration(elapsed)}` : `About ${formatDuration((total - finished) * perImage)} left`,
-    `${perHour(perImage)} images an hour`,
-    sum.failed > 0 && `${sum.failed} failed`,
-    cancelled > 0 && `${cancelled} cancelled`,
+    over
+      ? t('batch.progress.took', { time: formatDuration(elapsed) })
+      : t('batch.progress.left', { time: formatDuration((total - finished) * perImage) }),
+    t('batch.progress.perHour', { rate: perHour(perImage) }),
+    sum.failed > 0 && t('batch.progress.failed', { n: sum.failed }),
+    cancelled > 0 && t('batch.progress.cancelled', { n: cancelled }),
   ].filter(Boolean)
   return (
-    <section className={`card progress-card${state === 'paused' ? ' paused' : ''}`} aria-label="Batch progress">
+    <section className={`card progress-card${state === 'paused' ? ' paused' : ''}`} aria-label={t('batch.progress.region')}>
       <div className="progress-head">
         <h3 className="progress-count">
           {over && sum.done === total ? (
-            `All ${total} done`
+            t('batch.progress.allDone', { total })
           ) : (
-            <>
-              {state === 'paused' && 'Paused at '}
-              <Bump value={over ? sum.done : finished} /> of {total}
-              {state !== 'paused' && ' done'}
-            </>
+            <Trans
+              i18nKey={state === 'paused' ? 'batch.progress.pausedAt' : 'batch.progress.countDone'}
+              values={{ n: over ? sum.done : finished, total }}
+              components={{ num: <Bump value={over ? sum.done : finished} /> }}
+            />
           )}
           <span className="batch-look">
             <WeatherIcon name={look.icon} size={24} />
@@ -77,18 +82,18 @@ export function BatchProgress({
           {over ? (
             <>
               <button type="button" className="secondary" disabled={sum.done === 0} onClick={onDownload}>
-                Download {sum.done} (.zip)
+                {t('batch.progress.download', { n: sum.done })}
               </button>
               {onOpenReview && sum.done > 0 && (
                 <button type="button" className={toReview > 0 ? 'primary' : 'secondary'} onClick={onOpenReview}>
-                  {toReview > 0 ? `Review ${toReview} image${toReview === 1 ? '' : 's'}` : 'Open review queue'}
+                  {toReview > 0 ? t('batch.progress.review', { count: toReview }) : t('batch.progress.openReview')}
                 </button>
               )}
             </>
           ) : (
             <>
               <button type="button" className="secondary" onClick={state === 'paused' ? batch.resume : batch.pause}>
-                {state === 'paused' ? 'Resume' : 'Pause'}
+                {state === 'paused' ? t('batch.progress.resume') : t('batch.progress.pause')}
               </button>
               <button
                 type="button"
@@ -96,7 +101,7 @@ export function BatchProgress({
                 disabled={!items.some((i) => i.status === 'waiting')}
                 onClick={batch.cancelRest}
               >
-                Cancel the rest
+                {t('batch.progress.cancelRest')}
               </button>
             </>
           )}
@@ -105,7 +110,7 @@ export function BatchProgress({
       <div
         className="run-bar"
         role="progressbar"
-        aria-label="Batch progress"
+        aria-label={t('batch.progress.region')}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round((finished / total) * 100)}
@@ -117,22 +122,22 @@ export function BatchProgress({
         <i className="work" style={width(inWork)} />
       </div>
       <p className="muted progress-pace">{pace.join(' · ')}</p>
-      <div className="summary" role="group" aria-label="Results so far">
-        {TILES.map((t) => (
+      <div className="summary" role="group" aria-label={t('batch.progress.results')}>
+        {TILES.map((tile) => (
           <button
-            key={t.id}
+            key={tile.id}
             type="button"
-            className={`summary-tile tone-${t.id}`}
-            aria-pressed={filter === t.id}
-            disabled={sum[t.id] === 0 && filter !== t.id}
-            title={filter === t.id ? 'Show all photos' : `Show only these`}
-            onClick={() => onFilter(filter === t.id ? 'all' : t.id)}
+            className={`summary-tile tone-${tile.id}`}
+            aria-pressed={filter === tile.id}
+            disabled={sum[tile.id] === 0 && filter !== tile.id}
+            title={filter === tile.id ? t('batch.progress.showAll') : t('batch.progress.showOnly')}
+            onClick={() => onFilter(filter === tile.id ? 'all' : tile.id)}
           >
-            <MoodIcon mood={t.mood} size={28} />
+            <MoodIcon mood={tile.mood} size={28} />
             <span>
-              <b>{sum[t.id]}</b>{' '}
-              {t.name}
-              <small>{t.note}</small>
+              <b>{sum[tile.id]}</b>{' '}
+              {t(`batch.tiles.${tile.id}.name`)}
+              <small>{t(`batch.tiles.${tile.id}.note`)}</small>
             </span>
           </button>
         ))}
@@ -148,6 +153,7 @@ const RING_C = 2 * Math.PI * RING_R
 
 // The share of labels kept, as a ring that draws while images come back.
 function KeptTile({ kept, total }: { kept: number; total: number }) {
+  const { t } = useTranslation()
   const share = total > 0 ? kept / total : 0
   const shown = useCountUp(Math.round(share * 100), 700, 'last')
   return (
@@ -160,7 +166,7 @@ function KeptTile({ kept, total }: { kept: number; total: number }) {
       </svg>
       <span>
         <b>{total > 0 ? `${shown}%` : '–'}</b>
-        <small>{total > 0 ? `${kept} of ${total} labels kept` : 'labels kept'}</small>
+        <small>{total > 0 ? t('batch.progress.keptOf', { kept, total }) : t('batch.progress.kept')}</small>
       </span>
     </div>
   )

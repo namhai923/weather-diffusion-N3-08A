@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { INK } from './drawing'
 import { StickCloud } from './StickCloud'
 
@@ -6,7 +7,7 @@ import { StickCloud } from './StickCloud'
 // the lane, each step lights up as the dot reaches it, and the walking mascot in the middle
 // watches the dot. Reduced motion: the dot rests on the first step.
 
-const STEPS = ['The WeatherGen way', 'Pick a weather', 'Check the labels', 'Keep the good ones']
+const STEPS = ['way', 'pick', 'check', 'keep'] // under landing.loop.steps
 const LAP_MS = 9000
 
 // The track for the width it has. Wide: a flat stadium with two steps on each straight. Narrow
@@ -48,6 +49,7 @@ function stepPoints({ w: W, h: H, lane: L, upright }: Track): [number, number][]
 }
 
 export function Loop({ motion }: { motion: boolean }) {
+  const { t } = useTranslation()
   const wrapRef = useRef<HTMLDivElement>(null)
   const pathRef = useRef<SVGPathElement>(null)
   const dotRef = useRef<HTMLDivElement>(null)
@@ -124,7 +126,7 @@ export function Loop({ motion }: { motion: boolean }) {
   const scale = upright ? Math.min(1.6, (W - 40) / 64) : 2.9
   return (
     <section className="lp-loop" aria-labelledby="lp-loop-title">
-      <h2 id="lp-loop-title">You know all those clear-day photos you have?</h2>
+      <h2 id="lp-loop-title">{t('landing.loop.title')}</h2>
       <div className="lp-track-wrap" ref={wrapRef}>
         <div className="lp-track" style={{ width: W, height: H }}>
           <svg className="lp-lane" viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true">
@@ -132,9 +134,9 @@ export function Loop({ motion }: { motion: boolean }) {
             <path ref={pathRef} d={d} fill="none" stroke={INK} strokeWidth={1.5} />
           </svg>
           <ol className="lp-steps">
-            {STEPS.map((text, i) => (
-              <li key={text} className={`lp-step${lit === i ? ' lit' : ''}`} style={{ left: points[i][0], top: points[i][1] }}>
-                {text}
+            {STEPS.map((step, i) => (
+              <li key={step} className={`lp-step${lit === i ? ' lit' : ''}`} style={{ left: points[i][0], top: points[i][1] }}>
+                {t(`landing.loop.steps.${step}`)}
               </li>
             ))}
           </ol>

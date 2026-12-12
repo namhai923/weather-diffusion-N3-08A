@@ -1,24 +1,27 @@
+import { useTranslation } from 'react-i18next'
 import { WeatherIcon } from '../../../shared/ui/icons/icons'
 import type { WeatherIconName } from '../../../shared/lib/presets'
 
 // "Every kind of weather": two rows of the app's weather and time chips sliding past, opposite
 // ways. Each row is drawn twice so the loop has no seam; the copy is hidden from screen readers.
+// The second item is the chip's name under landing.marquee.looks.
 const LOOKS: [WeatherIconName, string][] = [
-  ['clear', 'Clear'],
-  ['partly-cloudy', 'Partly cloudy'],
-  ['overcast', 'Overcast'],
-  ['wet', 'Drizzle'],
-  ['heavy-rain', 'Heavy rain'],
-  ['rain', 'Storm + fog'],
-  ['fog', 'Dense fog'],
-  ['snow', 'Snowfall'],
-  ['clear', 'Day'],
-  ['dusk', 'Golden hour'],
-  ['dusk', 'Dusk'],
-  ['night', 'Night'],
+  ['clear', 'clear'],
+  ['partly-cloudy', 'partlyCloudy'],
+  ['overcast', 'overcast'],
+  ['wet', 'drizzle'],
+  ['heavy-rain', 'heavyRain'],
+  ['rain', 'stormFog'],
+  ['fog', 'denseFog'],
+  ['snow', 'snowfall'],
+  ['clear', 'day'],
+  ['dusk', 'goldenHour'],
+  ['dusk', 'dusk'],
+  ['night', 'night'],
 ]
 
 function Row({ looks, reverse }: { looks: [WeatherIconName, string][]; reverse?: boolean }) {
+  const { t } = useTranslation()
   return (
     <div className={`lp-mrow${reverse ? ' rev' : ''}`}>
       {[0, 1].map((copy) => (
@@ -26,7 +29,7 @@ function Row({ looks, reverse }: { looks: [WeatherIconName, string][]; reverse?:
           {looks.map(([icon, name]) => (
             <li key={name} className="lp-chip">
               <WeatherIcon name={icon} size={34} />
-              {name}
+              {t(`landing.marquee.looks.${name}`)}
             </li>
           ))}
         </ul>
@@ -36,10 +39,11 @@ function Row({ looks, reverse }: { looks: [WeatherIconName, string][]; reverse?:
 }
 
 export function WeatherMarquee() {
+  const { t } = useTranslation()
   return (
     <section className="lp-marquee" aria-labelledby="lp-marquee-title">
-      <h2 id="lp-marquee-title">Every kind of weather</h2>
-      <p>Presets to start from, sliders to go further.</p>
+      <h2 id="lp-marquee-title">{t('landing.marquee.title')}</h2>
+      <p>{t('landing.marquee.lead')}</p>
       <Row looks={LOOKS} />
       <Row looks={[...LOOKS.slice(6), ...LOOKS.slice(0, 6)]} reverse />
     </section>

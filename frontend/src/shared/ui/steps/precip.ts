@@ -1,4 +1,5 @@
 import type { Weather } from '../../api/client'
+import i18n from '../../i18n/i18n'
 
 export type Precip = 'rain' | 'snow' | 'fog' | null
 
@@ -12,6 +13,5 @@ export function precipOf(w: Weather | undefined): Precip {
   return null
 }
 
-const PHYSICS_LABEL = { rain: 'Rain on top', snow: 'Snow on top', fog: 'Fog on top' } as const
-
-export const physicsLabel = (precip: Precip) => (precip ? PHYSICS_LABEL[precip] : 'Weather on top')
+// "Rain on top", "Snow on top", "Fog on top", else "Weather on top"
+export const physicsLabel = (precip: Precip) => i18n.t(`steps.physics.${precip ?? 'other'}`)

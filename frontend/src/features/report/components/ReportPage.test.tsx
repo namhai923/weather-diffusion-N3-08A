@@ -1,8 +1,16 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import i18n from '../../../shared/i18n/i18n'
 import { ReportPage } from './ReportPage'
 
 describe('ReportPage', () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage('vi')
+  })
+  afterAll(async () => {
+    await i18n.changeLanguage('en')
+  })
+
   it('has the report sections and a contents list', () => {
     render(<ReportPage />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Đổi thời tiết cho ảnh lái xe mà vẫn giữ nhãn')

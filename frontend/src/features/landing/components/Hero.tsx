@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
 import { WeatherIcon } from '../../../shared/ui/icons/icons'
 import { isImage, useFileDrop } from '../../../shared/ui/fileDrop/useFileDrop'
 import { prefersMotion } from '../../../shared/ui/motion/prefersMotion'
@@ -8,11 +9,12 @@ import { LABEL_BOXES, type SceneWeather } from './street'
 import { StreetScene } from './StreetScene'
 import { PageLink } from '../../../shared/ui/pageLink/PageLink'
 
+// chip and tag: the chip's name and the picture's tag, as i18n keys (translated at render)
 const LOOKS: { id: Exclude<SceneWeather, 'clear'>; chip: string; tag: string; icon: WeatherIconName }[] = [
-  { id: 'rain', chip: 'Rain', tag: 'Heavy rain', icon: 'heavy-rain' },
-  { id: 'fog', chip: 'Fog', tag: 'Dense fog', icon: 'fog' },
-  { id: 'snow', chip: 'Snow', tag: 'Snowfall', icon: 'snow' },
-  { id: 'night', chip: 'Night', tag: 'Night', icon: 'night' },
+  { id: 'rain', chip: 'landing.hero.looks.rain.chip', tag: 'landing.hero.looks.rain.tag', icon: 'heavy-rain' },
+  { id: 'fog', chip: 'landing.hero.looks.fog.chip', tag: 'landing.hero.looks.fog.tag', icon: 'fog' },
+  { id: 'snow', chip: 'landing.hero.looks.snow.chip', tag: 'landing.hero.looks.snow.tag', icon: 'snow' },
+  { id: 'night', chip: 'landing.hero.looks.night.chip', tag: 'landing.hero.looks.night.tag', icon: 'night' },
 ]
 
 // weather "coins" floating round the headline (computer only)
@@ -81,6 +83,7 @@ function useCoinDrift() {
 }
 
 export function Hero({ appPath, onTry }: { appPath: string; onTry: (file?: File) => void }) {
+  const { t } = useTranslation()
   const [look, setLook] = useState(LOOKS[0])
   const [split, setSplit] = useState(44) // % of the picture still clear, from the left
   const frameRef = useRef<HTMLDivElement>(null)
@@ -115,17 +118,15 @@ export function Hero({ appPath, onTry }: { appPath: string; onTry: (file?: File)
           ))}
         </div>
         <h1>
-          Clear day to
-          <br />
-          <em>any weather.</em>
+          <Trans i18nKey="landing.hero.title" components={{ br: <br />, em: <em /> }} />
         </h1>
-        <p>Turn labeled driving photos into rain, fog, snow, dusk or night, and keep the label boxes where they were.</p>
+        <p>{t('landing.hero.lead')}</p>
         <div className="lp-hero-row">
           <PageLink className="primary lp-btn" href={appPath} onGo={() => onTry()}>
-            Open WeatherGen
+            {t('landing.hero.open')}
           </PageLink>
           <label className={`lp-drop${dragging ? ' over' : ''}`} {...dropProps}>
-            <span>{dragging ? 'Let go to try it' : 'Drop a photo to try it'}</span>
+            <span>{dragging ? t('landing.hero.dropOver') : t('landing.hero.drop')}</span>
             <i aria-hidden="true">↑</i>
             <input
               className="visually-hidden"
@@ -138,7 +139,7 @@ export function Hero({ appPath, onTry }: { appPath: string; onTry: (file?: File)
             />
           </label>
         </div>
-        <small>Opens the app with your photo.</small>
+        <small>{t('landing.hero.note')}</small>
       </section>
 
       <div className="lp-hero-card">
@@ -147,11 +148,11 @@ export function Hero({ appPath, onTry }: { appPath: string; onTry: (file?: File)
           className="lp-wipe"
           role="slider"
           tabIndex={0}
-          aria-label={`Clear day and ${look.tag.toLowerCase()}: drag to compare`}
+          aria-label={t('landing.hero.compare', { weather: t(look.tag).toLowerCase() })}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={split}
-          aria-valuetext={`${split}% clear`}
+          aria-valuetext={t('landing.hero.compareValue', { split })}
           style={{ '--x': `${split}%` } as CSSProperties}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId)
@@ -172,16 +173,16 @@ export function Hero({ appPath, onTry }: { appPath: string; onTry: (file?: File)
             ))}
           </svg>
           <span className="lp-tag" style={{ left: 14, top: 14 }}>
-            Your photo
+            {t('landing.hero.yourPhoto')}
           </span>
           <span className="lp-tag" style={{ right: 14, top: 14 }}>
-            {look.tag}
+            {t(look.tag)}
           </span>
           <span className="lp-handle" aria-hidden="true" />
         </div>
-        <div className="lp-chips" role="group" aria-label="Weather">
+        <div className="lp-chips" role="group" aria-label={t('landing.hero.weather')}>
           {LOOKS.map((l) => (
-            <WeatherChip key={l.id} on={l.id === look.id} icon={l.icon} label={l.chip} onPick={() => setLook(l)} />
+            <WeatherChip key={l.id} on={l.id === look.id} icon={l.icon} label={t(l.chip)} onPick={() => setLook(l)} />
           ))}
         </div>
       </div>

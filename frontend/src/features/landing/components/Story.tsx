@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { INK, line } from './drawing'
 import { StickCloud } from './StickCloud'
 
@@ -56,7 +57,8 @@ const Spark = ({ d, delay }: { d: string; delay?: string }) => (
   <path className="lp-spark" style={delay ? { animationDelay: delay } : undefined} d={d} fill="#fff" {...line} strokeWidth={2} />
 )
 
-type Scene = { bg: string; draw: (motion: boolean) => ReactNode }
+// words: the few drawn words a scene shows, translated by the caller at render
+type Scene = { bg: string; draw: (motion: boolean, words: { keep: string }) => ReactNode }
 
 const SCENES = {
   // waiting in the sun for rain that never comes
@@ -154,7 +156,7 @@ const SCENES = {
   // checking each label with a lens, then Keep
   check: {
     bg: '#FEF8C4',
-    draw: (m) => (
+    draw: (m, words) => (
       <>
         <rect x={60} y={80} width={210} height={146} rx={10} fill="#fff" {...line} />
         <Photo x={72} y={92} w={186} h={122} wet />
@@ -169,7 +171,7 @@ const SCENES = {
         <g className="lp-press">
           <rect x={96} y={290} width={120} height={50} rx={25} fill="#DB7810" {...line} />
           <text x={156} y={322} textAnchor="middle" fontFamily="Roboto, sans-serif" fontWeight={700} fontSize={20} fill="#fff">
-            Keep
+            {words.keep}
           </text>
         </g>
       </>
@@ -180,6 +182,7 @@ const SCENES = {
 type SceneName = keyof typeof SCENES
 
 function Disc({ scene, motion }: { scene: SceneName; motion: boolean }) {
+  const { t } = useTranslation()
   const clip = useId()
   return (
     <svg className="lp-disc" viewBox="0 0 400 400" aria-hidden="true">
@@ -190,7 +193,7 @@ function Disc({ scene, motion }: { scene: SceneName; motion: boolean }) {
       </defs>
       <g clipPath={`url(#${clip})`}>
         <rect width={400} height={400} fill={SCENES[scene].bg} />
-        {SCENES[scene].draw(motion)}
+        {SCENES[scene].draw(motion, { keep: t('landing.story.keepButton') })}
       </g>
       <circle cx={200} cy={200} r={192} fill="none" {...line} strokeWidth={2} />
     </svg>
@@ -207,20 +210,29 @@ function Panel({ scene, bubble, at, extra, motion }: { scene: SceneName; bubble:
   )
 }
 
-const RAIN_SHOUT = (
-  <span className="lp-shout" style={{ right: 40, top: 36 }} aria-hidden="true">
-    RAIN!
-    <svg viewBox="0 0 30 90">
-      <path d="M15 0l-8 30h10l-10 30h10l-8 30" fill="none" stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
-    </svg>
-  </span>
-)
-const PASS_SHOUT = (
-  <span className="lp-shout pass" style={{ right: 44, bottom: 70 }} aria-hidden="true">
-    PASS!
-  </span>
-)
+function RainShout() {
+  const { t } = useTranslation()
+  return (
+    <span className="lp-shout" style={{ right: 40, top: 36 }} aria-hidden="true">
+      {t('landing.story.rainShout')}
+      <svg viewBox="0 0 30 90">
+        <path d="M15 0l-8 30h10l-10 30h10l-8 30" fill="none" stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
+      </svg>
+    </span>
+  )
+}
+function PassShout() {
+  const { t } = useTranslation()
+  return (
+    <span className="lp-shout pass" style={{ right: 44, bottom: 70 }} aria-hidden="true">
+      {t('landing.story.passShout')}
+    </span>
+  )
+}
+const RAIN_SHOUT = <RainShout />
+const PASS_SHOUT = <PassShout />
 
+// the words are i18n keys, translated at render
 type Pair = {
   no: string
   before: [SceneName, string, 'tl' | 'bl' | 'tr']
@@ -230,37 +242,38 @@ type Pair = {
 
 const PAIRS: Pair[] = [
   {
-    no: 'Don’t drive around waiting for rain. That’s slow!',
-    before: ['wait', 'Instead of waiting for a rainy day…', 'tl'],
-    after: ['rain', '…make it rain on the photos you have!', 'bl', RAIN_SHOUT],
-    yes: 'Make it rain in a minute. That’s easy!',
+    no: 'landing.story.rain.no',
+    before: ['wait', 'landing.story.rain.before', 'tl'],
+    after: ['rain', 'landing.story.rain.after', 'bl', RAIN_SHOUT],
+    yes: 'landing.story.rain.yes',
   },
   {
-    no: 'Don’t label it all again. That’s boring!',
-    before: ['redraw', 'Instead of drawing every box again…', 'tl'],
-    after: ['keep', '…keep the boxes you already have.', 'bl'],
-    yes: 'Same street, same boxes. That’s the point!',
+    no: 'landing.story.boxes.no',
+    before: ['redraw', 'landing.story.boxes.before', 'tl'],
+    after: ['keep', 'landing.story.boxes.after', 'bl'],
+    yes: 'landing.story.boxes.yes',
   },
   {
-    no: 'Don’t just hope it worked. That’s risky!',
-    before: ['hope', 'Instead of hoping for the best…', 'tl'],
-    after: ['check', '…check every label, then you decide.', 'tr', PASS_SHOUT],
-    yes: 'You make the last call. Always.',
+    no: 'landing.story.check.no',
+    before: ['hope', 'landing.story.check.before', 'tl'],
+    after: ['check', 'landing.story.check.after', 'tr', PASS_SHOUT],
+    yes: 'landing.story.check.yes',
   },
 ]
 
 export function Story({ motion }: { motion: boolean }) {
+  const { t } = useTranslation()
   return (
-    <section className="lp-story" aria-label="Why WeatherGen">
+    <section className="lp-story" aria-label={t('landing.story.label')}>
       {PAIRS.map((p) => (
         <div className="lp-pair" key={p.no}>
           <div className="lp-col">
-            <p className="lp-say">{p.no}</p>
-            <Panel scene={p.before[0]} bubble={p.before[1]} at={p.before[2]} motion={motion} />
+            <p className="lp-say">{t(p.no)}</p>
+            <Panel scene={p.before[0]} bubble={t(p.before[1])} at={p.before[2]} motion={motion} />
           </div>
           <div className="lp-col">
-            <Panel scene={p.after[0]} bubble={p.after[1]} at={p.after[2]} extra={p.after[3]} motion={motion} />
-            <p className="lp-say">{p.yes}</p>
+            <Panel scene={p.after[0]} bubble={t(p.after[1])} at={p.after[2]} extra={p.after[3]} motion={motion} />
+            <p className="lp-say">{t(p.yes)}</p>
           </div>
         </div>
       ))}

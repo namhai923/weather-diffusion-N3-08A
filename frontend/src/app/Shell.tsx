@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { matchRoutes, Navigate, useLocation, useNavigate } from 'react-router'
 import { createReviewQueue, toReviewItem } from '../features/review'
 import { SingleView, type HandedPhoto } from '../features/single'
@@ -38,6 +39,7 @@ function usePreloadViews() {
 // keeps running there too.
 // Features never import each other: the shell hands single and batch results to the review queue.
 export default function Shell({ shown, handedPhoto }: { shown: boolean; handedPhoto: HandedPhoto | null }) {
+  const { t } = useTranslation()
   const location = useLocation()
   const leaf = matchRoutes(ROUTES, location)?.at(-1)
   const view: View = viewOf(leaf?.route.id) ?? 'single'
@@ -91,7 +93,7 @@ export default function Shell({ shown, handedPhoto }: { shown: boolean; handedPh
         <Sidebar reviewQueue={reviewQueue} status={status} />
         <div className="view" data-view="single" hidden={view !== 'single'}>
           <SingleView
-            header={<Topbar title="Generate" view={view} />}
+            header={<Topbar title={t('app.title.single')} view={view} />}
             timing={timing}
             toasts={toasts}
             active={shown && view === 'single'}
@@ -109,7 +111,7 @@ export default function Shell({ shown, handedPhoto }: { shown: boolean; handedPh
           {visited.has('batch') && (
             <div className="view" data-view="batch" hidden={view !== 'batch'}>
               <BatchView
-                header={<Topbar title="Generate · batch" view={view} />}
+                header={<Topbar title={t('app.title.batch')} view={view} />}
                 timing={timing}
                 toasts={toasts}
                 active={shown && view === 'batch'}

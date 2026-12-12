@@ -87,7 +87,7 @@ describe('App shell', () => {
       window.history.replaceState(null, '', '/')
       render(<App />)
       await userEvent.click(await screen.findByRole('link', { name: 'Report' }, { timeout: 5000 }))
-      expect(await screen.findByRole('heading', { level: 1, name: /Đổi thời tiết/ }, { timeout: 5000 })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { level: 1, name: /Changing the weather/ }, { timeout: 5000 })).toBeInTheDocument()
       expect(window.location.pathname).toBe('/report')
       await userEvent.click(screen.getByRole('link', { name: /Open the app/ }))
       await screen.findByRole('navigation', { name: 'Main' }, { timeout: 5000 })

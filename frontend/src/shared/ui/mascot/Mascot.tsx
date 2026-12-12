@@ -1,4 +1,5 @@
 import { useEffect, useRef, type Ref } from 'react'
+import { useTranslation } from 'react-i18next'
 import { prefersMotion } from '../motion/prefersMotion'
 import './Mascot.css'
 
@@ -56,13 +57,14 @@ function Clipboard() {
 
 // The label box around the mascot (the labels box): it draws itself, then its tag and corners pop on.
 function LabelBox() {
+  const { t } = useTranslation()
   return (
     <>
       <rect className="mascot-box" x={-4} y={5} width={70} height={48} pathLength={100} fill="none" stroke="#F0953A" strokeWidth={2.4} />
       <g className="mascot-box-tag">
         <path d="M-5.2 5v-10a2.5 2.5 0 0 1 2.5-2.5H22a2.5 2.5 0 0 1 2.5 2.5V5z" fill="#F0953A" />
         <text x={9.6} y={1.6} fontSize={8.6} fontWeight={700} fill={INK} textAnchor="middle">
-          cloud
+          {t('common.mascotTag')}
         </text>
       </g>
       {[

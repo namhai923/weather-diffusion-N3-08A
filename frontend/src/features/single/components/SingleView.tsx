@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Job, Weather } from '../../../shared/api/client'
 import { isImage, isJson, useFileDrop, useZoneHover } from '../../../shared/ui/fileDrop/useFileDrop'
 import { DownloadLink } from '../../../shared/ui/download/DownloadLink'
@@ -13,6 +14,7 @@ import {
   describeSource,
   describeWeather,
   lookOf,
+  sourceWeatherName,
   weatherVerb,
   type Mode,
 } from '../../../shared/lib/presets'
@@ -58,6 +60,7 @@ export function SingleView({
   onStatus?: (status: string | null) => void // shown next to the tab while a run goes
   handedPhoto?: HandedPhoto | null
 }) {
+  const { t } = useTranslation()
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [photoSize, setPhotoSize] = useState<{ w: number; h: number } | null>(null)
@@ -126,7 +129,7 @@ export function SingleView({
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview])
 
   const mode: Mode = useDiffusion ? 'diffusion' : 'preview'
-  const status = busy ? (legacy ? 'Working' : (stepSummary(job) ?? 'Starting')) : null
+  const status = busy ? (legacy ? t('single.status.working') : (stepSummary(job) ?? t('single.status.starting'))) : null
   useEffect(() => onStatus?.(status), [status, onStatus])
   const clearNote = clearDayNote(weather)
   const estimate = useEstimate(timing, mode)
@@ -179,9 +182,9 @@ export function SingleView({
       setRuns((n) => n + 1)
       if (!activeRef.current)
         toasts?.show({
-          title: `Your ${describeWeather(w).label.toLowerCase()} image is ready`,
-          body: `${file.name} · ${Math.round(run.seconds)} s`,
-          action: onShow && { label: 'Show', run: onShow },
+          title: t('single.toast.ready', { weather: describeWeather(w).label.toLowerCase() }),
+          body: t('single.toast.readyBody', { file: file.name, seconds: Math.round(run.seconds) }),
+          action: onShow && { label: t('common.show'), run: onShow },
         })
     } catch (e) {
       setError(failureText(e))
@@ -189,9 +192,9 @@ export function SingleView({
       if (!activeRef.current)
         toasts?.show({
           tone: 'error',
-          title: 'The image could not be made',
+          title: t('single.toast.failed'),
           body: failureText(e),
-          action: onShow && { label: 'Show', run: onShow },
+          action: onShow && { label: t('common.show'), run: onShow },
         })
     } finally {
       setBusy(false)
@@ -203,9 +206,9 @@ export function SingleView({
     onSendToReview(finished, true)
     setSentFor(finished)
     toasts?.show({
-      title: 'Sent to review',
+      title: t('single.toast.sent'),
       body: `${finished.file.name} · ${describeWeather(finished.weather).label}`,
-      action: onOpenReview && { label: 'Open review', run: onOpenReview },
+      action: onOpenReview && { label: t('common.openReview'), run: onOpenReview },
     })
   }
 
@@ -224,7 +227,7 @@ export function SingleView({
         <section
           ref={cardRef}
           className={`card compare before-after${dragging ? ' dragging' : ''}`}
-          aria-label="Before & after"
+          aria-label={t('single.beforeAfter')}
           style={ratio}
           {...dropProps}
         >
@@ -233,20 +236,20 @@ export function SingleView({
               className="corner-arrow"
               image={result.image}
               name={outName ?? 'weathergen'}
-              label="Download the result"
+              label={t('single.download')}
             />
           )}
           <div className="card-head">
-            <h3>Before &amp; after</h3>
+            <h3>{t('single.beforeAfter')}</h3>
             {(photoLabels.length > 0 || (result?.verification && !busy)) && (
               <p className="legend">
-                {photoLabels.length > 0 && <span className="yours">your labels</span>}
+                {photoLabels.length > 0 && <span className="yours">{t('single.legend.yours')}</span>}
                 {result?.verification && !busy && (
                   <>
-                    <span className="kept">kept</span>
-                    <span className="lost">lost</span>
-                    <span className="invented" title="Found on the result, with no label">
-                      new
+                    <span className="kept">{t('single.legend.kept')}</span>
+                    <span className="lost">{t('single.legend.lost')}</span>
+                    <span className="invented" title={t('single.legend.newTitle')}>
+                      {t('single.legend.new')}
                     </span>
                   </>
                 )}
@@ -260,7 +263,7 @@ export function SingleView({
                 className="visually-hidden"
                 type="file"
                 accept="image/*"
-                aria-label="Photo"
+                aria-label={t('single.photo')}
                 disabled={busy}
                 onChange={(e) => onFile(e.target.files?.[0] ?? null)}
               />
@@ -268,7 +271,7 @@ export function SingleView({
                 <div className="frame photo-frame">
                   <img
                     src={preview}
-                    alt="original"
+                    alt={t('single.originalAlt')}
                     onLoad={(e) => setPhotoSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
                   />
                   {/* the labels, as soon as there are any: the check runs only after Generate */}
@@ -280,13 +283,13 @@ export function SingleView({
                       role="img"
                       aria-label={
                         photoLabels.length > 0
-                          ? `${photoLabels.length} label${photoLabels.length === 1 ? '' : 's'}`
-                          : `${seen.length} object${seen.length === 1 ? '' : 's'} found`
+                          ? t('single.overlay.labels', { count: photoLabels.length })
+                          : t('single.overlay.objects', { count: seen.length })
                       }
                     >
                       {seen.map(({ index, box: [x1, y1, x2, y2], category, kept }) => (
                         <rect key={`o${index}`} className={kept ? 'kept' : 'lost'} x={x1} y={y1} width={x2 - x1} height={y2 - y1}>
-                          <title>{`${category} ${kept ? 'kept' : 'lost'}`}</title>
+                          <title>{t(kept ? 'single.box.kept' : 'single.box.lost', { category })}</title>
                         </rect>
                       ))}
                       {photoLabels.map(({ box: [x1, y1, x2, y2], category }, k) => (
@@ -307,7 +310,7 @@ export function SingleView({
                   )}
                   {!busy && (
                     <label className="change-photo" htmlFor="photo-input">
-                      Change photo
+                      {t('single.changePhoto')}
                     </label>
                   )}
                 </div>
@@ -320,16 +323,16 @@ export function SingleView({
                   {/* the batch zone's look; the whole zone opens the picker, so the button is
                       only its look (a <span>) */}
                   <Mascot size={56} grin={dragging || hovered} />
-                  <b>{dragging ? 'Let go to add it' : 'Drop a photo and labels'}</b>
-                  <span>or</span>
+                  <b>{dragging ? t('single.drop.letGo') : t('single.drop.prompt')}</b>
+                  <span>{t('single.drop.or')}</span>
                   <span className="secondary choose-files" aria-hidden="true">
-                    Choose a photo
+                    {t('single.drop.choose')}
                   </span>
-                  <small>a clear-day photo</small>
+                  <small>{t('single.drop.hint')}</small>
                 </label>
               )}
               <figcaption>
-                <b>Before</b>
+                <b>{t('single.before')}</b>
                 {file ? (
                   <span className="file-name">
                     {' '}
@@ -337,12 +340,12 @@ export function SingleView({
                     {photoSize && ` · ${photoSize.w} × ${photoSize.h}`}
                   </span>
                 ) : (
-                  <span className="file-name"> · your photo</span>
+                  <span className="file-name"> · {t('single.yourPhoto')}</span>
                 )}
               </figcaption>
             </figure>
 
-            <figure className="after" aria-label="Result" role="region">
+            <figure className="after" aria-label={t('single.result')} role="region">
               {busy ? (
                 <RunningFrame
                   className="frame"
@@ -361,15 +364,18 @@ export function SingleView({
                   <DriftingClouds />
                   {/* spinner board E: the cloud bobs while the weather around it changes */}
                   <MascotLoader size={84} />
-                  <span>Your {describeWeather(weather).label.toLowerCase()} picture</span>
+                  <span>{t('single.yourPicture', { weather: describeWeather(weather).label.toLowerCase() })}</span>
                 </div>
               )}
               <figcaption>
-                <b>After</b>
+                <b>{t('single.after')}</b>
                 <span className="file-name">
                   {' '}
-                  · {busy ? `${weatherVerb(weather)}…` : describeWeather(shownWeather).label} · seed{' '}
-                  {shownWeather.seed}
+                  ·{' '}
+                  {t('single.afterCaption', {
+                    weather: busy ? `${weatherVerb(weather)}…` : describeWeather(shownWeather).label,
+                    seed: shownWeather.seed,
+                  })}
                 </span>
               </figcaption>
             </figure>
@@ -389,8 +395,12 @@ export function SingleView({
                   />
                   {source?.not_clear && (
                     // the generator expects a clear photo: say so only when it is not
-                    <HoverTip id={notClearId} className="not-clear" label={`⚠ ${source.weather} photo`}>
-                      Clear photos work best. The {source.weather} look may show twice.
+                    <HoverTip
+                      id={notClearId}
+                      className="not-clear"
+                      label={t('single.notClear.label', { weather: sourceWeatherName(source.weather ?? '') })}
+                    >
+                      {t('single.notClear.tip', { weather: sourceWeatherName(source.weather ?? '') })}
                     </HoverTip>
                   )}
                 </>
@@ -398,7 +408,7 @@ export function SingleView({
             }
           />
           {/* with a photo shown there is no drop zone left: the whole card says it */}
-          {dragging && preview && <DropHint>Drop a photo or a BDD labels file</DropHint>}
+          {dragging && preview && <DropHint>{t('single.drop.card')}</DropHint>}
         </section>
 
         {(result || busy) && (
@@ -408,13 +418,13 @@ export function SingleView({
             key={replays}
             verification={busy ? null : result?.verification}
             error={busy ? null : result?.verification_error}
-            title={busy ? 'Label check' : undefined}
+            title={busy ? t('common.labelCheck') : undefined}
             waiting={busy}
             celebrate
             actions={
               <>
                 <button type="button" className="secondary" onClick={anotherSeed} disabled={busy}>
-                  Try another seed
+                  {t('single.anotherSeed')}
                 </button>
                 <button
                   type="button"
@@ -422,7 +432,7 @@ export function SingleView({
                   onClick={sendToReview}
                   disabled={busy || sent}
                 >
-                  {sent ? 'In the review queue' : 'Send to review'}
+                  {sent ? t('single.inQueue') : t('single.sendToReview')}
                 </button>
               </>
             }
@@ -443,12 +453,12 @@ export function SingleView({
         )}
       </main>
 
-      <aside className="settings" aria-label="Settings for this run">
+      <aside className="settings" aria-label={t('single.settings')}>
         <fieldset className="settings-lock" disabled={busy}>
           <WeatherSettings name="single" weather={weather} onChange={setWeather} />
 
           <RunCard
-            label="Run"
+            label={t('single.run')}
             useDiffusion={useDiffusion}
             onUseDiffusion={setUseDiffusion}
             estimate={estimate}
@@ -465,7 +475,7 @@ export function SingleView({
                   onClick={() => run(weather)}
                   disabled={!file || busy || labelsInput.labels.error !== null}
                 >
-                  {busy ? 'Generating…' : <>Generate {eta}</>}
+                  {busy ? t('single.generating') : <>{t('single.generate')} {eta}</>}
                 </button>
                 {error && (
                   <p role="alert" className="error">

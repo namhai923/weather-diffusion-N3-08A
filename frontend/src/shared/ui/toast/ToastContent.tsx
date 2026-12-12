@@ -1,8 +1,10 @@
+import i18n from '../../i18n/i18n'
 import type { ToastContentProps } from 'react-toastify'
 import { CloseIcon } from '../icons/icons'
 import { Mascot } from '../mascot/Mascot'
 import type { ToastInput, ToastTone } from './toasts'
 
+// react-toastify calls this as a plain function (no hooks), so it reads i18n directly.
 // The inside of one toast: the mascot (its mouth says how it went), title and body, the action, and the close button.
 export function ToastContent({ closeToast, data }: ToastContentProps<ToastInput & { tone: ToastTone }>) {
   const { action } = data
@@ -25,7 +27,7 @@ export function ToastContent({ closeToast, data }: ToastContentProps<ToastInput 
           {action.label}
         </button>
       )}
-      <button type="button" className="toast-close" aria-label={`Close: ${data.title}`} onClick={() => closeToast()}>
+      <button type="button" className="toast-close" aria-label={i18n.t('toast.close', { title: data.title })} onClick={() => closeToast()}>
         <CloseIcon />
       </button>
     </div>

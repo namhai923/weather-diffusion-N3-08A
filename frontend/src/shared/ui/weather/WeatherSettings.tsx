@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { SourceTimeOfDay, Weather } from '../../api/client'
 import { ClockIcon, WeatherIcon, type WeatherIconName } from '../icons/icons'
 import { useMenu } from '../menu/useMenu'
@@ -7,24 +8,25 @@ import { TIMES_OF_DAY, WEATHERS, matchingWeather, timeOfDay } from '../../lib/pr
 import './WeatherSettings.css'
 
 type NumericKey = { [K in keyof Weather]: Weather[K] extends number ? K : never }[keyof Weather]
-type Slider = { key: NumericKey; label: string; icon: WeatherIconName }
+type Slider = { key: NumericKey; icon: WeatherIconName } // its name: weather.slider.{key}
 
 // Same names and ranges (0-100) as CARLA WeatherParameters; snow is the generator's extra
 // slider. The sun is the time-of-day choice instead (see TIMES_OF_DAY).
 const SLIDERS: Slider[] = [
-  { key: 'cloudiness', label: 'Cloudiness', icon: 'overcast' },
-  { key: 'precipitation', label: 'Precipitation', icon: 'rain' },
-  { key: 'fog_density', label: 'Fog density', icon: 'fog' },
-  { key: 'wetness', label: 'Wetness', icon: 'wet' },
-  { key: 'snow', label: 'Snow', icon: 'snow' },
+  { key: 'cloudiness', icon: 'overcast' },
+  { key: 'precipitation', icon: 'rain' },
+  { key: 'fog_density', icon: 'fog' },
+  { key: 'wetness', icon: 'wet' },
+  { key: 'snow', icon: 'snow' },
 ]
 
-// "Auto" lets the server detect it (CLIP); the others overrule the detection.
-const SOURCE_TIMES: { value: SourceTimeOfDay; label: string }[] = [
-  { value: 'auto', label: 'Auto-detect' },
-  { value: 'daytime', label: 'Day' },
-  { value: 'dawn/dusk', label: 'Dusk' },
-  { value: 'night', label: 'Night' },
+// "Auto" lets the server detect it (CLIP); the others overrule the detection. `name`: the key of
+// its words in weather.sourceTime (long, in the menu) and weather.sourceTimeShort (on the pill).
+const SOURCE_TIMES: { value: SourceTimeOfDay; name: string }[] = [
+  { value: 'auto', name: 'auto' },
+  { value: 'daytime', name: 'daytime' },
+  { value: 'dawn/dusk', name: 'dusk' },
+  { value: 'night', name: 'night' },
 ]
 
 function Chip({
@@ -78,10 +80,11 @@ export function WeatherSettings({
   const preset = matchingWeather(weather)
   const time = timeOfDay(weather.sun_altitude_angle)
   const set = (patch: Partial<Weather>) => onChange({ ...weather, ...patch })
+  const { t } = useTranslation()
   return (
-    <section className="card weather-card" aria-label="Weather">
+    <section className="card weather-card" aria-label={t('weather.title')}>
       <fieldset className="chip-group">
-        <legend>Weather</legend>
+        <legend>{t('weather.title')}</legend>
         <div className="chip-row">
           {WEATHERS.map((p) => (
             <Chip
@@ -96,33 +99,36 @@ export function WeatherSettings({
         </div>
       </fieldset>
       <fieldset className="chip-group">
-        <legend>Time of day</legend>
+        <legend>{t('weather.timeOfDay')}</legend>
         <div className="chip-row">
-          {TIMES_OF_DAY.map((t) => (
+          {TIMES_OF_DAY.map((tod) => (
             <Chip
-              key={t.id}
+              key={tod.id}
               name={`${name}-time`}
-              on={time === t.id}
-              icon={t.icon}
-              label={t.label}
-              onPick={() => set({ sun_altitude_angle: t.altitude })}
+              on={time === tod.id}
+              icon={tod.icon}
+              label={tod.label}
+              onPick={() => set({ sun_altitude_angle: tod.altitude })}
             />
           ))}
         </div>
       </fieldset>
       <details className="more smooth">
-        <summary>Fine-tune{!preset && <span className="custom-tag">custom</span>}</summary>
+        <summary>
+          {t('weather.fineTune')}
+          {!preset && <span className="custom-tag">{t('weather.customTag')}</span>}
+        </summary>
         <div className="sliders">
           {SLIDERS.map((s) => (
             <div key={s.key} className="slider">
               <span className="slider-head">
                 <WeatherIcon name={s.icon} size={24} />
-                <span>{s.label}</span>
+                <span>{t(`weather.slider.${s.key}`)}</span>
                 <b>{weather[s.key]}</b>
               </span>
               <input
                 type="range"
-                aria-label={s.label}
+                aria-label={t(`weather.slider.${s.key}`)}
                 min={0}
                 max={100}
                 value={weather[s.key]}
@@ -140,26 +146,28 @@ export function WeatherSettings({
 }
 
 // Short names on the pill ("Taken at Auto"); the menu keeps the long ones.
-const SHORT_TIME: Record<SourceTimeOfDay, string> = { auto: 'Auto', daytime: 'Day', 'dawn/dusk': 'Dusk', night: 'Night' }
+const nameOf = (value: SourceTimeOfDay) => SOURCE_TIMES.find((s) => s.value === value)?.name ?? value
 
 // When the source photo was taken, under the photo in single and batch. "Auto" lets the server
 // detect it (CLIP); the others overrule the detection. A pill like "+ Labels" beside it, with
 // the label inside, and the same menu (useMenu). `detected` = what the server found for an
 // Auto run ("day"), shown as "Auto · day".
 export function PhotoTimeField({
-  label = 'Taken at',
+  label,
   value,
   onChange,
   disabled = false,
   detected,
 }: {
-  label?: string
+  label?: string // default "Taken at"
   value: SourceTimeOfDay
   onChange: (value: SourceTimeOfDay) => void
   disabled?: boolean
   detected?: string | null
 }) {
   const menu = useMenu()
+  const { t } = useTranslation()
+  const name = label ?? t('weather.takenAt')
   const found = value === 'auto' && detected ? ` · ${detected}` : ''
   return (
     <span className="photo-time-box menu-box" ref={menu.box}>
@@ -172,23 +180,23 @@ export function PhotoTimeField({
         onClick={menu.toggle}
       >
         <ClockIcon />
-        {label} <small>{SHORT_TIME[value] + found}</small>
+        {name} <small>{t(`weather.sourceTimeShort.${nameOf(value)}`) + found}</small>
       </button>
       {menu.open && (
-        <span {...menu.menuProps} aria-label={label}>
-          {SOURCE_TIMES.map((t) => (
+        <span {...menu.menuProps} aria-label={name}>
+          {SOURCE_TIMES.map((s) => (
             <button
-              key={t.value}
+              key={s.value}
               type="button"
               role="menuitemradio"
-              aria-checked={t.value === value}
+              aria-checked={s.value === value}
               onClick={() => {
                 menu.close()
-                onChange(t.value)
+                onChange(s.value)
               }}
             >
-              {t.label}
-              {t.value === 'auto' && detected && <> <small>· {detected}</small></>}
+              {t(`weather.sourceTime.${s.name}`)}
+              {s.value === 'auto' && detected && <> <small>· {detected}</small></>}
             </button>
           ))}
         </span>

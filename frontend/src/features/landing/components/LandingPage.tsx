@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { prefersMotion } from '../../../shared/ui/motion/prefersMotion'
 import { FeatureCards } from './FeatureCards'
 import { Hero } from './Hero'
@@ -22,15 +23,16 @@ export function LandingPage({
   onGo: (to: string, file?: File) => void
   preloadApp?: () => Promise<unknown>
 }) {
+  const { t } = useTranslation()
   const [motion] = useState(prefersMotion)
 
   useEffect(() => {
     const prev = document.title
-    document.title = 'WeatherGen · Clear day to any weather'
+    document.title = t('landing.documentTitle')
     return () => {
       document.title = prev
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     if (!preloadApp) return

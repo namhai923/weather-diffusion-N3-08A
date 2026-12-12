@@ -1,51 +1,37 @@
 import { useEffect, useState, type MouseEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import { prefersMotion } from '../../../shared/ui/motion/prefersMotion'
 import { Results } from './Results'
 import { Architecture, Feasibility, Limits, Method, Problem, Roadmap, Summary } from './Sections'
 import '../report.css'
 
-const TOC: [string, string, [string, string][]][] = [
-  ['summary', 'Tóm tắt', []],
-  ['problem', '1. Bài toán', []],
-  ['method', '2. Phương pháp', []],
-  [
-    'arch',
-    '3. Kiến trúc',
-    [
-      ['arch-pipeline', 'Pipeline một ảnh'],
-      ['arch-system', 'Hệ thống'],
-      ['arch-app', 'Ứng dụng web'],
-    ],
-  ],
-  [
-    'results',
-    '4. Kết quả',
-    [
-      ['results-runs', 'Hai lượt benchmark'],
-      ['results-ad', 'Chọn D trong A–D'],
-      ['results-de', 'Từ D đến E'],
-      ['results-cond', 'Theo điều kiện'],
-      ['results-night', '5 ảnh đêm có nhãn'],
-    ],
-  ],
-  ['limits', '5. Điểm minh bạch', []],
-  ['feasibility', '6. Tính khả thi', []],
-  ['roadmap', '7. Hướng phát triển', []],
+// Section ids, each with its subsections. The link texts are under report.toc.<id>.
+const TOC: [string, string[]][] = [
+  ['summary', []],
+  ['problem', []],
+  ['method', []],
+  ['arch', ['arch-pipeline', 'arch-system', 'arch-app']],
+  ['results', ['results-runs', 'results-ad', 'results-de', 'results-cond', 'results-night']],
+  ['limits', []],
+  ['feasibility', []],
+  ['roadmap', []],
 ]
-const IDS = TOC.flatMap(([id, , subs]) => [id, ...subs.map(([s]) => s)])
+const IDS = TOC.flatMap(([id, subs]) => [id, ...subs])
 
-// The technical report at /report (Vietnamese): problem, methods A–E, architecture, the two
+// The technical report at /report (English or Vietnamese): problem, methods A–E, architecture, the two
 // benchmark runs, limits, feasibility, roadmap. The top bar and the foot come from the site (App).
 export function ReportPage() {
+  const { t, i18n } = useTranslation()
   const active = useScrollSpy(IDS)
+  const title = t('report.title')
 
   useEffect(() => {
     const prev = document.title
-    document.title = 'WeatherGen · Báo cáo kỹ thuật'
+    document.title = title
     return () => {
       document.title = prev
     }
-  }, [])
+  }, [title])
 
   // In-page links scroll without putting #id in the address.
   const jump = (e: MouseEvent<HTMLAnchorElement>, id: string) => {
@@ -54,18 +40,18 @@ export function ReportPage() {
   }
 
   return (
-    <div className="rp" lang="vi">
+    <div className="rp" lang={i18n.language}>
       <div className="rp-layout">
         <aside className="rp-toc-wrap">
-          <nav aria-label="Mục lục">
+          <nav aria-label={t('report.toc.label')}>
             <ul className="rp-toc">
-              {TOC.flatMap(([id, label, subs]) => [
+              {TOC.flatMap(([id, subs]) => [
                 <li key={id}>
                   <a href={`#${id}`} className={active === id ? 'rp-on' : undefined} aria-current={active === id ? 'location' : undefined} onClick={(e) => jump(e, id)}>
-                    {label}
+                    {t(`report.toc.${id}`)}
                   </a>
                 </li>,
-                ...subs.map(([sid, sl]) => (
+                ...subs.map((sid) => (
                   <li key={sid}>
                     <a
                       href={`#${sid}`}
@@ -73,7 +59,7 @@ export function ReportPage() {
                       aria-current={active === sid ? 'location' : undefined}
                       onClick={(e) => jump(e, sid)}
                     >
-                      {sl}
+                      {t(`report.toc.${sid}`)}
                     </a>
                   </li>
                 )),

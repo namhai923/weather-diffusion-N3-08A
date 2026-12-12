@@ -11,5 +11,1530 @@
     "tagline": "Đổi thời tiết cho ảnh đã gán nhãn.",
     "project": "Dự án",
     "technicalReport": "Báo cáo kỹ thuật"
+  },
+  "landing": {
+    "documentTitle": "WeatherGen · Từ trời quang sang mọi kiểu thời tiết",
+    "hero": {
+      "title": "Từ trời quang<br/><em>sang mọi thời tiết.</em>",
+      "lead": "Biến ảnh lái xe đã gán nhãn thành cảnh mưa, sương mù, tuyết, chạng vạng hay ban đêm, mà các bounding box vẫn nằm nguyên chỗ cũ.",
+      "open": "Mở WeatherGen",
+      "drop": "Thả một tấm ảnh vào để thử",
+      "dropOver": "Thả tay ra để thử",
+      "note": "Ứng dụng sẽ mở cùng ảnh của bạn.",
+      "compare": "Trời quang và {{weather}}: kéo để so sánh",
+      "compareValue": "{{split}}% còn trời quang",
+      "yourPhoto": "Ảnh của bạn",
+      "weather": "Thời tiết",
+      "looks": {
+        "rain": {
+          "chip": "Mưa",
+          "tag": "Mưa lớn"
+        },
+        "fog": {
+          "chip": "Sương mù",
+          "tag": "Sương mù dày"
+        },
+        "snow": {
+          "chip": "Tuyết",
+          "tag": "Tuyết rơi"
+        },
+        "night": {
+          "chip": "Đêm",
+          "tag": "Ban đêm"
+        }
+      }
+    },
+    "features": {
+      "title": "Mọi thứ cần cho một lần đổi thời tiết",
+      "lead": "Chọn thời tiết, xem nó chạy, kiểm tra, rồi giữ lại.",
+      "pick": {
+        "title": "Chọn thời tiết",
+        "copy": "Mưa, sương mù, tuyết, giờ vàng, chạng vạng hay ban đêm. Bắt đầu từ một preset, rồi tinh chỉnh từng thanh trượt.",
+        "altWeatherCard": "Thẻ Thời tiết: các nút chọn thời tiết và thời điểm trong ngày",
+        "altFineTune": "Các thanh trượt tinh chỉnh: độ mây, lượng mưa, sương mù, độ ướt, tuyết"
+      },
+      "steps": {
+        "title": "Theo dõi từng bước",
+        "copy": "Khoảng cách, đường viền, vẽ lại, thời tiết, chi tiết. Bước nào bạn cũng thấy.",
+        "altRepainting": "Thẻ bước: Vẽ lại, 30 bước, giữ cố định 9 bounding box",
+        "altCheck": "Thẻ bước: Kiểm tra nhãn, tìm lại được 5/5 đối tượng, Đạt"
+      },
+      "labels": {
+        "title": "Làm ra cho ảnh có nhãn",
+        "alt": "Kiểm tra nhãn: 5/5, Đạt, mọi nhãn vẫn khớp",
+        "pill": "Nhãn",
+        "legendYours": "nhãn của bạn",
+        "legendKept": "giữ được",
+        "legendLost": "bị mất",
+        "checkFile": "Đưa file nhãn vào, hoặc dán box trực tiếp.",
+        "checkHeld": "Box được giữ nguyên trong lúc vẽ lại.",
+        "checkAfter": "Xong là từng nhãn đều được kiểm tra."
+      },
+      "batch": {
+        "title": "Chạy batch, kiểm tra, giữ lại",
+        "copy": "Tối đa 200 ảnh một lần. Ảnh nào cũng được kiểm tra nhãn; bạn giữ, sửa, làm lại hoặc bỏ.",
+        "altProgress": "Tiến độ batch: xong cả 7, 3 đạt, 3 cần xem lại, 1 loại, giữ được 90% nhãn",
+        "altReview": "Các nút duyệt: Giữ nguyên, Giữ bản đã sửa, Tạo lại, Bỏ",
+        "pass": "Đạt"
+      }
+    },
+    "marquee": {
+      "title": "Đủ mọi kiểu thời tiết",
+      "lead": "Có preset để bắt đầu, có thanh trượt để chỉnh sâu hơn.",
+      "looks": {
+        "clear": "Trời quang",
+        "partlyCloudy": "Ít mây",
+        "overcast": "Nhiều mây",
+        "drizzle": "Mưa phùn",
+        "heavyRain": "Mưa lớn",
+        "stormFog": "Giông + sương mù",
+        "denseFog": "Sương mù dày",
+        "snowfall": "Tuyết rơi",
+        "day": "Ban ngày",
+        "goldenHour": "Giờ vàng",
+        "dusk": "Chạng vạng",
+        "night": "Ban đêm"
+      }
+    },
+    "story": {
+      "label": "Vì sao chọn WeatherGen",
+      "rain": {
+        "no": "Đừng lái xe lòng vòng chờ mưa. Chậm lắm!",
+        "before": "Thay vì chờ một ngày mưa…",
+        "after": "…hãy cho mưa ngay trên những ảnh bạn đang có!",
+        "yes": "Có mưa chỉ trong một phút. Dễ ợt!"
+      },
+      "boxes": {
+        "no": "Đừng gán nhãn lại từ đầu. Chán lắm!",
+        "before": "Thay vì vẽ lại từng box…",
+        "after": "…cứ giữ các box bạn đã có.",
+        "yes": "Vẫn con đường ấy, vẫn các box ấy. Đúng như ý!"
+      },
+      "check": {
+        "no": "Đừng chỉ mong là nó chạy ổn. Rủi ro lắm!",
+        "before": "Thay vì cầu may…",
+        "after": "…hãy kiểm tra từng nhãn, rồi bạn quyết.",
+        "yes": "Lời quyết cuối luôn là của bạn."
+      },
+      "rainShout": "MƯA!",
+      "passShout": "ĐẠT!",
+      "keepButton": "Giữ"
+    },
+    "loop": {
+      "title": "Bạn có cả đống ảnh chụp ngày trời quang, đúng không?",
+      "steps": {
+        "way": "Cách của WeatherGen",
+        "pick": "Chọn thời tiết",
+        "check": "Kiểm tra nhãn",
+        "keep": "Giữ lại ảnh tốt"
+      }
+    },
+    "intro": {
+      "title": "Cùng một con đường.<br/>Mọi kiểu thời tiết.",
+      "text": "Chào bạn, mình là đám mây WeatherGen! Cho mình 45 giây, mình sẽ cho bạn xem mình đổi thời tiết ra sao và trông chừng nhãn của bạn thế nào.",
+      "cta": "Thử với ảnh của bạn",
+      "pressPlay": "Bấm phát đi!",
+      "video": "WeatherGen trong 45 giây"
+    }
+  },
+  "report": {
+    "title": "WeatherGen · Báo cáo kỹ thuật",
+    "toc": {
+      "label": "Mục lục",
+      "summary": "Tóm tắt",
+      "problem": "1. Bài toán",
+      "method": "2. Phương pháp",
+      "arch": "3. Kiến trúc",
+      "arch-pipeline": "Pipeline một ảnh",
+      "arch-system": "Hệ thống",
+      "arch-app": "Ứng dụng web",
+      "results": "4. Kết quả",
+      "results-runs": "Hai lượt benchmark",
+      "results-ad": "Chọn D trong A–D",
+      "results-de": "Từ D đến E",
+      "results-cond": "Theo điều kiện",
+      "results-night": "5 ảnh đêm có nhãn",
+      "limits": "5. Điểm minh bạch",
+      "feasibility": "6. Tính khả thi",
+      "roadmap": "7. Hướng phát triển"
+    },
+    "summary": {
+      "kicker": "Báo cáo dự án N3-08A · Weather Diffusion · BDD100K",
+      "title": "Đổi thời tiết cho ảnh lái xe mà vẫn giữ nhãn",
+      "lead": "WeatherGen chuyển ảnh lái xe ban ngày, trời quang sang mưa, sương mù, tuyết, hoàng hôn hoặc ban đêm. Vị trí xe, người đi bộ và biển báo được giữ nguyên, nên bộ nhãn bounding box có sẵn dùng lại được. Nhóm thử bốn phương pháp (A–D), chọn D, rồi thêm một vòng phục hồi vật thể thành phương pháp E.",
+      "stats": {
+        "kept": {
+          "label": "vật thể giữ đúng vị trí",
+          "delta": "<up>▲ 11.7</up> so với D (78.7%)"
+        },
+        "small": {
+          "label": "vật thể nhỏ ở xa giữ được",
+          "delta": "<up>▲ 28.9</up> so với D (50.5%)"
+        },
+        "reject": {
+          "label": "ảnh bị loại (Reject)",
+          "delta": "<up>▼ 11 ảnh</up> so với D (16 / 50)"
+        },
+        "perHour": {
+          "label": "ảnh dùng được mỗi giờ trên T4",
+          "delta": "đo trên bản D"
+        }
+      },
+      "fine": "Số của E đo trên 50 ảnh BDD100K, 12 điều kiện thời tiết và ánh sáng, chấm bằng YOLO11m độc lập. Chi tiết ở mục 4."
+    },
+    "problem": {
+      "title": "Bài toán",
+      "intro": "Mô hình nhận diện vật thể cho xe tự lái có rất ít ảnh mưa, sương mù, tuyết và ban đêm. Đi chụp thêm thì tốn kém và nguy hiểm, còn gán nhãn lại bằng tay thì tốn nhiều công. Ý tưởng: lấy ảnh ban ngày đã có nhãn, đổi thời tiết, và giữ nguyên vị trí mọi vật thể để dùng lại nhãn.",
+      "flowLabel": "Luồng dữ liệu",
+      "flow": {
+        "source": {
+          "title": "Ảnh ngày quang",
+          "sub": "+ nhãn BDD100K"
+        },
+        "weathergen": {
+          "title": "WeatherGen",
+          "sub": "đổi ánh sáng, giữ hình học"
+        },
+        "output": {
+          "title": "Ảnh mưa, sương, đêm…",
+          "sub": "cùng bộ nhãn"
+        },
+        "check": {
+          "title": "Kiểm tra tự động",
+          "sub": "Pass / Review / Reject"
+        },
+        "reviewer": {
+          "title": "Người duyệt",
+          "sub": "quyết định cuối"
+        }
+      },
+      "whyNot": {
+        "title": "Vì sao không dùng thẳng mô hình sinh ảnh",
+        "labels": "<b>Lệch hoặc mất nhãn.</b> Mô hình vẽ lại hình dáng xe, làm nhòe hoặc xóa biển báo, đèn và người ở xa.",
+        "phantom": "<b>Vật thể ảo.</b> Thêm xe không có trong ảnh gốc, tức là thêm nhãn sai.",
+        "control": "<b>Khó điều khiển.</b> Prompt văn bản không chỉnh mượt được lượng mưa hay độ dày sương.",
+        "hardware": "<b>Phần cứng.</b> Phải chạy trên GPU phổ thông (T4), không cần cụm cỡ H100."
+      },
+      "metrics": {
+        "title": "Hai chỉ số đánh giá",
+        "kept": {
+          "title": "Tỷ lệ ảnh giữ đúng nhãn gốc",
+          "sub": "đo tự động, xác nhận bằng duyệt tay"
+        },
+        "perHour": {
+          "title": "Số ảnh có nhãn dùng được mỗi giờ",
+          "sub": "trên một GPU T4"
+        },
+        "note": "Người duyệt luôn quyết định cuối cùng; hệ thống không tự xóa ảnh nào."
+      }
+    },
+    "method": {
+      "title": "Phương pháp: từ A–D đến E",
+      "intro": "Nguyên tắc chung: <b>đổi ánh sáng, không đổi hình học, rồi đo lại</b>. Mọi bản đều dùng Stable Diffusion 1.5 (Realistic Vision 5.1) và không cần huấn luyện lại. Bấm từng bản để xem ý tưởng và kết quả.",
+      "tabs": "Các phương pháp",
+      "idea": "Ý tưởng",
+      "result": "Kết quả",
+      "limit": "Hạn chế",
+      "methods": {
+        "A": {
+          "short": "ControlNet viền + chiều sâu, rồi lớp vật lý",
+          "idea": "ControlNet theo viền (Canny) và chiều sâu, rồi phủ sương, mưa, nắng bằng lớp vật lý.",
+          "result": "Nhanh nhất (6.1 s/ảnh) nhưng chỉ giữ 46.7% vật thể, nên chỉ 49 ảnh dùng được mỗi giờ; vật thể nhỏ ở xa dễ bị nhòe."
+        },
+        "B": {
+          "short": "Đổi nền trước khi vẽ",
+          "idea": "Đổi ánh sáng bầu trời và mặt đường trước khi diffusion chạy, để màu và ngữ cảnh ổn định.",
+          "result": "Bố cục ổn định nhưng thời tiết đôi khi chưa tự nhiên; chậm nhất (18.1 s/ảnh)."
+        },
+        "C": {
+          "short": "Ba ControlNet + phục hồi chi tiết",
+          "idea": "Ba ControlNet song song (viền, chiều sâu, màu và chất liệu) kèm bước phục hồi chi tiết.",
+          "result": "Ảnh gần ảnh thật nhất (KID 0.89) nhưng chỉ 68.2% ảnh đúng thời tiết; giữ nhãn chưa đạt."
+        },
+        "D": {
+          "short": "Gộp A + B + C, ghim vùng vật thể",
+          "idea": "Gộp ưu điểm của A, B, C; sửa lỗi prompt mưa bị cắt; ghim vùng vật thể (box pinning).",
+          "result": "82.7 ảnh dùng được mỗi giờ, nhiều nhất trong bốn bản. Vẫn mất gần một nửa vật thể nhỏ ở xa (chỉ giữ 50.5%)."
+        },
+        "E": {
+          "short": "D + vòng phục hồi vùng vật thể",
+          "idea": "Giữ nguyên pipeline của D, thêm một vòng cuối: tìm vật thể bị mờ hoặc mất sau khi đổi thời tiết, sửa cục bộ đúng vùng đó, rồi kiểm tra lại.",
+          "result": "Giữ 90.4% vật thể (D: 78.7%) và 79.4% vật thể nhỏ (D: 50.5%), không ảnh nào kém hơn D. Đổi lại ảnh kém tự nhiên hơn một chút."
+        }
+      }
+    },
+    "arch": {
+      "title": "Kiến trúc",
+      "pipeline": "Pipeline cho một ảnh",
+      "pipelineHint": "Bấm một bước để xem nó làm gì.",
+      "stepsLabel": "Các bước của pipeline",
+      "steps": {
+        "prompt": {
+          "name": "Thanh trượt → prompt",
+          "tool": "CLIP · 77 token",
+          "body": "6 tham số theo chuẩn CARLA cộng thêm tuyết được đổi thành prompt và cường độ chỉnh sửa. Từ khóa thời tiết đứng đầu để CLIP không cắt mất ở giới hạn 77 token."
+        },
+        "depth": {
+          "name": "Depth map",
+          "tool": "Depth Anything V2",
+          "body": "Chạy một lần mỗi ảnh. Kết quả dùng cho ba việc: giữ bố cục vật thể ở xa, dẫn hướng đổi nền và tính sương theo khoảng cách."
+        },
+        "background": {
+          "name": "Chuẩn bị nền",
+          "tool": "SegFormer",
+          "body": "Tách trời, mặt đường và xe để đổi trước ánh sáng đêm hoặc hoàng hôn, mặt đường ướt hay lớp tuyết. Nhờ vậy diffusion đi đúng hướng ngay từ đầu."
+        },
+        "diffusion": {
+          "name": "Diffusion có khóa hình học",
+          "tool": "3 ControlNet + box pinning",
+          "body": "Canny giữ đường viền, Depth giữ bố cục, Tile giữ màu và chất liệu. Box pinning giữ vùng vật thể; vòng phục hồi của E sửa lại vật thể bị mờ."
+        },
+        "physics": {
+          "name": "Lớp vật lý và kiểm tra",
+          "tool": "Koschmieder · YOLO + CLIP",
+          "body": "Sương mù (Koschmieder trên depth map), vệt mưa và bông tuyết được vẽ bằng công thức, nên không thể làm lệch xe. Sau đó YOLO và CLIP chấm nhãn độc lập."
+        }
+      },
+      "system": "Hệ thống",
+      "sys": {
+        "frontend": {
+          "tag": "Frontend",
+          "body": "Tạo một ảnh, chạy lô tới 200 ảnh, hàng đợi duyệt. Kết quả duyệt lưu trong IndexedDB; máy chủ không giữ ảnh người dùng."
+        },
+        "jobLink": "tiến độ + ảnh xem trước",
+        "gpu": {
+          "tag": "Backend GPU",
+          "host": "GPU T4",
+          "body": "Xem nhanh trên CPU (~3s) hoặc diffusion trên GPU (~15s). Tự tắt sau 5 phút không dùng."
+        },
+        "eachImage": "mỗi ảnh",
+        "scoreLabels": "chấm nhãn",
+        "verify": {
+          "tag": "Kiểm định",
+          "body": "So nhãn gốc với ảnh sinh, kiểm tra thời tiết đích và bố cục, xếp Pass / Review / Reject kèm audit metadata JSON."
+        }
+      },
+      "app": {
+        "title": "Ứng dụng web",
+        "single": {
+          "title": "Tạo một ảnh",
+          "body": "4 nhóm thời tiết × 4 thời điểm, thanh trượt mây, mưa, sương, độ ướt, tuyết và seed. Cảnh báo khi ảnh gốc đã mưa hoặc là ảnh đêm. \"How it was made\" cho xem depth map, mặt nạ phân đoạn và từng bước."
+        },
+        "batch": {
+          "title": "Chạy lô",
+          "body": "Tới 200 ảnh, đọc nhãn BDD100K 2018 và 2020, khớp theo tên file. Đếm Đạt / Cần xem / Loại theo thời gian thực. Xuất <code>.zip</code> gồm ảnh, <code>.json</code> và <code>results.csv</code>."
+        },
+        "review": {
+          "title": "Hàng đợi duyệt",
+          "body": "Ảnh Loại và Cần xem lên đầu. Phím <kbd>K</kbd> giữ, <kbd>F</kbd> giữ kèm sửa nhãn, <kbd>R</kbd> tạo lại, <kbd>D</kbd> loại, <kbd>Space</kbd> xem ảnh gốc. Xuất ảnh được giữ, <code>labels.json</code> và <code>decisions.csv</code>."
+        },
+        "audit": {
+          "title": "Lưu vết",
+          "body": "Mỗi khung được đánh dấu giữ được, bị mất hoặc mới xuất hiện. Audit metadata JSON lưu prompt, tham số, vùng đã ghim và phiên bản mô hình để chạy lại được."
+        }
+      }
+    },
+    "results": {
+      "title": "Kết quả",
+      "runs": "Hai lượt benchmark",
+      "run1": {
+        "tag": "Lượt 1 · chọn phương pháp nền",
+        "pick": "→ chọn D",
+        "i1": "44 ảnh BDD100K (A: 36), 6 điều kiện",
+        "i2": "YOLO, chấm trước lớp vật lý",
+        "i3": "Có đo thời gian, VRAM, ảnh dùng được mỗi giờ"
+      },
+      "run2": {
+        "tag": "Lượt 2 · đo phần E thêm vào",
+        "vs": "vs",
+        "pick": "→ chọn E",
+        "i1": "50 cặp ảnh BDD100K, 12 điều kiện, seed 42",
+        "i2": "YOLO11m độc lập (YOLOv8l chỉ dùng để chọn bản sửa của E)",
+        "i3": "Không đo thời gian và VRAM"
+      },
+      "callout": "Hai lượt dùng bộ ảnh và bộ nhận diện khác nhau, nên số của D ở hai lượt không so trực tiếp được (giữ vật thể 66.5% ở lượt 1, 78.7% ở lượt 2). Cả hai khớp nhãn theo loại vật thể với IoU ≥ 0.5 và chỉ tính box mà bộ nhận diện thấy trên ảnh gốc; box nhỏ là box dưới 32 × 32 px.",
+      "ad": "Chọn D trong bốn phương pháp",
+      "adText": "A chạy nhanh gấp gần ba lần nhưng phần lớn ảnh làm mất nhãn, nên số ảnh dùng được thấp. D giữ nhãn tốt nhất và đúng thời tiết nhiều nhất, nên cho nhiều ảnh dùng được nhất. C cho ảnh gần ảnh thật nhất, nhưng sai thời tiết ở gần một phần ba số ảnh. \"Dùng được\" nghĩa là ảnh giữ ít nhất 70% vật thể.",
+      "de": "Từ D đến E trên 50 ảnh",
+      "deltas": {
+        "kept": {
+          "name": "Giữ vật thể",
+          "value": "78.7% → 90.4%",
+          "note": "310/343 box · ▲ 11.7"
+        },
+        "small": {
+          "name": "Vật thể nhỏ ở xa",
+          "value": "50.5% → 79.4%",
+          "note": "77/97 box · ▲ 28.9"
+        },
+        "yolov8l": {
+          "name": "Theo YOLOv8l",
+          "value": "75.0% → 87.9%",
+          "note": "334/380 box · ▲ 12.9"
+        },
+        "edges": {
+          "name": "Cạnh biển báo và đèn",
+          "value": "0.730 → 0.880",
+          "note": "▲ 0.150"
+        },
+        "layout": {
+          "name": "Bố cục (Canny SSIM)",
+          "value": "0.759 → 0.773",
+          "note": "▲ 0.013"
+        },
+        "quality": {
+          "name": "MUSIQ / NIQE",
+          "value": "47.6 → 49.4 / 4.40 → 4.18",
+          "note": "cả hai tốt hơn"
+        },
+        "weather": {
+          "name": "Đúng thời tiết (CLIP)",
+          "value": "57.4% → 59.6%",
+          "note": "27 → 28 trên 47 · gần như không đổi"
+        },
+        "photo": {
+          "name": "Vẻ ảnh chụp (CLIP)",
+          "value": "0.476 → 0.445",
+          "note": "▼ kém tự nhiên hơn"
+        },
+        "mismatch": {
+          "name": "Phát hiện không khớp nhãn",
+          "value": "0.22 → 0.28 / ảnh",
+          "note": "▲ nhiều hơn"
+        }
+      },
+      "decisionsTitle": "Quyết định của bước kiểm tra tự động",
+      "decisionsNote": "So từng ảnh: E tốt hơn D ở 22 ảnh, ngang D ở 25 ảnh, kém D ở 0 ảnh; 3 ảnh không có vật thể nào để chấm.",
+      "cond": "Theo 12 điều kiện",
+      "condHint": "Bấm một dòng để xem ảnh mẫu của điều kiện đó bên dưới.",
+      "night": "5 ảnh đêm có nhãn tay",
+      "nightRows": {
+        "kept": "Giữ vật thể",
+        "small": "Vật thể nhỏ",
+        "weather": "Đúng thời tiết"
+      },
+      "nightNote": "Lượt nhỏ chạy riêng chiều đêm → ngày. Kết hợp với 11 ảnh trong lượt 50 ảnh (E 70%), đây vẫn là chiều yếu nhất."
+    },
+    "charts": {
+      "metric": "Chỉ số",
+      "methodsAria": "{{metric}}: {{values}}",
+      "method": "Phương pháp {{key}}",
+      "images_other": "{{count}} ảnh",
+      "showTable": "Xem bảng số",
+      "cols": {
+        "images": "Ảnh",
+        "secPerImage": "s/ảnh",
+        "perHour": "Ảnh/giờ",
+        "usefulPerHour": "Dùng được/giờ",
+        "kept": "Giữ vật thể",
+        "weather": "Đúng thời tiết",
+        "reject": "Reject",
+        "kid": "KID ×1000",
+        "vram": "VRAM đỉnh",
+        "condition": "Điều kiện",
+        "small": "Vật thể nhỏ"
+      },
+      "noData": "không có số",
+      "conditionsAria": "{{metric}} theo điều kiện, D và E",
+      "rowAria": "{{label}}: D {{d}}, E {{e}}. Xem ảnh mẫu",
+      "rowTip": "Bấm để xem ảnh mẫu"
+    },
+    "metrics": {
+      "ad": {
+        "usefulPerHour": {
+          "button": "Ảnh dùng được/giờ",
+          "label": "Ảnh dùng được mỗi giờ",
+          "note": "Cao hơn tốt hơn · ảnh giữ ít nhất 70% vật thể"
+        },
+        "kept": {
+          "button": "Giữ vật thể",
+          "label": "Giữ vật thể",
+          "note": "Cao hơn tốt hơn · YOLO, trước lớp vật lý"
+        },
+        "weather": {
+          "button": "Đúng thời tiết",
+          "label": "Đúng thời tiết (CLIP)",
+          "note": "Cao hơn tốt hơn · 6 điều kiện"
+        },
+        "reject": {
+          "button": "Reject",
+          "label": "Ảnh bị loại",
+          "note": "Thấp hơn tốt hơn"
+        },
+        "seconds": {
+          "button": "Thời gian/ảnh",
+          "label": "Thời gian mỗi ảnh",
+          "note": "Thấp hơn tốt hơn · Kaggle T4"
+        },
+        "kid": {
+          "button": "KID",
+          "label": "CLIP KID ×1000",
+          "note": "Thấp hơn tốt hơn · khoảng cách tới ảnh BDD100K thật"
+        },
+        "vram": {
+          "button": "VRAM",
+          "label": "VRAM đỉnh",
+          "note": "Thấp hơn tốt hơn · T4 có 16 GB"
+        }
+      },
+      "condition": {
+        "independent": {
+          "button": "Giữ vật thể",
+          "label": "Giữ vật thể",
+          "note": "Cao hơn tốt hơn"
+        },
+        "small": {
+          "button": "Vật thể nhỏ",
+          "label": "Vật thể nhỏ",
+          "note": "Cao hơn tốt hơn"
+        },
+        "weather": {
+          "button": "Đúng thời tiết",
+          "label": "Đúng thời tiết (CLIP)",
+          "note": "Cao hơn tốt hơn · trời quang không có thời tiết đích"
+        },
+        "kid": {
+          "button": "Gần ảnh thật (KID)",
+          "label": "CLIP KID ×1000",
+          "note": "Thấp hơn tốt hơn · chỉ 9 điều kiện có ảnh tham chiếu"
+        }
+      }
+    },
+    "decision": {
+      "pass": "Pass",
+      "review": "Review",
+      "reject": "Reject"
+    },
+    "figure": {
+      "pickCondition": "Chọn điều kiện",
+      "compareWith": "So E với",
+      "source": "Ảnh gốc",
+      "versionD": "Bản D",
+      "showBoxes": "Hiện khung kiểm định",
+      "altE": "{{label}}, ảnh do E tạo",
+      "altD": "{{label}}, ảnh do D tạo",
+      "altSource": "Ảnh gốc {{sample}}",
+      "drag": "Kéo để so sánh",
+      "caption": "Hình 1 · {{label}}.",
+      "meta_other": "Ảnh mẫu {{sample}}: D {{dKept}}/{{dTotal}} → E {{eKept}}/{{eTotal}} ({{decision}}) · cả nhóm {{count}} ảnh: D {{d}} → E {{e}}",
+      "gallery": "Hình 2 · Cả 12 ảnh mẫu (gốc | E)"
+    },
+    "limits": {
+      "title": "Điểm minh bạch cần lưu ý",
+      "items": {
+        "naturalness": {
+          "num": "0.476 → 0.445",
+          "title": "Đánh đổi nhỏ về độ tự nhiên",
+          "body": "Để giữ vật thể thật chắc, vài chi tiết nhỏ ở E có thể sắc hơn D một chút. Vẻ ảnh chụp giảm, KID cao hơn ở 7/9 điều kiện, phát hiện không khớp nhãn tăng từ 0.22 lên 0.28 mỗi ảnh."
+        },
+        "weatherCheck": {
+          "num": "59.6%",
+          "title": "Kiểm tra thời tiết còn yếu",
+          "body": "CLIP chỉ xác nhận đúng thời tiết ở 28/47 ảnh của E; với trời âm u, mưa phùn và ít mây là 0%, vì thay đổi quá nhẹ. Con số 97.7% ở lượt 1 đo trên 6 điều kiện rõ rệt hơn."
+        },
+        "nightToDay": {
+          "num": "70%",
+          "title": "Đêm → ngày vẫn khó nhất",
+          "body": "E giữ 70% vật thể và 27% vật thể nhỏ, trong khi các điều kiện xuất phát từ ảnh ban ngày đạt 82%–100%: mô hình phải tự đoán chi tiết trong vùng tối."
+        },
+        "speed": {
+          "num": "82.7",
+          "title": "Tốc độ là số của D",
+          "body": "Lượt 2 không đo thời gian và VRAM, nên chưa biết vòng phục hồi của E làm chậm đi bao nhiêu."
+        },
+        "sample": {
+          "num": "50 ảnh",
+          "title": "Mẫu thử còn nhỏ",
+          "body": "3–11 ảnh mỗi điều kiện chưa đủ cho thống kê tin cậy. Ngưỡng Pass / Review / Reject chưa được hiệu chỉnh bằng duyệt tay."
+        }
+      }
+    },
+    "feasibility": {
+      "title": "Tính khả thi",
+      "cost": {
+        "title": "Chi phí",
+        "body": "Training-free. Modal T4 serverless lưu sẵn ~6 GB trọng số và tự tắt khi rảnh; cũng chạy trên Kaggle T4 miễn phí."
+      },
+      "throughput": {
+        "title": "Năng suất",
+        "body": "D: 16.8 s mỗi ảnh, 82.7 ảnh dùng được mỗi giờ, VRAM đỉnh 5.97 GB; lô tới 200 ảnh, xuất thẳng <code>labels.json</code> và <code>results.csv</code>."
+      },
+      "quality": {
+        "title": "Chất lượng",
+        "body": "E giữ 90.4% vật thể và giảm hơn 3 lần số ảnh bị loại. Mọi ảnh qua kiểm định tự động và hàng đợi duyệt tay, có audit metadata."
+      },
+      "deploy": {
+        "title": "Triển khai",
+        "body": "Web app trên Vercel; API GPU tự triển khai lên Modal qua GitHub Actions CI/CD (lint, typecheck, pytest, vitest)."
+      },
+      "chosen": {
+        "title": "✓ Hướng đã chọn",
+        "p1": "<b>SD 1.5 + ControlNet + lớp vật lý.</b> Vừa VRAM của T4; lớp vật lý (Koschmieder, mưa, tuyết) cho chỉnh cường độ bằng thanh trượt.",
+        "p2": "<b>Chỉ làm chiều ngày quang → thời tiết xấu.</b> Đây là bài toán giảm hoặc đổi ánh sáng, đạt 82%–100% giữ vật thể."
+      },
+      "rejected": {
+        "title": "✕ Hướng đã loại",
+        "p1": "<b>2D → 3D → giả lập CARLA.</b> BDD100K không có nhãn 3D; CARLA dùng tài sản 3D riêng nên ảnh khác xa ảnh thật.",
+        "p2": "<b>NVIDIA Cosmos Transfer, FLUX Kontext, Qwen-Image-Edit.</b> Cosmos cần GPU cỡ H100; các mô hình sửa ảnh cỡ lớn quá nặng cho T4 và khó điều khiển bằng thanh trượt số."
+      }
+    },
+    "roadmap": {
+      "title": "Hướng phát triển",
+      "short": {
+        "when": "Ngắn hạn",
+        "title": "Kiểm định quy mô lớn",
+        "i1": "Benchmark trên hàng trăm đến hàng nghìn ảnh thay vì 50.",
+        "i2": "Dùng decisions.csv để chỉnh ngưỡng Pass / Review / Reject.",
+        "i3": "Đo thời gian và VRAM của E; thêm một bộ nhận diện khác họ YOLO."
+      },
+      "mid": {
+        "when": "Trung hạn",
+        "title": "Ca khó và nhiều GPU",
+        "i1": "Làm mượt vùng biên khi phục hồi vật thể nhỏ.",
+        "i2": "Cải thiện đêm → ngày (hiện 70%) và bãi đỗ xe đông.",
+        "i3": "Trạng thái job trong modal.Dict để chạy nhiều GPU song song."
+      },
+      "long": {
+        "when": "Dài hạn",
+        "title": "Thêm định dạng và video",
+        "i1": "Nhập và xuất COCO, YOLO format, KITTI.",
+        "i2": "Đo mức tăng mAP khi huấn luyện thêm dữ liệu WeatherGen E.",
+        "i3": "Video dashcam, thời tiết nhất quán giữa các khung hình."
+      }
+    },
+    "conditions": {
+      "rain": {
+        "label": "Mưa lớn",
+        "short": "Mưa lớn",
+        "story": "Mặt đường ướt phản chiếu ánh sáng, mưa dày, nhưng cả 9/9 vật thể vẫn đúng vị trí (bản D mất 4)."
+      },
+      "storm": {
+        "label": "Mưa bão",
+        "short": "Mưa bão",
+        "story": "Trời tối và mưa nặng hạt trên phố đông xe: E giữ 19/19 vật thể (100%), gồm 6 vật thể mà D làm mất."
+      },
+      "fog": {
+        "label": "Sương mù",
+        "short": "Sương mù",
+        "story": "Sương phủ theo chiều sâu, xa mờ hơn gần; E giữ 11/11 vật thể (D: 9/11)."
+      },
+      "snow": {
+        "label": "Tuyết rơi",
+        "short": "Tuyết rơi",
+        "story": "Tuyết phủ hai bên đường và bông tuyết rơi; 6/6 xe đang đỗ và đang chạy giữ nguyên vị trí."
+      },
+      "drizzle": {
+        "label": "Mưa phùn",
+        "short": "Mưa phùn",
+        "story": "Mưa nhẹ, mặt đường ẩm: cả nhóm mưa phùn của E giữ 100% vật thể (7/7), D đạt 71%."
+      },
+      "overcast": {
+        "label": "Trời âm u",
+        "short": "Âm u",
+        "story": "Nắng gắt chuyển thành ánh sáng mây dịu; 5/5 phương tiện vẫn rõ nét."
+      },
+      "day-to-night": {
+        "label": "Ngày → Đêm",
+        "short": "Ban đêm",
+        "story": "Phố ban ngày thành cảnh đêm có đèn đường và đèn xe; giữ 12/14 vật thể trong cảnh đông."
+      },
+      "dusk": {
+        "label": "Chạng vạng",
+        "short": "Chạng vạng",
+        "story": "Nắng hạ xuống hoàng hôn muộn, ánh cam ấm; cả nhóm chạng vạng giữ 95% vật thể và 100% vật thể nhỏ."
+      },
+      "golden-hour": {
+        "label": "Giờ vàng",
+        "short": "Giờ vàng",
+        "story": "Ánh nắng chiều vàng ấm; E giữ 7/7 vật thể, D giữ 6/7 và ảnh của D bị loại."
+      },
+      "partly-cloudy": {
+        "label": "Ít mây",
+        "short": "Ít mây",
+        "story": "Thêm mây nhẹ trên cảnh nhiều xe: giữ 16/18 vật thể ở ảnh mẫu và 90% trên cả nhóm."
+      },
+      "clear": {
+        "label": "Trời quang",
+        "short": "Trời quang",
+        "story": "Giữ nguyên ánh sáng trời quang để thử độ ổn định: E giữ 12/14 vật thể, D giữ 11/14."
+      },
+      "night-to-day": {
+        "label": "Đêm → Ngày",
+        "short": "Đêm → Ngày",
+        "story": "Chiều khó nhất, từ tối sang sáng: ảnh mẫu đạt 4/4 (Pass), cả nhóm tăng từ 65% lên 70%, vẫn cần nghiên cứu thêm."
+      }
+    }
+  },
+  "app": {
+    "nav": {
+      "main": "Điều hướng chính",
+      "studio": "Studio",
+      "generate": "Tạo ảnh",
+      "batch": "Batch",
+      "review": "Duyệt",
+      "reviewQueue": "Hàng chờ duyệt",
+      "toReview_other": "{{count}} ảnh chờ duyệt",
+      "showMenu": "Mở rộng menu",
+      "foldMenu": "Thu gọn menu",
+      "foldMenuShort": "Thu gọn menu"
+    },
+    "topbar": {
+      "mode": "Chế độ",
+      "single": "Một ảnh",
+      "batch": "Batch"
+    },
+    "title": {
+      "single": "Tạo ảnh",
+      "batch": "Tạo ảnh · batch"
+    }
+  },
+  "single": {
+    "status": {
+      "working": "Đang chạy",
+      "starting": "Đang khởi động"
+    },
+    "toast": {
+      "ready": "Ảnh {{weather}} của bạn đã xong",
+      "readyBody": "{{file}} · {{seconds}} giây",
+      "failed": "Không tạo được ảnh",
+      "sent": "Đã gửi đi duyệt"
+    },
+    "beforeAfter": "Trước & sau",
+    "download": "Tải kết quả xuống",
+    "legend": {
+      "yours": "nhãn của bạn",
+      "kept": "giữ được",
+      "lost": "bị mất",
+      "new": "mới",
+      "newTitle": "Tìm thấy trên kết quả nhưng không có nhãn"
+    },
+    "photo": "Ảnh",
+    "originalAlt": "ảnh gốc",
+    "overlay": {
+      "labels_other": "{{count}} nhãn",
+      "objects_other": "Tìm thấy {{count}} vật thể"
+    },
+    "box": {
+      "kept": "{{category}}: giữ được",
+      "lost": "{{category}}: bị mất"
+    },
+    "changePhoto": "Đổi ảnh",
+    "drop": {
+      "letGo": "Thả ra để thêm",
+      "prompt": "Thả ảnh và nhãn vào đây",
+      "or": "hoặc",
+      "choose": "Chọn ảnh",
+      "hint": "ảnh chụp ban ngày, trời quang",
+      "card": "Thả ảnh hoặc file nhãn BDD vào đây"
+    },
+    "before": "Trước",
+    "yourPhoto": "ảnh của bạn",
+    "result": "Kết quả",
+    "yourPicture": "Ảnh {{weather}} của bạn",
+    "after": "Sau",
+    "afterCaption": "{{weather}} · seed {{seed}}",
+    "notClear": {
+      "label": "⚠ Ảnh {{weather}}",
+      "tip": "Ảnh trời quang cho kết quả tốt nhất. Hiệu ứng {{weather}} có thể bị chồng lên hai lần."
+    },
+    "anotherSeed": "Thử seed khác",
+    "inQueue": "Đã vào hàng chờ duyệt",
+    "sendToReview": "Gửi đi duyệt",
+    "settings": "Cài đặt cho lần chạy này",
+    "run": "Chạy",
+    "generating": "Đang tạo…",
+    "generate": "Tạo ảnh"
+  },
+  "run": {
+    "diffusion": {
+      "label": "Diffusion thật",
+      "about": "Về diffusion thật",
+      "on": "Bật",
+      "onText": "AI vẽ lại ảnh (chậm hơn)",
+      "off": "Tắt",
+      "offText": "Xem trước nhanh, chỉ thêm hiệu ứng",
+      "credits": "Tốn credit Modal"
+    },
+    "eta": "≈ {{duration}}",
+    "etaPerPhoto": "≈ {{duration}} mỗi ảnh",
+    "seed": "Seed",
+    "newSeed": "Seed ngẫu nhiên mới",
+    "estimated": "Thời gian ước tính {{time}}. {{note}}",
+    "estimatedMany": "Thời gian ước tính {{time}} ({{photos}} ảnh × ≈ {{seconds}} giây). {{note}}",
+    "note": {
+      "measured": "theo lần chạy gần nhất của bạn",
+      "typical": "thời gian thường gặp; lần chạy đầu tiên sau một lúc nghỉ sẽ lâu hơn"
+    },
+    "duration": {
+      "seconds": "{{s}} giây",
+      "minutes": "{{m}} phút",
+      "hours": "{{h}} giờ {{m}} phút"
+    },
+    "error": {
+      "lost": "server đã mất job này (do vừa khởi động lại); hãy thử lại",
+      "failed": "tạo ảnh không thành công"
+    },
+    "stepOf": "Bước {{step}}/{{total}}"
+  },
+  "weather": {
+    "title": "Thời tiết",
+    "timeOfDay": "Thời điểm trong ngày",
+    "fineTune": "Tinh chỉnh",
+    "customTag": "tùy chỉnh",
+    "custom": "Tùy chỉnh",
+    "slider": {
+      "cloudiness": "Độ mây",
+      "precipitation": "Lượng mưa",
+      "fog_density": "Mật độ sương mù",
+      "wetness": "Độ ướt",
+      "snow": "Tuyết"
+    },
+    "preset": {
+      "clear": {
+        "label": "Trời quang",
+        "hint": "không mưa, sương mù hay tuyết"
+      },
+      "rain": {
+        "label": "Mưa",
+        "hint": "mưa to"
+      },
+      "fog": {
+        "label": "Sương mù",
+        "hint": "sương mù dày"
+      },
+      "snow": {
+        "label": "Tuyết",
+        "hint": "tuyết rơi"
+      }
+    },
+    "time": {
+      "day": "Ban ngày",
+      "golden": "Giờ vàng",
+      "dusk": "Chạng vạng",
+      "night": "Ban đêm"
+    },
+    "takenAt": "Chụp lúc",
+    "sourceTime": {
+      "auto": "Tự nhận diện",
+      "daytime": "Ban ngày",
+      "dusk": "Chạng vạng",
+      "night": "Ban đêm"
+    },
+    "sourceTimeShort": {
+      "auto": "Tự động",
+      "daytime": "Ngày",
+      "dusk": "Chạng vạng",
+      "night": "Đêm"
+    },
+    "clearDay": {
+      "warn": "Trời quang ban ngày sẽ không đổi gì cả: hãy chọn thời tiết hoặc thời điểm khác.",
+      "hint": "Trời quang ban ngày chỉ đổi những ảnh chụp lúc chạng vạng hoặc ban đêm."
+    },
+    "detected": {
+      "day": "ban ngày",
+      "dusk": "chạng vạng",
+      "night": "ban đêm",
+      "withWeather": "{{time}}, {{weather}}"
+    },
+    "sourceWeather": {
+      "clear": "trời quang",
+      "overcast": "trời âm u",
+      "rainy": "trời mưa",
+      "foggy": "có sương mù",
+      "snowy": "có tuyết"
+    },
+    "verb": {
+      "snow": "Đang cho tuyết rơi",
+      "rain": "Đang cho trời đổ mưa",
+      "fog": "Đang kéo sương mù tới",
+      "night": "Đang chuyển sang ban đêm",
+      "dusk": "Đang cho mặt trời lặn",
+      "clouds": "Đang gọi mây kéo đến",
+      "other": "Đang vẽ thời tiết"
+    }
+  },
+  "steps": {
+    "name": {
+      "source": "Ảnh của bạn",
+      "depth": "Khoảng cách",
+      "scene": "Cảnh",
+      "controls": "Đường viền",
+      "prompt": "Prompt",
+      "diffusion": "Diffusion",
+      "physics": "Phủ thời tiết",
+      "details": "Khôi phục chi tiết",
+      "check": "Kiểm tra nhãn"
+    },
+    "state": {
+      "done": "xong",
+      "running": "đang chạy",
+      "waiting": "đang chờ",
+      "skipped": "bỏ qua"
+    },
+    "cardLabel": "{{title}}, {{state}}",
+    "doing": {
+      "source": "Đang xem ảnh của bạn",
+      "depth": "Đang đo khoảng cách tới mọi vật",
+      "scene": "Đang tìm bầu trời, mặt đường và xe",
+      "controls": "Đang dò đường viền",
+      "prompt": "Đang viết prompt",
+      "diffusion": "Đang khởi động model",
+      "physics": "Đang thêm mưa, tuyết và sương mù",
+      "details": "Đang lấy lại đường nét và biển báo",
+      "check": "Đang tìm lại từng nhãn"
+    },
+    "physics": {
+      "rain": "Phủ mưa",
+      "snow": "Phủ tuyết",
+      "fog": "Phủ sương mù",
+      "other": "Phủ thời tiết",
+      "note": "Vẽ phủ lên trên: không có gì bị xê dịch",
+      "alt": "Ảnh đã được phủ thời tiết"
+    },
+    "progress": {
+      "label": "Tiến độ",
+      "finishing": "Sắp xong",
+      "working": "Đang xử lý",
+      "legacy": "Server bản cũ này không hiển thị các bước.",
+      "queued": "Đang xếp hàng · số {{position}}",
+      "ahead_other": "Còn {{count}} ảnh đứng trước ảnh của bạn.",
+      "starting": "Đang khởi động",
+      "wakingUp": "Server đang khởi động. Lần chạy đầu tiên sẽ lâu hơn.",
+      "step": "Bước {{step}}/{{total}} · {{label}}",
+      "why": "Vì sao phải chờ",
+      "left": "còn ≈ {{seconds}} giây",
+      "soFar": "đã chạy {{seconds}} giây",
+      "bar": "Tiến độ tạo ảnh"
+    },
+    "input": {
+      "title": "Ảnh của bạn",
+      "alt": "Ảnh đang được xử lý",
+      "about": "Thông tin về ảnh",
+      "byClip": "CLIP nhận diện",
+      "byBrightness": "đoán theo độ sáng",
+      "looking": "đang xem…",
+      "labels_other": "{{count}} nhãn",
+      "noLabels": "chưa có nhãn"
+    },
+    "depth": {
+      "noteFog": "Gần thì sáng. Sương mù dày dần theo khoảng cách.",
+      "noteKeep": "Gần thì sáng. Giữ xe ở xa đúng chỗ.",
+      "alt": "Depth map: gần thì sáng, xa thì tối"
+    },
+    "scene": {
+      "noModel": "Không có scene model: dùng quy tắc màu thay thế",
+      "street": "đường phố",
+      "found": "đã tìm thấy bầu trời, mặt đường và xe",
+      "finds": "Tìm bầu trời, mặt đường và xe",
+      "lands": {
+        "rain": "mưa rơi trên mặt đường và xe",
+        "snow": "tuyết phủ lên mặt đường và mái nhà",
+        "fog": "sương mù dày dần ở phía xa"
+      },
+      "alt": "Những gì segmentation tìm thấy: bầu trời, mặt đường, xe và đèn đường",
+      "colours": "Màu",
+      "keys": {
+        "sky": "bầu trời",
+        "road": "mặt đường",
+        "ground": "mặt đất",
+        "vehicle": "xe",
+        "light": "đèn đường"
+      }
+    },
+    "controls": {
+      "note": "Những hình dạng model phải giữ nguyên",
+      "alt": "Bản đồ cạnh Canny"
+    },
+    "prompt": {
+      "phrases": "Các cụm từ trong prompt",
+      "cut": "bị cắt để vừa giới hạn 77 token của CLIP",
+      "from": "Từ <b>{{weather}}</b>.",
+      "fromYours": "Từ thời tiết bạn chọn.",
+      "struck": "Gạch ngang = bị cắt vì quá dài với model.",
+      "preview": "Xem trước nhanh, không dùng diffusion",
+      "change": "Mức thay đổi",
+      "keepShapes": "Giữ hình dạng",
+      "keepLayout": "Giữ bố cục",
+      "keepColours": "Giữ màu sắc"
+    },
+    "tech": {
+      "clipText": "CLIP text",
+      "physics": "vật lý"
+    },
+    "diffusion": {
+      "skipped": "Diffusion thật đang tắt: đây là bản xem trước nhanh chỉ dùng hiệu ứng vật lý.",
+      "alt": "Bản xem trước thô của ảnh đang được vẽ",
+      "steps_other": "{{count}} bước",
+      "done": "Xong",
+      "at": "ở {{size}}",
+      "ofSteps": "/ {{steps}} bước",
+      "holds_other": "Giữ cố định {{count}} box nhãn",
+      "noHolds": "Không có box nhãn nào cần giữ cố định"
+    },
+    "details": {
+      "noteZoom": "Cận cảnh: đường nét và biển báo được lấy lại từ ảnh của bạn",
+      "note": "Đường nét và biển báo được lấy lại từ ảnh của bạn",
+      "alt": "Ảnh cuối cùng, đã khôi phục chi tiết",
+      "closeupAlt": "Cận cảnh ảnh cuối cùng, đã khôi phục chi tiết"
+    },
+    "check": {
+      "notRequested": "Không yêu cầu",
+      "failed": "Kiểm tra bị lỗi: xem phần kiểm tra nhãn ở trên.",
+      "notChecked": "Chưa kiểm tra",
+      "findsLabeled_other": "Tìm lại {{count}} vật thể có nhãn và kiểm tra thời tiết.",
+      "findsObjects": "Tìm lại các vật thể và kiểm tra thời tiết.",
+      "foundAgain_other": "Tìm lại được {{kept}}/{{count}} vật thể",
+      "nothingToCompare": "Không có gì để so sánh",
+      "weather": "thời tiết"
+    },
+    "runDetails": {
+      "title": "Chi tiết lần chạy",
+      "model": "Model",
+      "seed": "Seed",
+      "labelsHeld": "Giữ nhãn",
+      "distance": "Khoảng cách",
+      "seedValue": "{{seed}} (cùng seed thì ra cùng ảnh)",
+      "none": "không có",
+      "held": "box được giữ cố định trong lúc diffusion, box nhỏ được giữ lâu hơn",
+      "notHeld": "không giữ: {{why}}",
+      "notUsed": "không dùng",
+      "unknownModel": "model không rõ",
+      "physicsPreview": "bản xem trước vật lý, không dùng diffusion",
+      "noDepth": "không có độ sâu",
+      "ramp": "dải chuyển từ trên xuống dưới (không có depth model)",
+      "onGpu": "{{what}} trên GPU",
+      "onAppleGpu": "{{what}} trên GPU Apple",
+      "onCpu": "{{what}} trên CPU",
+      "pinSkipped": {
+        "noDiffusion": "không dùng diffusion",
+        "off": "đã tắt",
+        "noBoxes": "không có box nhãn",
+        "lcm": "chế độ nhanh không giữ được box",
+        "noUsableBoxes": "box quá nhỏ để giữ"
+      },
+      "download": "Tải bản ghi lần chạy (.json)"
+    },
+    "summary": {
+      "title": "Ảnh được tạo ra thế nào",
+      "starting": "đang khởi động",
+      "onServer": "{{total}} giây trên server",
+      "mostly": "{{total}} giây · phần lớn cho bước {{label}} ({{seconds}} giây)"
+    }
+  },
+  "common": {
+    "show": "Xem",
+    "openReview": "Mở hàng chờ duyệt",
+    "labelCheck": "Kiểm tra nhãn",
+    "mascotTag": "mây",
+    "zoom": {
+      "group": "Thu phóng",
+      "out": "Thu nhỏ",
+      "outTitle": "Thu nhỏ (−)",
+      "fit": "Vừa khung ảnh",
+      "fitTitle": "Vừa khung ảnh (0)",
+      "in": "Phóng to",
+      "inTitle": "Phóng to (+)"
+    },
+    "arrow": {
+      "previous": "Ảnh trước",
+      "next": "Ảnh sau",
+      "previousTitle": "Trước (←)",
+      "nextTitle": "Sau (→)"
+    },
+    "size": {
+      "small": "nhỏ",
+      "medium": "vừa",
+      "large": "lớn"
+    },
+    "check": {
+      "weatherWeak": "thời tiết quá nhạt",
+      "nothingToCheck": "Không có gì để kiểm tra",
+      "nothingChecked": "Không kiểm tra được gì",
+      "weatherNotChecked": "Chưa kiểm tra thời tiết",
+      "matchedLabels": "Khớp {{kept}}/{{total}} nhãn",
+      "onlyMatchedLabels": "Chỉ khớp {{kept}}/{{total}} nhãn",
+      "matchedObjects": "Khớp {{kept}}/{{total}} vật thể",
+      "onlyMatchedObjects": "Chỉ khớp {{kept}}/{{total}} vật thể",
+      "oneLabelKept": "giữ được 1 nhãn",
+      "oneObjectKept": "giữ được 1 vật thể",
+      "allLabelsKept": "giữ được cả {{total}} nhãn",
+      "allObjectsKept": "giữ được cả {{total}} vật thể",
+      "lostItem_other": "{{count}} {{category}} {{size}}",
+      "lost": "mất {{items}}"
+    }
+  },
+  "toast": {
+    "close": "Đóng: {{title}}",
+    "region": "Thông báo",
+    "undo": "Hoàn tác",
+    "show": "Xem"
+  },
+  "labels": {
+    "input": {
+      "boxes": {
+        "fileLabel": "File nhãn cho ảnh này",
+        "about": "file .json BDD100K, hoặc các box tính theo pixel của ảnh",
+        "example": "[{\"category\": \"car\", \"box\": [x1, y1, x2, y2]}]"
+      },
+      "bdd": {
+        "fileLabel": "File nhãn",
+        "about": "file .json BDD100K, ghép với ảnh theo tên file",
+        "example": "[{\"name\": \"a.jpg\", \"labels\": [{\"category\": \"car\", \"box\": [x1, y1, x2, y2]}]}]"
+      },
+      "waits": "{{file}}: đang chờ ảnh",
+      "notIn": "Ảnh này không có trong {{file}}",
+      "theseLabels": "bộ nhãn này",
+      "button": "Nhãn",
+      "about": "Về nhãn",
+      "with": "Có nhãn",
+      "without": "Không có nhãn",
+      "foundForYou": "app tự tìm vật thể giúp bạn",
+      "none": "Chưa có nhãn: app sẽ tự tìm vật thể giúp bạn",
+      "importFile": "Nhập file",
+      "clear": "Xoá",
+      "done": "Xong"
+    },
+    "toast": {
+      "replaced": "Đã thay nhãn",
+      "cleared": "Đã xoá nhãn"
+    },
+    "editor": {
+      "box": "Nhãn",
+      "paste": "Dán nhãn vào đây",
+      "or": "hoặc",
+      "importAFile": "Nhập từ file"
+    },
+    "decision": {
+      "pass": {
+        "badge": "Đạt",
+        "headline": "Nhãn vẫn khớp"
+      },
+      "review": {
+        "badge": "Cần xem lại",
+        "headline": "Xem qua trước khi giữ ảnh này"
+      },
+      "reject": {
+        "badge": "Bị loại",
+        "headline": "Có thể vài nhãn không còn khớp nữa"
+      }
+    },
+    "check": {
+      "generatedAlt": "ảnh đã tạo",
+      "boxKept": "{{category}} ({{size}}) còn giữ",
+      "boxLost": "{{category}} ({{size}}) bị mất",
+      "boxNew": "{{label}} mới ({{score}})",
+      "region": "Kiểm tra nhãn",
+      "notChecked": "Chưa kiểm tra",
+      "didNotRun": "Bước kiểm tra chưa chạy.",
+      "allFit": "Mọi nhãn vẫn khớp",
+      "yourLabels": "nhãn của bạn",
+      "originalObjects": "vật thể trong ảnh gốc",
+      "theWeather": "thời tiết mong muốn",
+      "matched": "Khớp {{kept}}/{{total}}",
+      "nothingToCompare": "Không có gì để so",
+      "newWithoutLabel": "{{n}} vật thể mới chưa có nhãn",
+      "about": "Về bước kiểm tra này",
+      "comparedWith": "So với",
+      "notCompared": "Không so được",
+      "notFound": "{{n}} không tìm thấy trong ảnh của bạn",
+      "cantCheck": "{{n}} không kiểm tra được",
+      "listJoin": ", ",
+      "weather": "Thời tiết",
+      "looksLike": "trông giống {{target}}",
+      "notLike": "chưa giống {{target}}",
+      "layout": "Bố cục",
+      "layoutValue": "giống ảnh gốc {{percent}}%"
+    },
+    "parse": {
+      "boxesNotJson": "Box phải viết bằng JSON, ví dụ [[100, 200, 180, 260]]",
+      "boxShape": "Mỗi box phải là [x1, y1, x2, y2] (4 số) hoặc {\"box\": [x1, y1, x2, y2], \"category\": \"car\"}, hoặc nhãn BDD100K có \"box2d\"",
+      "boxOrder": "Box [{{box}}] cần x2 > x1 và y2 > y1",
+      "notJson": "Nhãn không phải JSON",
+      "expectedBdd": "Cần nhãn BDD100K: một ảnh hoặc một danh sách ảnh, có \"name\" và \"labels\"",
+      "notLabelsFile": "{{name}}: không phải file nhãn",
+      "missingComma": "Dòng {{line}}: thiếu dấu phẩy ở cuối",
+      "invalidJson": "Dòng {{line}}: JSON không hợp lệ",
+      "notInIt": "không có ảnh này",
+      "forPhoto_other": "{{count}} nhãn cho ảnh này",
+      "photosMatched": "Khớp {{matched}}/{{total}} ảnh"
+    }
+  },
+  "batch": {
+    "import": {
+      "title": "Ảnh & nhãn",
+      "letGo": "Thả ra để thêm",
+      "drop": "Kéo ảnh và nhãn vào đây",
+      "or": "hoặc",
+      "choose": "Chọn file",
+      "photosInput": "Ảnh",
+      "limit": "ảnh chụp ban ngày trời quang, tối đa {{max}} ảnh",
+      "count_other": "{{count}} ảnh",
+      "ofMax": "/ {{max}}",
+      "removeAll": "Bỏ hết",
+      "chosen": "Ảnh đã chọn",
+      "takenAt": "Ảnh chụp lúc"
+    },
+    "thumb": {
+      "remove": "Bỏ",
+      "removeName": "Bỏ {{name}}",
+      "labels": "có nhãn",
+      "noLabels": "chưa có nhãn"
+    },
+    "add": {
+      "label": "Thêm ảnh",
+      "letGo": "Thả ra để thêm"
+    },
+    "toast": {
+      "duplicates": "{{n}} ảnh đã có trong batch",
+      "overLimit": "{{n}} ảnh vượt giới hạn {{max}}",
+      "leftOut_other": "Bỏ qua {{count}} ảnh",
+      "pass": "{{n}} đạt",
+      "review": "{{n}} cần xem lại",
+      "reject": "{{n}} bị loại",
+      "failed": "{{n}} lỗi",
+      "cancelled": "{{n}} đã huỷ",
+      "done_other": "Batch xong: {{count}} ảnh"
+    },
+    "status": {
+      "paused": "Tạm dừng",
+      "running": "{{finished}}/{{total}}"
+    },
+    "settings": "Cài đặt batch",
+    "run": {
+      "label": "Chạy batch",
+      "note": "Mỗi batch đều tốn credit Modal",
+      "new": "Batch mới",
+      "generating": "Đang tạo…",
+      "generate": "Tạo ảnh",
+      "generateCount_other": "Tạo {{count}} ảnh"
+    },
+    "tiles": {
+      "pass": {
+        "name": "Đạt",
+        "note": "dùng được ngay"
+      },
+      "review": {
+        "name": "Xem lại",
+        "note": "nên xem qua"
+      },
+      "reject": {
+        "name": "Loại",
+        "note": "nhiều khả năng hỏng"
+      }
+    },
+    "progress": {
+      "region": "Tiến độ batch",
+      "took": "Mất {{time}}",
+      "left": "Còn khoảng {{time}}",
+      "perHour": "{{rate}} ảnh mỗi giờ",
+      "failed": "{{n}} lỗi",
+      "cancelled": "{{n}} đã huỷ",
+      "allDone": "Xong cả {{total}} ảnh",
+      "pausedAt": "Tạm dừng ở <num>{{n}}</num>/{{total}}",
+      "countDone": "Xong <num>{{n}}</num>/{{total}}",
+      "download": "Tải {{n}} ảnh (.zip)",
+      "review_other": "Xem lại {{count}} ảnh",
+      "openReview": "Mở hàng chờ duyệt",
+      "resume": "Tiếp tục",
+      "pause": "Tạm dừng",
+      "cancelRest": "Huỷ phần còn lại",
+      "results": "Kết quả đến giờ",
+      "showAll": "Hiện tất cả ảnh",
+      "showOnly": "Chỉ hiện nhóm này",
+      "keptOf": "Giữ được {{kept}}/{{total}} nhãn",
+      "kept": "nhãn giữ được"
+    },
+    "item": {
+      "notChecked": "Chưa kiểm tra",
+      "cancelled": "Đã huỷ",
+      "failed": "Lỗi",
+      "inLine": "Đang xếp hàng",
+      "working": "Đang chạy",
+      "expectsClear": "Bộ tạo ảnh cần ảnh chụp lúc trời quang",
+      "sourceWeather": "ảnh gốc {{weather}}",
+      "takeOut": "Bỏ ra",
+      "takeOutName": "Bỏ {{name}} khỏi batch"
+    },
+    "sheet": {
+      "region": "Ảnh trong batch",
+      "title": "Ảnh",
+      "failed": "{{n}} lỗi",
+      "showAll": "Hiện tất cả",
+      "addToBatch": "Thêm ảnh vào batch",
+      "none": "Không có ảnh nào thuộc nhóm này."
+    },
+    "now": {
+      "title": "Đang tạo",
+      "startingNext": "Đang bắt đầu ảnh tiếp theo…",
+      "finishingSent": "Đang làm nốt các ảnh đã gửi…",
+      "break": "Đang nghỉ một chút",
+      "stillWaiting_other": "{{count}} ảnh vẫn đang chờ",
+      "before": "Trước",
+      "after": "Sau"
+    },
+    "dialog": {
+      "kept": "{{n}} còn giữ",
+      "lost": "{{n}} bị mất",
+      "new": "{{n}} mới",
+      "newTitle": "Tìm thấy trên ảnh kết quả, chưa có nhãn",
+      "waiting": "Đang xếp hàng",
+      "images": "Các ảnh",
+      "position": "{{n}}/{{total}}",
+      "download": "Tải ảnh",
+      "close": "Đóng",
+      "originalAlt": "ảnh gốc",
+      "toggleTitle": "Ẩn hoặc hiện (H)",
+      "hideBoxes": "Ẩn box",
+      "showBoxes": "Hiện box",
+      "clickBox": "Bấm vào một box để phóng to"
+    }
+  },
+  "review": {
+    "storageError": "Không lưu được trong trình duyệt này: {{error}}",
+    "regen": {
+      "labelsLost_other": "mất {{count}} nhãn",
+      "weatherWeak": "thời tiết quá nhạt",
+      "button": "Tạo lại",
+      "suggested": "Gợi ý: {{why}}",
+      "picks": {
+        "again": {
+          "name": "Thử lại",
+          "note": "Giữ thời tiết, đổi seed"
+        },
+        "softer": {
+          "name": "Thời tiết nhẹ hơn",
+          "note": "An toàn hơn cho nhãn"
+        },
+        "stronger": {
+          "name": "Thời tiết mạnh hơn",
+          "note": "Khi thời tiết gần như không thấy"
+        }
+      }
+    },
+    "allDone": {
+      "region": "Đã duyệt hết",
+      "title": "Đã duyệt cả {{n}} ảnh",
+      "summary": "{{keep}} giữ nguyên · {{fixed}} đã sửa · {{dump}} bỏ đi"
+    },
+    "show": {
+      "group": "Hiển thị",
+      "before": "Trước",
+      "after": "Sau",
+      "flick": "Nháy",
+      "wipe": "Gạt",
+      "flickTitle": "Nháy qua lại giữa hai ảnh; hoặc giữ Space để xem ảnh gốc",
+      "wipeTitle": "Kéo đường chia giữa ảnh trước và sau"
+    },
+    "stamp": {
+      "keep": "Đã giữ",
+      "fixed": "Đã giữ, có sửa",
+      "dump": "Đã bỏ"
+    },
+    "steps": {
+      "step": "Bước {{n}}/{{total}} · {{label}}",
+      "done": "Xong",
+      "starting": "Đang bắt đầu",
+      "diffusion": "{{n}}/{{total}}",
+      "strip": "Các bước"
+    },
+    "auto": {
+      "pass": "Đạt",
+      "review": "Xem lại",
+      "reject": "Loại"
+    },
+    "mine": {
+      "keep": "Đã giữ",
+      "fixed": "Đã sửa",
+      "dump": "Đã bỏ"
+    },
+    "notChecked": "Chưa kiểm tra",
+    "passedWaiting_other": "{{count}} ảnh đã đạt đang chờ",
+    "reviewThemToo": "Duyệt luôn các ảnh này",
+    "call": {
+      "keep": {
+        "ask": "Giữ nguyên",
+        "done": "Đã giữ nguyên"
+      },
+      "fixed": {
+        "ask": "Giữ bản đã sửa",
+        "done": "Đã giữ bản đã sửa"
+      },
+      "dump": {
+        "ask": "Bỏ",
+        "done": "Đã bỏ"
+      },
+      "takeBack": "Bấm lần nữa để rút lại",
+      "changedLabels": "Bạn đã sửa nhãn",
+      "changeFirst": "Hãy sửa một nhãn trước"
+    },
+    "asked": "{{weather}} · seed {{seed}}",
+    "calls": {
+      "keep": {
+        "name": "Giữ nguyên",
+        "when": "khi ảnh trông ổn"
+      },
+      "fixed": {
+        "name": "Giữ bản đã sửa",
+        "when": "sau khi bạn chỉnh một box"
+      },
+      "again": {
+        "name": "Tạo lại",
+        "when": "thử một ảnh khác"
+      },
+      "dump": {
+        "name": "Bỏ",
+        "when": "khi không dùng được"
+      }
+    },
+    "keys": {
+      "title": "Phím tắt",
+      "keep": "Giữ nguyên",
+      "fixes": "Giữ bản đã sửa",
+      "regenerate": "Tạo lại",
+      "dump": "Bỏ",
+      "prevNext": "Trước / sau",
+      "hold": "Giữ: xem ảnh gốc",
+      "drawBox": "Vẽ box",
+      "select": "Chọn",
+      "deleteBox": "Xoá box",
+      "undo": "Hoàn tác",
+      "hideLabels": "Ẩn nhãn",
+      "boxZoom": "Phóng to box",
+      "zoom": "Phóng to/thu nhỏ",
+      "fit": "Vừa khung",
+      "scroll": "Phóng to/thu nhỏ",
+      "move": "Di chuyển",
+      "scrollKey": "Cuộn",
+      "dragKey": "Kéo"
+    },
+    "toast": {
+      "ready": "Ảnh mới đã sẵn sàng để duyệt",
+      "readyBody": "{{name}} · seed {{seed}}",
+      "failed": "Tạo lại thất bại",
+      "removed_other": "Đã xoá {{count}} ảnh đã duyệt",
+      "removedBody": "Nếu cần giữ các quyết định, hãy tải về trước."
+    },
+    "tried": {
+      "wasSeed": "trước là seed {{seed}}",
+      "wasOf": "trước là {{kept}}/{{total}}",
+      "same": "giống lần trước",
+      "was": "trước là {{kept}}"
+    },
+    "title": "Hàng chờ duyệt",
+    "current": "Ảnh hiện tại",
+    "images": "Các ảnh",
+    "position": "{{n}}/{{total}}",
+    "saved": "Đã lưu trong trình duyệt này",
+    "empty": {
+      "region": "Không có gì để duyệt",
+      "title": "Chưa có gì để duyệt",
+      "runBatch": "Chạy một batch",
+      "generateOne": "Tạo một ảnh"
+    },
+    "runAnother": "Chạy batch khác",
+    "underReview": "Ảnh đang duyệt",
+    "tryingSeed": "Đang thử seed {{seed}}",
+    "decision": "Quyết định",
+    "labelsChanged": "Nhãn đã thay đổi",
+    "resetLabels": "Đặt lại nhãn",
+    "bringBackTitle": "Lấy lại: ảnh trước khi tạo lại",
+    "bringBack": "Lấy lại",
+    "side": "Hàng chờ và xuất file",
+    "queue": {
+      "region": "Cần duyệt",
+      "progress": "Tiến độ duyệt",
+      "reviewed": "Đã duyệt <b>{{n}}</b>/{{total}}",
+      "about": "Về điểm số",
+      "score": "Điểm",
+      "scoreText": "chỉ tính “Giữ nguyên”",
+      "order": "Thứ tự",
+      "orderText": "ảnh bị loại trước, rồi đến ảnh cần xem lại",
+      "auto": "Tự động",
+      "agreed": "đồng ý với bạn {{n}}/{{total}} lần",
+      "list": "Danh sách"
+    },
+    "stats": {
+      "todo": "còn lại",
+      "keep": "đã giữ",
+      "fixed": "đã sửa",
+      "dump": "đã bỏ",
+      "showAll": "Hiện tất cả",
+      "show": {
+        "todo": "Hiện ảnh còn lại",
+        "keep": "Hiện ảnh đã giữ",
+        "fixed": "Hiện ảnh đã sửa",
+        "dump": "Hiện ảnh đã bỏ"
+      }
+    },
+    "list": {
+      "todo": "Còn lại",
+      "keep": "Đã giữ",
+      "fixed": "Đã sửa",
+      "dump": "Đã bỏ",
+      "all": "Tất cả",
+      "fourCalls": "Bốn lựa chọn của bạn",
+      "noneToGo": "Không còn ảnh nào.",
+      "noneHere": "Không có ảnh nào ở đây."
+    },
+    "passed": {
+      "hide": "Ẩn {{n}} ảnh đã đạt",
+      "show": "{{n}} ảnh đã qua bước kiểm tra"
+    },
+    "export": {
+      "title": "Xuất file",
+      "download": "Tải {{n}} ảnh đã duyệt (.zip)",
+      "clearLabel": "Xoá ảnh đã duyệt khỏi trình duyệt này",
+      "clear": "Xoá ảnh đã duyệt",
+      "about": "File zip gồm những gì",
+      "images": "Ảnh",
+      "imagesText": "những ảnh bạn đã giữ",
+      "labels": "Nhãn",
+      "labelsText": "một file .json BDD100K",
+      "calls": "Quyết định",
+      "callsText": "của bạn và của bước kiểm tra (decisions.csv)",
+      "nothing": "Chưa duyệt ảnh nào"
+    },
+    "editor": {
+      "categoryLabel": "Loại: {{category}}",
+      "none": "không có",
+      "noCategory": "chưa có loại",
+      "category": "Loại",
+      "wipe": "Trước và sau",
+      "toolbar": "Sửa nhãn",
+      "selectTitle": "Chọn và di chuyển (V)",
+      "select": "Chọn và di chuyển",
+      "drawTitle": "Vẽ box (B)",
+      "draw": "Vẽ box",
+      "deleteTitle": "Xoá box (Del)",
+      "delete": "Xoá box",
+      "undoTitle": "Hoàn tác (Ctrl+Z)",
+      "undo": "Hoàn tác",
+      "showLabelsTitle": "Hiện nhãn (H)",
+      "hideLabelsTitle": "Ẩn nhãn (H)",
+      "hideLabels": "Ẩn nhãn",
+      "originalAlt": "ảnh gốc",
+      "lostHere": "{{category}}: bị mất ở đây",
+      "addNew": "Thêm {{label}} mới làm nhãn",
+      "newObject": "{{label}} mới",
+      "add": "+ Thêm",
+      "box": "box",
+      "boxLabel": "{{category}}, {{status}}",
+      "boxTitle": "{{category}} ({{status}})",
+      "status": {
+        "kept": "còn giữ",
+        "lost": "bị mất",
+        "unchecked": "chưa kiểm tra",
+        "edited": "đã sửa"
+      },
+      "yours_other": "{{count}} nhãn của bạn",
+      "zoomBoxTitle": "Phóng to box này (Z)",
+      "zoomIn": "Phóng to",
+      "kept": "{{n}} còn giữ",
+      "lost": "{{n}} bị mất",
+      "notChecked": "{{n}} chưa kiểm tra",
+      "new": "{{n}} mới",
+      "newTitle": "Tìm thấy trên ảnh kết quả, chưa có nhãn: trỏ vào để thêm",
+      "editedCount": "{{n}} của bạn"
+    }
   }
 }
