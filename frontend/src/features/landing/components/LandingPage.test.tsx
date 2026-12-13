@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { LANDING_SECTIONS } from '../index'
 import { LandingPage } from './LandingPage'
 
 const paths = { app: '/app', batch: '/app/batch', review: '/app/review' }
@@ -54,5 +55,10 @@ describe('Landing page', () => {
       'Check the labels',
       'Keep the good ones',
     ])
+  })
+
+  it('has a section for every link the header lists', () => {
+    render(<LandingPage paths={paths} onGo={vi.fn()} />)
+    for (const { id } of LANDING_SECTIONS) expect(document.getElementById(id)).not.toBeNull()
   })
 })

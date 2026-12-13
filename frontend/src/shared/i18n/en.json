@@ -5,6 +5,7 @@
     "vi": "Vietnamese"
   },
   "site": {
+    "sections": "Page sections",
     "home": "WeatherGen home",
     "report": "Report",
     "openApp": "Open the app",
@@ -13,6 +14,13 @@
     "technicalReport": "Technical report"
   },
   "landing": {
+    "nav": {
+      "features": "Features",
+      "weathers": "Weathers",
+      "why": "Why WeatherGen",
+      "flow": "The workflow",
+      "video": "Intro video"
+    },
     "documentTitle": "WeatherGen · Clear day to any weather",
     "hero": {
       "title": "Clear day to<br/><em>any weather.</em>",

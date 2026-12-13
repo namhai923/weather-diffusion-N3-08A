@@ -264,7 +264,7 @@ const PAIRS: Pair[] = [
 export function Story({ motion }: { motion: boolean }) {
   const { t } = useTranslation()
   return (
-    <section className="lp-story" aria-label={t('landing.story.label')}>
+    <section className="lp-story" id="lp-why" aria-label={t('landing.story.label')}>
       {PAIRS.map((p) => (
         <div className="lp-pair" key={p.no}>
           <div className="lp-col">

@@ -5,6 +5,7 @@
     "vi": "Tiếng Việt"
   },
   "site": {
+    "sections": "Các phần của trang",
     "home": "Trang chủ WeatherGen",
     "report": "Báo cáo",
     "openApp": "Mở ứng dụng",
@@ -13,6 +14,13 @@
     "technicalReport": "Báo cáo kỹ thuật"
   },
   "landing": {
+    "nav": {
+      "features": "Tính năng",
+      "weathers": "Thời tiết",
+      "why": "Vì sao chọn",
+      "flow": "Quy trình",
+      "video": "Video giới thiệu"
+    },
     "documentTitle": "WeatherGen · Từ trời quang sang mọi kiểu thời tiết",
     "hero": {
       "title": "Từ trời quang<br/><em>sang mọi thời tiết.</em>",

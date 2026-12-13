@@ -7,7 +7,7 @@ import { PageLink } from '../../../shared/ui/pageLink/PageLink'
 export function IntroVideo({ appPath, onGo }: { appPath: string; onGo: () => void }) {
   const { t } = useTranslation()
   return (
-    <section className="lp-intro" aria-labelledby="lp-intro-title">
+    <section className="lp-intro" id="lp-video" aria-labelledby="lp-intro-title">
       <div className="lp-intro-copy">
         <h2 id="lp-intro-title">
           <Trans i18nKey="landing.intro.title" components={{ br: <br /> }} />

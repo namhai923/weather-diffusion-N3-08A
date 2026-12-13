@@ -21,6 +21,17 @@
   margin: 0 auto;
 }
 
+/* a section reached from the top bar's links starts just below the bar (one row from 1280 px,
+   two rows below: SiteHeader.css) */
+.lp main > section[id] {
+  scroll-margin-top: 124px;
+}
+@media (min-width: 1280px) {
+  .lp main > section[id] {
+    scroll-margin-top: 76px;
+  }
+}
+
 
 /* the call-to-action links are the app's .primary button (look and motion: App.css, motion.css) */
 .lp-btn {
@@ -780,6 +791,9 @@
 
 /* phone */
 @media (max-width: 760px) {
+  .lp main > section[id] {
+    scroll-margin-top: 114px;
+  }
   .lp-hero {
     padding: 56px 20px 40px;
   }
