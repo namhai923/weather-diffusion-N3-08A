@@ -65,7 +65,7 @@ describe('Landing page', () => {
       'Weathers',
       'Why WeatherGen',
       'The workflow',
-      '45-second video',
+      'Intro video',
     ])
     // every link points at a section of the page
     for (const a of links) expect(document.querySelector(a.getAttribute('href')!)).not.toBeNull()
