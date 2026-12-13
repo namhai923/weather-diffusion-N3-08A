@@ -55,4 +55,24 @@ describe('Landing page', () => {
       'Keep the good ones',
     ])
   })
+
+  it('lists the sections and glides to the one clicked', async () => {
+    render(<LandingPage paths={paths} onGo={vi.fn()} />)
+    const nav = screen.getByRole('navigation', { name: 'Page sections' })
+    const links = within(nav).getAllByRole('link')
+    expect(links.map((a) => a.textContent)).toEqual([
+      'Features',
+      'Weathers',
+      'Why WeatherGen',
+      'The workflow',
+      '45-second video',
+    ])
+    // every link points at a section of the page
+    for (const a of links) expect(document.querySelector(a.getAttribute('href')!)).not.toBeNull()
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    await userEvent.click(within(nav).getByRole('link', { name: 'Why WeatherGen' }))
+    expect(scroll).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' })
+    expect(within(nav).getByRole('link', { name: 'Why WeatherGen' })).toHaveAttribute('aria-current', 'location')
+  })
 })

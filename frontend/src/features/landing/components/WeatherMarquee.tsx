@@ -41,7 +41,7 @@ function Row({ looks, reverse }: { looks: [WeatherIconName, string][]; reverse?:
 export function WeatherMarquee() {
   const { t } = useTranslation()
   return (
-    <section className="lp-marquee" aria-labelledby="lp-marquee-title">
+    <section className="lp-marquee" id="lp-weathers" aria-labelledby="lp-marquee-title">
       <h2 id="lp-marquee-title">{t('landing.marquee.title')}</h2>
       <p>{t('landing.marquee.lead')}</p>
       <Row looks={LOOKS} />

@@ -125,7 +125,7 @@ export function Loop({ motion }: { motion: boolean }) {
 
   const scale = upright ? Math.min(1.6, (W - 40) / 64) : 2.9
   return (
-    <section className="lp-loop" aria-labelledby="lp-loop-title">
+    <section className="lp-loop" id="lp-flow" aria-labelledby="lp-loop-title">
       <h2 id="lp-loop-title">{t('landing.loop.title')}</h2>
       <div className="lp-track-wrap" ref={wrapRef}>
         <div className="lp-track" style={{ width: W, height: H }}>

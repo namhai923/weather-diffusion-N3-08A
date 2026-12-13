@@ -13,6 +13,14 @@
     "technicalReport": "Technical report"
   },
   "landing": {
+    "nav": {
+      "label": "Page sections",
+      "features": "Features",
+      "weathers": "Weathers",
+      "why": "Why WeatherGen",
+      "flow": "The workflow",
+      "video": "45-second video"
+    },
     "documentTitle": "WeatherGen · Clear day to any weather",
     "hero": {
       "title": "Clear day to<br/><em>any weather.</em>",

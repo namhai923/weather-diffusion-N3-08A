@@ -13,6 +13,14 @@
     "technicalReport": "Báo cáo kỹ thuật"
   },
   "landing": {
+    "nav": {
+      "label": "Các phần của trang",
+      "features": "Tính năng",
+      "weathers": "Thời tiết",
+      "why": "Vì sao chọn",
+      "flow": "Quy trình",
+      "video": "Video 45 giây"
+    },
     "documentTitle": "WeatherGen · Từ trời quang sang mọi kiểu thời tiết",
     "hero": {
       "title": "Từ trời quang<br/><em>sang mọi thời tiết.</em>",
