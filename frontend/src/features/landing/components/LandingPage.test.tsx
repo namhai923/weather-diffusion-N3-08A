@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { LANDING_SECTIONS } from '../index'
 import { LandingPage } from './LandingPage'
 
 const paths = { app: '/app', batch: '/app/batch', review: '/app/review' }
@@ -56,23 +57,8 @@ describe('Landing page', () => {
     ])
   })
 
-  it('lists the sections and glides to the one clicked', async () => {
+  it('has a section for every link the header lists', () => {
     render(<LandingPage paths={paths} onGo={vi.fn()} />)
-    const nav = screen.getByRole('navigation', { name: 'Page sections' })
-    const links = within(nav).getAllByRole('link')
-    expect(links.map((a) => a.textContent)).toEqual([
-      'Features',
-      'Weathers',
-      'Why WeatherGen',
-      'The workflow',
-      'Intro video',
-    ])
-    // every link points at a section of the page
-    for (const a of links) expect(document.querySelector(a.getAttribute('href')!)).not.toBeNull()
-    const scroll = vi.fn()
-    Element.prototype.scrollIntoView = scroll
-    await userEvent.click(within(nav).getByRole('link', { name: 'Why WeatherGen' }))
-    expect(scroll).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' })
-    expect(within(nav).getByRole('link', { name: 'Why WeatherGen' })).toHaveAttribute('aria-current', 'location')
+    for (const { id } of LANDING_SECTIONS) expect(document.getElementById(id)).not.toBeNull()
   })
 })

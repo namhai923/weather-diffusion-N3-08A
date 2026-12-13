@@ -5,7 +5,6 @@ import { FeatureCards } from './FeatureCards'
 import { Hero } from './Hero'
 import { IntroVideo } from './IntroVideo'
 import { Loop } from './Loop'
-import { SectionNav } from './SectionNav'
 import { Story } from './Story'
 import { WeatherMarquee } from './WeatherMarquee'
 import '../landing.css'
@@ -49,7 +48,7 @@ export function LandingPage({
   const open = (to: string) => () => onGo(to)
   return (
     <div className="lp">
-      <SectionNav />
+
       <main>
         <Hero appPath={paths.app} onTry={(file) => onGo(paths.app, file)} />
         <FeatureCards />

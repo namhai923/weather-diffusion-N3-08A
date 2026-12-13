@@ -5,6 +5,7 @@
     "vi": "Vietnamese"
   },
   "site": {
+    "sections": "Page sections",
     "home": "WeatherGen home",
     "report": "Report",
     "openApp": "Open the app",
@@ -14,7 +15,6 @@
   },
   "landing": {
     "nav": {
-      "label": "Page sections",
       "features": "Features",
       "weathers": "Weathers",
       "why": "Why WeatherGen",

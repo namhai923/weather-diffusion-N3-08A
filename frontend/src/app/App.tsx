@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BrowserRouter, Navigate, useLocation, useNavigate } from 'react-router'
+import { LANDING_SECTIONS } from '../features/landing'
 import type { HandedPhoto } from '../features/single'
 import { prefersMotion } from '../shared/ui/motion/prefersMotion'
 import { installRipple } from '../shared/ui/motion/ripple'
@@ -121,6 +122,7 @@ function Root() {
           report={{ href: REPORT, onGo: sitePage === 'report' ? toTop : () => void go(REPORT) }}
           app={{ href: APP, onGo: () => void go(APP) }}
           current={sitePage === 'report' ? 'report' : undefined}
+          sections={sitePage === 'landing' ? LANDING_SECTIONS : undefined}
         />
       )}
       {sitePage === 'landing' && Landing && (

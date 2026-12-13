@@ -64,11 +64,110 @@
   font-weight: 700;
 }
 
+/* links to the parts of a long page (the landing page): plain bold words between the logo and
+   the buttons, the part on screen in a cream outlined pill. Below 1280 px they do not fit
+   there and drop to a second row of the bar, which scrolls sideways when it is too narrow. */
+.site-head-sections {
+  flex-wrap: wrap;
+  height: auto;
+  row-gap: 0;
+}
+.site-head-sections .site-brand {
+  height: 64px;
+}
+.site-sections {
+  order: 1;
+  /* the full width of the bar: past its right padding, so the rule runs edge to edge */
+  flex-basis: calc(100% + 22px);
+  margin-right: -22px;
+  /* no wider than the bar: the row scrolls instead of stretching the page */
+  min-width: 0;
+  border-top: 1.5px solid var(--ink);
+}
+.site-sections ul {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 20px 9px;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.site-sections ul::-webkit-scrollbar {
+  display: none;
+}
+.site-sections a {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 12px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.site-sections a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.site-sections a[aria-current] {
+  border-color: var(--ink);
+  background: var(--cream);
+  text-decoration: none;
+}
+.site-sections a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+@media (min-width: 1280px) {
+  .site-head-sections {
+    flex-wrap: nowrap;
+    height: 64px;
+  }
+  .site-sections {
+    order: 0;
+    flex-basis: auto;
+    margin-left: auto;
+    margin-right: 0;
+    border-top: 0;
+  }
+  .site-sections ul {
+    padding: 0;
+    gap: 2px;
+  }
+  .site-sections a {
+    padding: 0 10px;
+  }
+}
+
 @media (max-width: 760px) {
+  .site-head-sections .site-brand {
+    height: 56px;
+  }
+  .site-sections {
+    flex-basis: calc(100% + 12px);
+    margin-right: -12px;
+  }
+  .site-sections ul {
+    justify-content: flex-start;
+    padding: 6px 12px 7px;
+  }
+  .site-sections a {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 14px;
+  }
   .site-head {
     height: 56px;
     gap: 8px;
     padding-right: 12px;
+  }
+  .site-head.site-head-sections {
+    height: auto;
   }
   .site-brand {
     padding: 0 16px;
@@ -100,6 +199,25 @@
   }
   .site-cell {
     font-size: 14px;
+  }
+}
+/* the smallest phones (320 px): tighter buttons, so they stay on the logo's row */
+@media (max-width: 359px) {
+  .site-head {
+    gap: 5px;
+    padding-right: 8px;
+  }
+  .site-sections {
+    flex-basis: calc(100% + 8px);
+    margin-right: -8px;
+  }
+  .site-brand {
+    padding: 0 2px 0 10px;
+  }
+  .site-cell,
+  .site-head .site-open {
+    padding: 0 8px;
+    font-size: 13px;
   }
 }
 

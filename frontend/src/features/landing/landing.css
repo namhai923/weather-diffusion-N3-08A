@@ -21,55 +21,15 @@
   margin: 0 auto;
 }
 
-/* section links: a sticky row under the site's top bar (64 px, 56 px on phones). The links are
-   small stickers like the top bar's buttons; the section on screen is cream. Too many for a
-   phone's width, the row scrolls sideways. */
-.lp-nav {
-  position: sticky;
-  top: 64px;
-  z-index: 19;
-  background: var(--bg);
-  border-bottom: var(--line);
-}
-.lp-nav ul {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 10px 24px 12px;
-  list-style: none;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.lp-nav ul::-webkit-scrollbar {
-  display: none;
-}
-.lp-nav a {
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  height: 34px;
-  padding: 0 14px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: 2px 2px 0 var(--ink);
-  font-size: 14px;
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.lp-nav a[aria-current] {
-  background: var(--cream);
-}
-.lp-nav a:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
-}
-/* a section reached from the row starts below the top bar and the row */
+/* a section reached from the top bar's links starts just below the bar (one row from 1280 px,
+   two rows below: SiteHeader.css) */
 .lp main > section[id] {
-  scroll-margin-top: 126px;
+  scroll-margin-top: 124px;
+}
+@media (min-width: 1280px) {
+  .lp main > section[id] {
+    scroll-margin-top: 76px;
+  }
 }
 
 
@@ -831,21 +791,8 @@
 
 /* phone */
 @media (max-width: 760px) {
-  .lp-nav {
-    top: 56px;
-  }
-  .lp-nav ul {
-    justify-content: flex-start;
-    gap: 8px;
-    padding: 8px 14px 10px;
-  }
-  .lp-nav a {
-    height: 32px;
-    padding: 0 12px;
-    font-size: 13.5px;
-  }
   .lp main > section[id] {
-    scroll-margin-top: 110px;
+    scroll-margin-top: 114px;
   }
   .lp-hero {
     padding: 56px 20px 40px;
@@ -979,19 +926,6 @@
 
 /* motion: only when the person has not asked for less */
 @media (prefers-reduced-motion: no-preference) {
-  .lp-nav a {
-    transition:
-      transform 0.15s ease,
-      box-shadow 0.15s ease;
-  }
-  .lp-nav a:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0 var(--ink);
-  }
-  .lp-nav a:active {
-    transform: translate(2px, 2px);
-    box-shadow: 0 0 0 var(--ink);
-  }
   .lp-coin {
     animation: lp-bob 7s ease-in-out infinite;
   }
