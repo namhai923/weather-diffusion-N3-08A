@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { SiteHeader } from './SiteHeader'
 
@@ -47,5 +47,51 @@ describe('SiteHeader', () => {
   it('shows no section links on pages without sections', () => {
     render(<SiteHeader home="/" onBrand={() => {}} report={{ href: '/report', onGo: () => {} }} app={{ href: '/app', onGo: () => {} }} />)
     expect(screen.queryByRole('navigation', { name: 'Page sections' })).toBeNull()
+  })
+  it('keeps the clicked link marked while the page glides past the other sections', () => {
+    let report: IntersectionObserverCallback = () => {}
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: IntersectionObserverCallback) {
+          report = cb
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    vi.useFakeTimers()
+    try {
+      const sections = [
+        { id: 'one', label: 'landing.nav.features' },
+        { id: 'two', label: 'landing.nav.weathers' },
+        { id: 'three', label: 'landing.nav.video' },
+      ]
+      render(
+        <>
+          <SiteHeader home="/" onBrand={() => {}} report={{ href: '/report', onGo: () => {} }} app={{ href: '/app', onGo: () => {} }} sections={sections} />
+          <section id="one" />
+          <section id="two" />
+          <section id="three" />
+        </>,
+      )
+      const passing = (id: string) =>
+        act(() => report([{ target: document.getElementById(id)!, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+      Element.prototype.scrollIntoView = vi.fn()
+      const video = screen.getByRole('link', { name: 'Intro video' })
+      fireEvent.click(video)
+      // the glide passes the middle section: the mark stays on the one clicked
+      fireEvent.scroll(window)
+      passing('two')
+      expect(video).toHaveAttribute('aria-current', 'location')
+      expect(screen.getByRole('link', { name: 'Weathers' })).not.toHaveAttribute('aria-current')
+      // once the page is still, scrolling marks the section on screen again
+      act(() => vi.advanceTimersByTime(200))
+      passing('one')
+      expect(screen.getByRole('link', { name: 'Features' })).toHaveAttribute('aria-current', 'location')
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    }
   })
 })
